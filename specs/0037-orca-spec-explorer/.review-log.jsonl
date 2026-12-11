@@ -6,3 +6,5 @@
 {"timestamp": "2026-12-11T22:24:44.615907+00:00", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T016"}
 {"timestamp": "2026-12-11T22:26:49.541732+00:00", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T006"}
 {"timestamp": "2026-12-11T22:30:55.503200+00:00", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T007"}
+{"timestamp": "2026-12-11T22:34:35.823148+00:00", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T017"}
+{"timestamp": "2026-12-11T22:45:40.610379+00:00", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T017"}

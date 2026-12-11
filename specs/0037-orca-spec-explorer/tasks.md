@@ -263,7 +263,7 @@
 
 ### T017 — Observação: falha do watcher e `specs/` ausente
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T016
 - **Files:**
   - modify: `orca-plugin/src/specs/watch.ts`
@@ -289,7 +289,7 @@
   - [ ] Minimum implementation makes the test pass: `NodeWatcher implements Watcher` sobre `fs.watch(dir, { recursive: true })`.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T018 NodeWatcher com fs.watch recursivo`.
-- **Notes:** Premissa herdada de T016: o `Watcher` nunca chama `onEvent` antes de `watch()` retornar (senão `handle` está em TDZ em `WatchCoordinator.watch`). `fs.watch` cumpre; registrar a premissa no JSDoc de `Watcher.watch` em `ports.ts` e cobrir com teste.
+- **Notes:** Premissa herdada de T016: o `Watcher` nunca chama `onEvent` antes de `watch()` retornar (senão `handle` está em TDZ em `WatchCoordinator.watch`). `fs.watch` cumpre; registrar a premissa no JSDoc de `Watcher.watch` em `ports.ts` e cobrir com teste. Herdado da revisão da T017: (1) envolver o corpo do callback `onEvent` de `open()` em try/catch que chama `report`, para o handler de `fs.watch` nunca gerar `uncaughtException` (hoje só um bug do próprio coordenador, como um relógio que lança, escapa); (2) criar e remover `specs` rapidamente cai no fallback permanente (o `watch` recursivo lança depois do probe ver `specs`) e o coordenador nunca volta ao watcher: decidir uma política de retomada (p.ex. tentar religar a cada N varreduras); (3) `onReread` que devolve uma promessa que nunca resolve deixa `inFlight` preso e pula todos os ticks da varredura: documentar no comentário de `inFlight` ou limitar os ticks pulados em sequência; (4) `specs` apagado depois de observado não volta para a observação da raiz.
 
 ### T019 — Serviço: worktrees criados e removidos
 
@@ -478,6 +478,7 @@
   - [ ] Minimum implementation makes the test pass: workflow seguindo o padrão do `validate-catalog.yml` do catálogo oficial do Orca (atribuição na task de CREDITS).
   - [ ] No other existing test regresses.
   - [ ] Commit message: `ci(orca-plugin): T031 workflow de testes e validação`.
+- **Notes:** Observado na T017: os testes que lançam subprocessos (`syncVendor`, `vendorDrift`) levam 300–840 ms cada e deram timeout de 2000 ms de forma intermitente com a máquina carregada; definir `timeout` maior (p.ex. 10000) em `orca-plugin/.mocharc.cjs` junto com o workflow, para o CI não ficar instável.
 
 ### T032 — Seção de release no `RELEASING.md`
 
