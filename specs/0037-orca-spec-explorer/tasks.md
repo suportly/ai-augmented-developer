@@ -162,7 +162,7 @@
 
 ### T010 — Contrato do protocolo e linha da spec (DTO)
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T009
 - **Files:**
   - create: `orca-plugin/src/protocol.ts`
