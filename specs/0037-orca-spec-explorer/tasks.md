@@ -99,7 +99,7 @@
 
 ### T006 — `sync-vendor.mjs` copia e confere
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T004, T005
 - **Files:**
   - create: `orca-plugin/scripts/sync-vendor.mjs`
