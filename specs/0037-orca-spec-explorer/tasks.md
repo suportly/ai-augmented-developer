@@ -177,7 +177,7 @@
 
 ### T011 — Snapshot por worktree
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T010
 - **Files:**
   - modify: `orca-plugin/src/specs/snapshot.ts`
@@ -220,6 +220,7 @@
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T013 destaque da feature atual`.
 - **Notes:** Herdado da revisão da T010: `SpecRow` não tem `current`; acrescentar `current?: boolean` ao tipo em `src/protocol.ts` (ou marcar no grupo) com a função `markCurrent`.
+  Herdado da revisão da T011 (não bloqueantes): (1) o teto de 1 MiB por resposta não é garantido por row no pior caso (caracteres de controle viram 6 bytes no JSON; ~4,4 KB por row), então a camada que monta `SpecsListResponse` deve calcular o tamanho serializado e marcar `truncated: true`; (2) o fallback por diretório de `buildWorktreeSnapshot` pode listar um diretório irmão que não é spec (ex.: `_product` com chmod 000) como linha `unknown`; considerar filtrar entradas que começam por `_`; (3) `errorCode` em `snapshot.ts` lê `err.code` sem try/catch (getter hostil faria `buildWorktreeSnapshot` rejeitar); robustez opcional; (4) o `baseName` do fallback aceita `\` e `/`; um diretório POSIX `x\..\y` poderia duplicar a spec `y`.
 
 ### T014 — Abrir artefato: validação e `editor.open`
 
