@@ -133,7 +133,7 @@
 
 ### T008 — `NodeFileSystem` somente leitura
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T007
 - **Files:**
   - create: `orca-plugin/src/specs/nodeFileSystem.ts`
@@ -188,6 +188,8 @@
   - [ ] Minimum implementation makes the test pass: função que chama `buildSpecModels` com a raiz `specs` (constante, ADR-7), isola o erro por spec e mapeia com `toSpecRow`.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T011 snapshot por worktree`.
+- **Notes:** Herdado da revisão da T010: `title`, `parseError` e `branch` não têm teto de tamanho e vêm de uma linha do arquivo do usuário; um `title` de 1 MB estoura o limite de 1 MiB da resposta `specs.list` (provado por probe). Truncar a ~200–500 caracteres no `toSpecRow` ou no snapshot, com teste.
+  Herdado da revisão da T008: `NodeFileSystem` propaga erros (arquivo > 5 MiB, EACCES, symlink recusado); com `spec.md`/`tasks.md` ilegível, `buildSpecModels` rejeita a lista inteira, e um diretório de spec com chmod 000 faz o `findFiles` inteiro lançar. Para isolar o erro por spec, a T011 precisa tratar o erro do `findFiles` e/ou ler por spec, não só chamar `buildSpecModels` uma vez; incluir teste com `FileSystem` falso que lança.
 
 ### T012 — Escopo: worktrees locais do projeto em foco
 
@@ -217,6 +219,7 @@
   - [ ] Minimum implementation makes the test pass: função pura sobre o snapshot e o escopo.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T013 destaque da feature atual`.
+- **Notes:** Herdado da revisão da T010: `SpecRow` não tem `current`; acrescentar `current?: boolean` ao tipo em `src/protocol.ts` (ou marcar no grupo) com a função `markCurrent`.
 
 ### T014 — Abrir artefato: validação e `editor.open`
 
@@ -450,6 +453,7 @@
   - [ ] Minimum implementation makes the test pass: os dois arquivos.
   - [ ] No other existing test regresses (`npx markdownlint-cli2 'orca-plugin/**/*.md'`).
   - [ ] Commit message: `docs(orca-plugin): T029 README e CHANGELOG`.
+- **Notes:** Herdado da revisão da T008: Windows não é alvo testado (plano: macOS). O `aggregate.ts` vendorizado divide caminhos só por `/`, então no win32 o nome do diretório da spec sairia errado; declarar a limitação no README ou normalizar os caminhos devolvidos por `NodeFileSystem` para `/`.
 
 ### T030 — Catálogo `orca-catalog.json`
 
