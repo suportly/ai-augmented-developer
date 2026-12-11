@@ -248,7 +248,7 @@
 
 ### T016 — Observação: debounce por worktree
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T005
 - **Files:**
   - create: `orca-plugin/src/specs/watch.ts`
@@ -274,6 +274,7 @@
   - [ ] Minimum implementation makes the test pass: caminho de falha do ADR-8, ajustado ao que `research.md` (T002) confirmou sobre `fs.watch` recursivo.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T017 fallback da observação`.
+- **Notes:** Herdado da revisão de T016: `WatchCoordinator.reread` protege `onError` síncrono, mas não um `onError` `async` que rejeita (`unhandledRejection`); tratar com `Promise.resolve(...).catch(() => {})` ou documentar que `onError` é síncrono. Se `close()` de um handle lançar, `dispose()` aborta e deixa os demais abertos: fechar cada um em try/catch.
 
 ### T018 — `NodeWatcher` com `fs.watch` e tempo real
 
@@ -288,6 +289,7 @@
   - [ ] Minimum implementation makes the test pass: `NodeWatcher implements Watcher` sobre `fs.watch(dir, { recursive: true })`.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T018 NodeWatcher com fs.watch recursivo`.
+- **Notes:** Premissa herdada de T016: o `Watcher` nunca chama `onEvent` antes de `watch()` retornar (senão `handle` está em TDZ em `WatchCoordinator.watch`). `fs.watch` cumpre; registrar a premissa no JSDoc de `Watcher.watch` em `ports.ts` e cobrir com teste.
 
 ### T019 — Serviço: worktrees criados e removidos
 
