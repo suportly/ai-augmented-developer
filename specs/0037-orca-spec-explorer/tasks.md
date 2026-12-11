@@ -113,7 +113,7 @@
 
 ### T007 — Cópia vendorizada versionada com teste de deriva
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T006
 - **Files:**
   - create: `orca-plugin/src/vendor/parser/clarifications.ts`
