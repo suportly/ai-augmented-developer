@@ -1,0 +1,543 @@
+# Tasks: Plugin do Orca para acompanhar as specs do aiadev
+
+**Branch:** `feature/0037-orca-spec-explorer`
+**Plan:** [plan.md](./plan.md)
+**Generated:** 2026-12-11
+**Language:** pt-BR
+
+---
+
+## How to read this file
+
+- Tasks run top-to-bottom, one commit each, message starting with the task id.
+- `Status` (`pending`, `in_progress`, `blocked`, `done`) is owned by `implement`.
+- Os caminhos `orca-plugin/…` e `vscode-extension/…` são relativos à raiz do repositório. Os testes do plugin rodam com `npm --prefix orca-plugin test`.
+- A Phase 0 é a primeira e bloqueia a Phase 2: se `research.md` contradisser um ADR do plano, o plano é revisado antes de seguir.
+
+## Task list
+
+**Phase 0 — Spike no Orca real**
+
+### T001 — Sondar ids de workspace e o caminho de `editor.open`
+
+- **Status:** pending
+- **Depends on:** —
+- **Files:**
+  - create: `specs/0037-orca-spec-explorer/research.md`
+  - test: sonda descartável em pasta temporária fora do repositório, carregada com `orca plugin dev watch` no Orca 1.4.305
+- **Spec scenarios:** Story 2 scenario 1; Success criterion #3
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: a sonda afirma, num workspace real com 2 worktrees, que (a) o `workspaceId` de `workspace.readContext` aparece como `id` em `workspace.list`, (b) o `workspaceId` de `workspace.list` é aceito por `editor.open`, (c) `editor.open` abre o `path` absoluto e/ou relativo a ele. Sai com erro enquanto a observação não existe.
+  - [ ] Minimum implementation makes the test pass: `research.md` registra cada observação com o comando e a saída reais, marcando (a), (b) e (c) como confirmado ou refutado.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `docs(orca-plugin): T001 sonda de ids e do caminho do editor.open`.
+- **Notes:** a sonda não entra no repositório. Dois worktrees reais do próprio repositório servem de massa.
+
+### T002 — Sondar import de `.ts`, `fs.watch` recursivo e `panels.post`
+
+- **Status:** pending
+- **Depends on:** —
+- **Files:**
+  - modify: `specs/0037-orca-spec-explorer/research.md`
+  - test: sonda descartável em pasta temporária fora do repositório
+- **Spec scenarios:** Success criterion #2
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: a sonda afirma que (a) um worker `.ts` importa `./vendor/x` sem extensão, (b) `fs.watch(dir, { recursive: true })` entrega o evento de um arquivo criado em subdiretório em menos de 2 s no Node do worker, (c) um painel `components` recebe `orca.panels.post` via `plugin.on`.
+  - [ ] Minimum implementation makes the test pass: `research.md` ganha as três observações com a versão de Node do worker e a saída real.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `docs(orca-plugin): T002 sonda de import, watch recursivo e post`.
+
+### T003 — Decisão da spike e revisão do plano
+
+- **Status:** pending
+- **Depends on:** T001, T002
+- **Files:**
+  - modify: `specs/0037-orca-spec-explorer/research.md`
+  - modify: `specs/0037-orca-spec-explorer/plan.md`
+- **Spec scenarios:** Success criterion #3
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `grep -c "confirmado\|refutado" specs/0037-orca-spec-explorer/research.md` dá menos de 6 (as seis perguntas da Phase 0).
+  - [ ] Minimum implementation makes the test pass: seis respostas registradas; para cada refutada, o ADR afetado (ADR-6 e ADR-8 em especial) é reescrito no `plan.md` com o novo desenho, e a versão do plano sobe para 2.
+  - [ ] No other existing test regresses (`aiadev next` continua sem marcadores).
+  - [ ] Commit message: `docs(orca-plugin): T003 decisão da spike`.
+
+**Phase 1 — Base compartilhada**
+
+### T004 — Extensão VS Code separa a interface `FileSystem`
+
+- **Status:** pending
+- **Depends on:** —
+- **Files:**
+  - create: `vscode-extension/src/io/vscodeFileSystem.ts`
+  - modify: `vscode-extension/src/io/filesystem.ts`
+  - modify: `vscode-extension/src/extension.ts`
+  - test: `vscode-extension/test/unit/io/filesystemInterface.spec.ts`
+- **Spec scenarios:** Success criterion #1
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o teste lê `src/io/filesystem.ts` e afirma que não contém `from 'vscode'` e que exporta a interface `FileSystem`; falha porque hoje o arquivo importa `vscode` e declara `VsCodeFileSystem`.
+  - [ ] Minimum implementation makes the test pass: `filesystem.ts` guarda só a interface; `VsCodeFileSystem` vai, sem mudar de comportamento, para `vscodeFileSystem.ts`; `extension.ts` e os testes existentes ajustam o import.
+  - [ ] No other existing test regresses (`npm --prefix vscode-extension run test:unit`, `typecheck` e `lint`).
+  - [ ] Commit message: `refactor(vscode-extension): T004 interface FileSystem separada do módulo vscode`.
+
+### T005 — Esqueleto do pacote `orca-plugin`
+
+- **Status:** pending
+- **Depends on:** —
+- **Files:**
+  - create: `orca-plugin/package.json`
+  - create: `orca-plugin/tsconfig.json`
+  - create: `orca-plugin/.mocharc.json`
+  - create: `orca-plugin/.gitignore`
+  - modify: `.gitignore`
+  - test: `orca-plugin/test/unit/bootstrap.spec.ts`
+- **Spec scenarios:** Success criterion #4
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o teste afirma que `package.json` declara os scripts `typecheck`, `test` e `sync-vendor` e **não** declara `dependencies` (só `devDependencies`: `typescript`, `mocha`, `chai`, `ts-node`, `@types/node`, `@types/mocha`, `@types/chai`); falha porque o pacote não existe.
+  - [ ] Minimum implementation makes the test pass: arquivos criados; `tsconfig.json` cobre `src/specs`, `src/vendor`, `src/protocol.ts` e `test`, e exclui `src/worker.ts`, `src/panel.tsx` e `src/panel.check.ts` (dependem dos typings gerados por `orca plugin types`; a cola é verificada por `orca plugin validate` e `orca plugin check`); o `.gitignore` da raiz ignora `orca-plugin/node_modules/` e `orca-plugin/.orca/`.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T005 esqueleto do pacote`.
+
+### T006 — `sync-vendor.mjs` copia e confere
+
+- **Status:** pending
+- **Depends on:** T004, T005
+- **Files:**
+  - create: `orca-plugin/scripts/sync-vendor.mjs`
+  - test: `orca-plugin/test/unit/syncVendor.spec.ts`
+- **Spec scenarios:** Success criterion #1
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: com diretórios temporários de origem e destino, o script (a) copia `parser/*.ts`, `model/*.ts` e `io/filesystem.ts` preservando a estrutura e acrescentando o cabeçalho "arquivo gerado, não editar"; (b) `--check` sai com 0 quando a cópia está igual; (c) `--check` sai com 1 e nomeia o arquivo quando um arquivo do destino foi editado, falta ou sobra.
+  - [ ] Minimum implementation makes the test pass: script em Node sem dependências, origem e destino parametrizáveis (padrão `../vscode-extension/src` e `src/vendor`).
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T006 script sync-vendor com --check`.
+
+### T007 — Cópia vendorizada versionada com teste de deriva
+
+- **Status:** pending
+- **Depends on:** T006
+- **Files:**
+  - create: `orca-plugin/src/vendor/parser/clarifications.ts`
+  - create: `orca-plugin/src/vendor/parser/spec.ts`
+  - create: `orca-plugin/src/vendor/parser/tasks.ts`
+  - create: `orca-plugin/src/vendor/parser/types.ts`
+  - create: `orca-plugin/src/vendor/model/aggregate.ts`
+  - create: `orca-plugin/src/vendor/model/pipelineState.ts`
+  - create: `orca-plugin/src/vendor/io/filesystem.ts`
+  - test: `orca-plugin/test/unit/vendorDrift.spec.ts`
+- **Spec scenarios:** Success criterion #1
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o teste roda `node scripts/sync-vendor.mjs --check` sobre a árvore real e espera saída 0; falha porque `src/vendor/` ainda não existe.
+  - [ ] Minimum implementation makes the test pass: `node scripts/sync-vendor.mjs` gera a cópia, que é commitada; `npm --prefix orca-plugin run typecheck` passa sobre ela.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T007 parsers e agregador vendorizados`.
+
+### T008 — `NodeFileSystem` somente leitura
+
+- **Status:** pending
+- **Depends on:** T007
+- **Files:**
+  - create: `orca-plugin/src/specs/nodeFileSystem.ts`
+  - test: `orca-plugin/test/unit/nodeFileSystem.spec.ts`
+- **Spec scenarios:** Story 1 scenario 3; Success criterion #4
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: sobre uma cópia temporária de `vscode-extension/test/fixtures/specs`, `findFiles(raiz, 'specs/*/spec.md')` devolve os caminhos absolutos dos `spec.md`; devolve `[]` quando `specs/` não existe; `readFileText` lê o fixture `bom-crlf` sem o BOM; `exists` devolve `false` para arquivo ausente e propaga erro de permissão; a classe expõe apenas esses três métodos (nenhuma operação de escrita).
+  - [ ] Minimum implementation makes the test pass: `NodeFileSystem implements FileSystem` sobre `node:fs/promises`.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T008 NodeFileSystem somente leitura`.
+
+### T009 — Paridade do agregador com as fixtures da extensão
+
+- **Status:** pending
+- **Depends on:** T008
+- **Files:**
+  - test: `orca-plugin/test/unit/parity.spec.ts`
+- **Spec scenarios:** Story 1 scenario 1, scenario 2, scenario 4; Success criterion #1
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `buildSpecModels` com `NodeFileSystem` sobre as fixtures `canonical`, `with-clarifications`, `malformed-task-status`, `missing-status` e `bom-crlf` dá, para cada uma, exatamente os valores que os testes de `vscode-extension/test/unit/model` e `parser` afirmam (estado do pipeline, tasks concluídas sobre o total, número de clarificações, `status: 'unknown'` com `parseError` quando o cabeçalho não é lido) e ordem de id decrescente. O teste é escrito antes de qualquer ajuste e primeiro falha por import ausente se `T007` não estiver aplicado; registrar a razão real.
+  - [ ] Minimum implementation makes the test pass: nenhum código novo esperado; se algum valor diverge, o defeito está na cópia (corrigir na extensão e sincronizar, nunca editar `vendor/`).
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `test(orca-plugin): T009 paridade do agregador com a extensão VS Code`.
+
+**Phase 2 — Worker**
+
+### T010 — Contrato do protocolo e linha da spec (DTO)
+
+- **Status:** pending
+- **Depends on:** T009
+- **Files:**
+  - create: `orca-plugin/src/protocol.ts`
+  - create: `orca-plugin/src/specs/snapshot.ts`
+  - test: `orca-plugin/test/unit/snapshotRow.spec.ts`
+- **Spec scenarios:** Story 1 scenario 1, scenario 2, scenario 4
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `toSpecRow(model)` devolve `{ specDirName, specId, title, status, pipelineState, tasksDone, tasksTotal, openClarifications, hasPlan, hasTasks, parseError? }`: uma spec com 3 de 5 tasks `done` e uma `in_progress` dá `implementing`, `3` e `5`; uma com 2 clarificações dá `openClarifications: 2`; uma com `parseError` mantém `status: 'unknown'` e o motivo; o DTO não carrega a lista de tasks nem caminhos de arquivo (limite de 1 MiB por resposta, ADR-4).
+  - [ ] Minimum implementation makes the test pass: tipos em `protocol.ts` (`PluginRequests` `specs.list` e `artifact.open`, `PluginPanelEvents` `specs.changed`) e `toSpecRow`.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T010 contrato do protocolo e DTO da spec`.
+
+### T011 — Snapshot por worktree
+
+- **Status:** pending
+- **Depends on:** T010
+- **Files:**
+  - modify: `orca-plugin/src/specs/snapshot.ts`
+  - test: `orca-plugin/test/unit/snapshotWorktree.spec.ts`
+- **Spec scenarios:** Story 1 scenario 1, scenario 3, scenario 4
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `buildWorktreeSnapshot(fs, worktree)` lista `0013-y` antes de `0012-x`; devolve `specs: []` sem lançar quando o worktree não tem `specs/` nem nenhum `spec.md`; quando o `FileSystem` falso lança ao ler um `spec.md`, essa spec aparece com `status: 'unknown'` e o motivo e as demais continuam listadas.
+  - [ ] Minimum implementation makes the test pass: função que chama `buildSpecModels` com a raiz `specs` (constante, ADR-7), isola o erro por spec e mapeia com `toSpecRow`.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T011 snapshot por worktree`.
+
+### T012 — Escopo: worktrees locais do projeto em foco
+
+- **Status:** pending
+- **Depends on:** T003, T005
+- **Files:**
+  - create: `orca-plugin/src/specs/ports.ts`
+  - create: `orca-plugin/src/specs/scope.ts`
+  - test: `orca-plugin/test/unit/scope.spec.ts`
+- **Spec scenarios:** Story 3 scenario 2, scenario 4
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: com um `HostPort` falso, `resolveScope(host)` devolve apenas as linhas de `workspace.list` do mesmo `projectId` do workspace em foco, marcando o em foco; `hostId` `ssh:…`, `runtime:…` e caminhos que começam por `\\wsl.localhost\`, `\\wsl$\` ou `//wsl.localhost/` (sem diferenciar maiúsculas) saem como `remote: true`, sem leitura de disco; `hostId` `null` e `local` entram; `truncated: true` vira `truncated` no resultado; sem workspace em foco devolve escopo vazio; o mapeamento entre o id de `readContext` e o de `workspace.list` segue o que `research.md` (T001) confirmou.
+  - [ ] Minimum implementation makes the test pass: `HostPort` (`call(method, params)`) e `resolveScope`.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T012 escopo dos worktrees do projeto em foco`.
+
+### T013 — Destaque da feature atual
+
+- **Status:** pending
+- **Depends on:** T011, T012
+- **Files:**
+  - modify: `orca-plugin/src/specs/snapshot.ts`
+  - test: `orca-plugin/test/unit/currentFeature.spec.ts`
+- **Spec scenarios:** Story 3 scenario 3
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `markCurrent` marca `current: true` na spec cujo `**Branch:**` é igual à branch do worktree em foco e marca o grupo do worktree em foco; nenhuma spec é marcada quando nenhuma branch coincide ou quando a spec não declara branch; a comparação ignora o prefixo `refs/heads/`.
+  - [ ] Minimum implementation makes the test pass: função pura sobre o snapshot e o escopo.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T013 destaque da feature atual`.
+
+### T014 — Abrir artefato: validação e `editor.open`
+
+- **Status:** pending
+- **Depends on:** T003, T011
+- **Files:**
+  - create: `orca-plugin/src/specs/openArtifact.ts`
+  - test: `orca-plugin/test/unit/openArtifact.spec.ts`
+- **Spec scenarios:** Story 2 scenario 1
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `openArtifact(host, snapshot, { workspaceId, specDirName, artifact: 'plan' })` chama `editor.open` uma vez com o `workspaceId` e o caminho de `plan.md` no formato que `research.md` (T001) confirmou; `artifact` fora de `spec|plan|tasks`, `specDirName` ausente do snapshot e `specDirName` com `..` ou `/` são recusados sem chamar o host.
+  - [ ] Minimum implementation makes the test pass: caminho resolvido só a partir do snapshot (ADR-5); o painel nunca passa um caminho.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T014 abrir artefato com validação`.
+
+### T015 — Abrir artefato: ausente ou apagado depois da listagem
+
+- **Status:** pending
+- **Depends on:** T014
+- **Files:**
+  - modify: `orca-plugin/src/specs/openArtifact.ts`
+  - test: `orca-plugin/test/unit/openArtifactMissing.spec.ts`
+- **Spec scenarios:** Story 2 scenario 2, scenario 3
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: pedir `plan` de uma spec com `hasPlan: false` devolve `{ opened: false, reason: 'missing' }` sem chamar `editor.open`, e `spec.md` da mesma spec continua abrindo; quando o arquivo existe no snapshot mas `exists` dá `false` na hora do pedido, devolve `{ opened: false, reason: 'missing' }` e chama o callback de releitura do worktree; um erro do host vira `{ opened: false, reason: 'host' }` sem derrubar o worker.
+  - [ ] Minimum implementation makes the test pass: checagem de existência e callback `onStale(worktreeId)` injetados.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T015 abrir artefato ausente ou apagado`.
+
+### T016 — Observação: debounce por worktree
+
+- **Status:** pending
+- **Depends on:** T005
+- **Files:**
+  - create: `orca-plugin/src/specs/watch.ts`
+  - modify: `orca-plugin/src/specs/ports.ts`
+  - test: `orca-plugin/test/unit/watchDebounce.spec.ts`
+- **Spec scenarios:** Story 3 scenario 1
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: com um `Watcher` falso e relógio falso, 10 eventos em 100 ms no mesmo worktree geram uma única releitura 250 ms depois do último; eventos de dois worktrees geram duas releituras independentes; `dispose` cancela timers pendentes e fecha o watcher.
+  - [ ] Minimum implementation makes the test pass: interface `Watcher` em `ports.ts` e `WatchCoordinator` com debounce de 250 ms por worktree.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T016 debounce da observação por worktree`.
+
+### T017 — Observação: falha do watcher e `specs/` ausente
+
+- **Status:** pending
+- **Depends on:** T016
+- **Files:**
+  - modify: `orca-plugin/src/specs/watch.ts`
+  - test: `orca-plugin/test/unit/watchFallback.spec.ts`
+- **Spec scenarios:** Success criterion #2
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: quando o `Watcher` falso lança no `watch` ou emite `error`, o coordenador passa a reler o worktree por varredura a cada 2 s, só enquanto há assinante, e para ao desassinar; quando `specs/` não existe, observa a raiz do worktree sem recursão e liga o watcher recursivo no primeiro evento que cria `specs`; nenhuma varredura roda quando o watcher funciona.
+  - [ ] Minimum implementation makes the test pass: caminho de falha do ADR-8, ajustado ao que `research.md` (T002) confirmou sobre `fs.watch` recursivo.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T017 fallback da observação`.
+
+### T018 — `NodeWatcher` com `fs.watch` e tempo real
+
+- **Status:** pending
+- **Depends on:** T003, T017
+- **Files:**
+  - create: `orca-plugin/src/specs/nodeWatcher.ts`
+  - test: `orca-plugin/test/unit/nodeWatcher.spec.ts`
+- **Spec scenarios:** Story 3 scenario 1; Success criterion #2
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: num diretório temporário com `specs/0001-x/tasks.md`, reescrever o arquivo dispara a releitura em menos de 2000 ms contados do `writeFile` até o callback (debounce incluso); criar `specs/0002-y/spec.md` também dispara; `dispose` não deixa handle aberto (o processo de teste termina).
+  - [ ] Minimum implementation makes the test pass: `NodeWatcher implements Watcher` sobre `fs.watch(dir, { recursive: true })`.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T018 NodeWatcher com fs.watch recursivo`.
+
+### T019 — Serviço: worktrees criados e removidos
+
+- **Status:** pending
+- **Depends on:** T012, T013, T016
+- **Files:**
+  - create: `orca-plugin/src/specs/service.ts`
+  - test: `orca-plugin/test/unit/serviceWorktrees.spec.ts`
+- **Spec scenarios:** Story 3 scenario 5
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: com host, `FileSystem` e `Watcher` falsos, um evento `workspace.created` de um worktree do projeto em foco faz o grupo aparecer no snapshot e liga um watcher; `workspace.removed` faz o grupo sumir e fecha o watcher correspondente; evento de worktree de outro projeto não muda o snapshot.
+  - [ ] Minimum implementation makes the test pass: `SpecsService` que reconstrói o conjunto de worktrees a partir de `resolveScope` a cada evento.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T019 serviço sincroniza worktrees por evento`.
+
+### T020 — Serviço: troca de foco e de projeto
+
+- **Status:** pending
+- **Depends on:** T019
+- **Files:**
+  - modify: `orca-plugin/src/specs/service.ts`
+  - test: `orca-plugin/test/unit/serviceFocus.spec.ts`
+- **Spec scenarios:** Story 3 scenario 2
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `workspace.changed` para um workspace de outro projeto substitui os grupos pelos do novo projeto e fecha os watchers antigos; para outro worktree do mesmo projeto, o conjunto e a ordem dos grupos ficam idênticos (sem releitura de disco) e só muda o grupo marcado como em foco.
+  - [ ] Minimum implementation makes the test pass: comparação do `projectId` antes de reconstruir.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T020 serviço acompanha a troca de foco`.
+
+### T021 — Serviço: `rev` monotônico e `specs.changed`
+
+- **Status:** pending
+- **Depends on:** T019
+- **Files:**
+  - modify: `orca-plugin/src/specs/service.ts`
+  - test: `orca-plugin/test/unit/serviceRev.spec.ts`
+- **Spec scenarios:** Story 3 scenario 1
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: uma mudança que altera o snapshot (task `in_progress` → `done`) incrementa `rev` em 1 e chama `onChanged({ rev })` uma vez; uma releitura que dá snapshot idêntico não incrementa nem notifica; rajada de 20 eventos em 50 ms notifica uma vez (debounce de T016); o `rev` nunca decresce.
+  - [ ] Minimum implementation makes the test pass: comparação estrutural do snapshot e contador.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T021 rev monotônico e aviso specs.changed`.
+
+### T022 — Cola do worker: `activate`
+
+- **Status:** pending
+- **Depends on:** T015, T018, T020, T021
+- **Files:**
+  - create: `orca-plugin/src/worker.ts`
+  - test: `orca-plugin/test/unit/worker.spec.ts`
+- **Spec scenarios:** Success criterion #4
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: com um objeto `orca` falso, `activate(orca)` registra os handlers `specs.list` e `artifact.open`, assina `workspace.created`, `workspace.removed` e `workspace.changed`, e repassa `onChanged` como `orca.panels.post('specs.changed', { rev })`; `deactivate` fecha watchers e timers; uma sessão completa sobre as fixtures não faz nenhuma chamada de escrita do `FileSystem`, nenhuma chamada a `terminal.*` e nenhuma a `secrets.*`/`storage.*` do host.
+  - [ ] Minimum implementation makes the test pass: `export default async function activate(orca)` fino, que só liga as peças já testadas; sem `export function activate` nomeado.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T022 worker liga serviço, handlers e eventos`.
+
+### T023 — Logs sem conteúdo de spec
+
+- **Status:** pending
+- **Depends on:** T022
+- **Files:**
+  - modify: `orca-plugin/src/worker.ts`
+  - test: `orca-plugin/test/unit/workerLogs.spec.ts`
+- **Spec scenarios:** Success criterion #4
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: com uma fixture cujo `spec.md` contém a sequência `SEGREDO-NAO-LOGAR` no título e no corpo, e com falhas forçadas de leitura e de abertura, nenhuma linha passada a `orca.log` contém essa sequência nem o texto do arquivo; as linhas de log contêm só contagens, `specDirName` e códigos de erro.
+  - [ ] Minimum implementation makes the test pass: função `logSafe` única que recebe os campos permitidos.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T023 logs do worker sem conteúdo de spec`.
+
+**Phase 3 — Manifesto e painel**
+
+### T024 — Manifesto v2 e painel de esqueleto
+
+- **Status:** pending
+- **Depends on:** T005, T022
+- **Files:**
+  - create: `orca-plugin/orca-plugin.json`
+  - create: `orca-plugin/src/panel.tsx`
+  - test: `orca-plugin/test/unit/manifest.spec.ts`
+- **Spec scenarios:** Success criterion #4; Success criterion #5
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o teste afirma `manifestVersion: 2`, `execution: "trusted-worker"`, `id: "aiadev-spec-explorer"` (sem prefixo `orca-`), ausência de `publisher`, `engines.orca` `>=1.4.259`, `pluginApi: 1`, `main: "src/worker.ts"`, um painel `ui: "components"` com `entry: "src/panel.tsx"`, três eventos (`workspace.created`, `workspace.removed`, `workspace.changed`) e capabilities **exatamente** `workspace:read` e `workspace:write` (nenhuma de `terminal:*`, `agent:*`, `storage:own`, `secrets:own`, `settings:own`); e que `orca plugin validate orca-plugin` sai com 0 (código `plugin_invalid` = 2 antes).
+  - [ ] Minimum implementation makes the test pass: manifesto e um `panel.tsx` mínimo com `EmptyState` (a tela real vem em T027).
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T024 manifesto v2 e painel de esqueleto`.
+
+### T025 — Modelo de vista do painel
+
+- **Status:** pending
+- **Depends on:** T013, T024
+- **Files:**
+  - create: `orca-plugin/src/panelModel.ts`
+  - test: `orca-plugin/test/unit/panelModel.spec.ts`
+- **Spec scenarios:** Story 1 scenario 1, scenario 2; Story 2 scenario 2; Story 3 scenario 3
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `buildTree(snapshot)` devolve grupos por worktree (`label` com nome e branch) com uma folha por spec cuja `description` é, por exemplo, `implementing · 3/5 tasks · 2 open`; os filhos de cada spec são `spec.md`, e `plan.md` e `tasks.md` só quando existem (`hasPlan`/`hasTasks`); a spec `current` e o grupo em foco recebem o marcador `●` na `label`; as chaves são únicas em toda a árvore (`<workspaceId>/<specDirName>[/<artefato>]`).
+  - [ ] Minimum implementation makes the test pass: função pura, sem importar `orca`.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T025 modelo de vista da árvore`.
+
+### T026 — Modelo de vista: estados vazio, remoto, truncado e erro
+
+- **Status:** pending
+- **Depends on:** T025
+- **Files:**
+  - modify: `orca-plugin/src/panelModel.ts`
+  - test: `orca-plugin/test/unit/panelStates.spec.ts`
+- **Spec scenarios:** Story 1 scenario 3; Story 2 scenario 3; Story 3 scenario 4
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `viewState(snapshot, openError)` devolve `empty` com o texto "No specs found under `specs/`" quando nenhum grupo tem spec; `remote` com o aviso "Only local workspaces are read" quando o worktree em foco é remoto, em vez de uma lista vazia; `truncated` com o aviso quando o host cortou a lista; `error` com a mensagem da razão (`missing`, `host`) quando a última abertura falhou; `tree` caso contrário.
+  - [ ] Minimum implementation makes the test pass: união discriminada e função pura.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T026 estados vazio, remoto, truncado e erro`.
+
+### T027 — Painel: árvore, abertura e estados
+
+- **Status:** pending
+- **Depends on:** T026
+- **Files:**
+  - modify: `orca-plugin/src/panel.tsx`
+  - create: `orca-plugin/src/panel.check.ts`
+- **Spec scenarios:** Story 1 scenario 1, scenario 3; Story 2 scenario 1; Story 3 scenario 4
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `panel.check.ts` define os cenários `list` (dois worktrees, três specs), `empty`, `remote` e `open` (`onAction` numa folha de artefato dispara `plugin.request('artifact.open', { workspaceId, specDirName, artifact })`); `orca plugin check orca-plugin` falha enquanto o painel é só o esqueleto.
+  - [ ] Minimum implementation makes the test pass: `panel.tsx` pede `specs.list` ao montar e desenha `Tree` ou `EmptyState` conforme `viewState`; `onAction` numa spec expande, numa folha abre o artefato.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T027 painel com árvore, abertura e estados`.
+
+### T028 — Painel: atualização ao vivo e erro de abertura
+
+- **Status:** pending
+- **Depends on:** T027
+- **Files:**
+  - modify: `orca-plugin/src/panel.tsx`
+  - modify: `orca-plugin/src/panel.check.ts`
+- **Spec scenarios:** Story 2 scenario 3; Story 3 scenario 1
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: cenários `live` (um `specs.changed` com `rev` 2 faz o painel pedir `specs.list` de novo e redesenhar), `stale` (uma resposta com `rev` menor que o já exibido é descartada) e `open-error` (`artifact.open` devolvendo `{ opened: false, reason: 'missing' }` mostra a mensagem e pede a lista de novo); `orca plugin check orca-plugin` falha antes da mudança.
+  - [ ] Minimum implementation makes the test pass: `plugin.on('specs.changed')` com guarda de `rev` e átomo de erro de abertura.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T028 painel atualiza ao vivo e mostra erro de abertura`.
+
+**Phase 4 — Empacotamento e evidência**
+
+### T029 — README e CHANGELOG do plugin
+
+- **Status:** pending
+- **Depends on:** T024
+- **Files:**
+  - create: `orca-plugin/README.md`
+  - create: `orca-plugin/CHANGELOG.md`
+  - test: `orca-plugin/test/unit/docs.spec.ts`
+- **Spec scenarios:** Success criterion #4
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o teste lê `orca-plugin.json` e afirma que o README cita cada capability do manifesto pelo nome, descreve a instalação por Settings > Plugins > Catalog sources com a URL deste repositório, e declara as limitações (só workspaces locais, sem salto de linha, só leitura); o `CHANGELOG.md` tem a versão do manifesto.
+  - [ ] Minimum implementation makes the test pass: os dois arquivos.
+  - [ ] No other existing test regresses (`npx markdownlint-cli2 'orca-plugin/**/*.md'`).
+  - [ ] Commit message: `docs(orca-plugin): T029 README e CHANGELOG`.
+
+### T030 — Catálogo `orca-catalog.json`
+
+- **Status:** pending
+- **Depends on:** T024
+- **Files:**
+  - create: `orca-catalog.json`
+  - test: `orca-plugin/test/unit/catalog.spec.ts`
+- **Spec scenarios:** Success criterion #5
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o teste afirma que o catálogo lista `suportly.aiadev-spec-explorer` (`<dono do repositório>.<id do manifesto>`), com `source.kind: "git"`, a URL deste repositório, `ref: "main"` e `source.path: "orca-plugin"` existente em disco contendo `orca-plugin.json` cujo `id` bate; e que `orca plugin validate .` na raiz sai com 0 para o catálogo.
+  - [ ] Minimum implementation makes the test pass: catálogo com a entrada sem `releases` (a release fixada nasce na task de release, `docs/RELEASING.md`, porque exige um commit já publicado).
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(orca-plugin): T030 catálogo próprio`.
+
+### T031 — Workflow de CI
+
+- **Status:** pending
+- **Depends on:** T030
+- **Files:**
+  - create: `.github/workflows/orca-plugin.yml`
+  - test: `orca-plugin/test/unit/ciWorkflow.spec.ts`
+- **Spec scenarios:** Success criterion #5
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o teste lê o YAML e afirma o gatilho por `orca-plugin/**`, `orca-catalog.json` e o próprio arquivo, um job rápido (`npm ci`, `typecheck`, `test`, `node scripts/sync-vendor.mjs --check`) e um job de validação com `ORCA_REF` de 40 caracteres hexadecimais, checkout de `stablyai/orca` nesse commit, `pnpm install --frozen-lockfile --ignore-scripts` e `validate:plugin` sobre `orca-plugin` e sobre a raiz do catálogo.
+  - [ ] Minimum implementation makes the test pass: workflow seguindo o padrão do `validate-catalog.yml` do catálogo oficial do Orca (atribuição na task de CREDITS).
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `ci(orca-plugin): T031 workflow de testes e validação`.
+
+### T032 — Seção de release no `RELEASING.md`
+
+- **Status:** pending
+- **Depends on:** T031
+- **Files:**
+  - modify: `docs/RELEASING.md`
+  - modify: `.github/workflows/validate.yml`
+  - test: `orca-plugin/test/unit/releasing.spec.ts`
+- **Spec scenarios:** Success criterion #5
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o teste afirma que `docs/RELEASING.md` tem uma seção do plugin do Orca com a tag `orca-plugin-v<versão>`, o comando `orca plugin release-entry orca-plugin`, o passo "commit posterior atualiza a entrada do catálogo" e a regra "commit completo de 40 caracteres, nunca tag ou branch"; e que a exclusão de fixtures do markdownlint em `validate.yml` cobre `orca-plugin/test/fixtures` se esse diretório existir.
+  - [ ] Minimum implementation makes the test pass: seção escrita e exclusão ajustada.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `docs(release): T032 release do plugin do Orca`.
+
+### T033 — README raiz, CHANGELOG raiz e CREDITS
+
+- **Status:** pending
+- **Depends on:** T031
+- **Files:**
+  - modify: `README.md`
+  - modify: `CHANGELOG.md`
+  - modify: `CREDITS.md`
+  - test: `orca-plugin/test/unit/repoDocs.spec.ts`
+- **Spec scenarios:** Success criterion #5
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o teste afirma que `CREDITS.md` tem entrada para `stablyai/orca` (scaffold `orca plugin create` / `examples/plugins/hello-worker-panel` e `validate-catalog.yml` do `stablyai/orca-plugins`) com licença MIT e o titular "Lovecast Inc."; que `CHANGELOG.md` em `[Unreleased]` cita a spec 0037; e que `README.md` tem um parágrafo sobre o plugin do Orca ao lado do Spec Explorer (Art. VII).
+  - [ ] Minimum implementation makes the test pass: as três edições.
+  - [ ] No other existing test regresses (`python3 scripts/validate_skills.py`, `npx markdownlint-cli2 '**/*.md'`).
+  - [ ] Commit message: `docs: T033 plugin do Orca no README, CHANGELOG e CREDITS`.
+
+### T034 — Evidência no Orca real
+
+- **Status:** pending
+- **Depends on:** T028, T032, T033
+- **Files:**
+  - create: `specs/0037-orca-spec-explorer/evidence/panel.png`
+  - create: `specs/0037-orca-spec-explorer/evidence/commands.txt`
+  - test: `orca-plugin/test/unit/evidence.spec.ts`
+- **Spec scenarios:** Success criterion #5
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o teste afirma que `evidence/panel.png` existe, é um PNG não vazio, e que `evidence/commands.txt` registra, com a saída, `orca plugin validate orca-plugin` (exit 0), `orca plugin check orca-plugin` (exit 0) e `orca plugin shot` do painel, com a versão do Orca e o sistema operacional (Art. IV).
+  - [ ] Minimum implementation makes the test pass: `orca plugin dev load orca-plugin` num projeto com pelo menos 2 worktrees; **a aprovação das capabilities (`--approve <fingerprint>`) é da pessoa, o implementer pede e não aprova sozinho**; gerar o PNG com `orca plugin shot` e salvar as saídas.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `docs(orca-plugin): T034 evidência do painel no Orca real`.
+
+## Parallelization hints
+
+- Parallel group A: T001, T002 (sondas independentes, mas ambas mexem em `research.md`; consolidar em T003)
+- Parallel group B: T004, T005 (diretórios disjuntos)
+- Parallel group C: T012, T016 (arquivos disjuntos)
+- Parallel group D: T029, T030 (arquivos disjuntos)
+- O resto é serial.
+
+## Post-task checklist
+
+After every task: commit references the task id; status updated.
+
+After all tasks:
+
+- [ ] Full test suite passes (`npm --prefix orca-plugin test && npm --prefix vscode-extension run test:unit && python3 -m pytest -q`).
+- [ ] `node orca-plugin/scripts/sync-vendor.mjs --check` e `orca plugin validate orca-plugin` saem com 0.
+- [ ] `analyze` skill runs and reports no drift vs spec / plan.
+- [ ] Hand off to `requesting-code-review` to open the PR.
