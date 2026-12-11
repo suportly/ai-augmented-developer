@@ -147,7 +147,7 @@
 
 ### T009 — Paridade do agregador com as fixtures da extensão
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T008
 - **Files:**
   - test: `orca-plugin/test/unit/parity.spec.ts`
