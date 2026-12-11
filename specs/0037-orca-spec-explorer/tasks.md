@@ -65,7 +65,7 @@
 
 ### T004 — Extensão VS Code separa a interface `FileSystem`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - create: `vscode-extension/src/io/vscodeFileSystem.ts`
