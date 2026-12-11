@@ -81,7 +81,7 @@
 
 ### T005 — Esqueleto do pacote `orca-plugin`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - create: `orca-plugin/package.json`

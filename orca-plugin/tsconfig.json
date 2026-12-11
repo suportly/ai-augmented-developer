@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "lib": ["ES2022"],
+    "types": ["node", "mocha"],
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true
+  },
+  "include": ["src/specs/**/*.ts", "src/vendor/**/*.ts", "src/protocol.ts", "test/**/*.ts"],
+  "exclude": ["node_modules", ".orca", "src/worker.ts", "src/panel.tsx", "src/panel.check.ts"]
+}
