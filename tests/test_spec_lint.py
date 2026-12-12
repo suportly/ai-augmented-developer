@@ -201,7 +201,8 @@ def test_missing_anchor_is_not_this_rules_business() -> None:
 
 def test_lint_spec_aggregates_required_sections() -> None:
     items = spec_lint.lint_spec(_spec({"Non-goals": ""}), template_text=_template())
-    assert [i.would_abort for i in items] == [True]
+    # T014: no qualifier list was passed, so a non-abort "skipped" note rides along.
+    assert [i.would_abort for i in items if i.would_abort] == [True]
     assert "'Non-goals'" in items[0].message
 
 
@@ -448,3 +449,252 @@ def test_fixtures_actually_contain_stories_the_rule_reads() -> None:
     for slug in SLUGS:
         text = (FIXTURES / slug / "spec.md").read_text(encoding="utf-8")
         assert spec_lint.story_scenarios(text), slug
+
+
+# --- T014: vague qualifiers, layered lists (ADR-10) ---------------------------
+
+BASE_TOML = ROOT / "templates" / "lint" / "vague-qualifiers.toml"
+LISTS = {"en": ["fast", "easy", "user-friendly"], "pt-BR": ["rápido", "fácil"]}
+
+
+def _vague_spec(criteria: str, scenarios: list[str] | None = None, lang: str = "en") -> str:
+    text = _spec(
+        {
+            "Success criteria": criteria,
+            "User stories": _story(1, scenarios or [VALID] * 3),
+        }
+    )
+    return text.replace(
+        "# Feature specification: demo\n",
+        f"# Feature specification: demo\n\n**Language:** {lang}\n",
+        1,
+    )
+
+
+def _vague(text: str, lists=LISTS) -> list:
+    return spec_lint.check_vague_qualifiers(text, lists)
+
+
+def _line_of(text: str, needle: str) -> int:
+    return next(i for i, ln in enumerate(text.splitlines(), 1) if needle in ln)
+
+
+def test_vague_term_without_digit_in_success_criteria_warns_with_line() -> None:
+    text = _vague_spec("- The export must be fast.\n- Another criterion.")
+    items = _vague(text)
+    assert len(items) == 1
+    assert items[0].would_abort is False
+    assert f"line {_line_of(text, 'must be fast')}" in items[0].message
+    assert "fast" in items[0].message
+
+
+def test_vague_term_in_scenario_warns_with_scenario_line() -> None:
+    bad = "Given a user, When she exports, Then it is fast."
+    text = _vague_spec("- Real criterion with 3 items.", [VALID, bad, VALID])
+    items = _vague(text)
+    assert len(items) == 1
+    assert items[0].would_abort is False
+    assert f"line {_line_of(text, 'Then it is fast')}" in items[0].message
+
+
+def test_vague_term_on_a_scenario_continuation_line_reports_that_line() -> None:
+    text = _vague_spec(
+        "- Real criterion with 3 items.",
+        [VALID, "Given a user,\n   When she exports,\n   Then it is fast.", VALID],
+    )
+    items = _vague(text)
+    assert len(items) == 1
+    assert f"line {_line_of(text, 'Then it is fast')}" in items[0].message
+
+
+def test_same_sentence_with_a_digit_yields_nothing() -> None:
+    assert _vague(_vague_spec("- The export must be fast: under 2 seconds.")) == []
+    scenario = "Given a user, When she exports, Then it is fast (p95 under 500 ms)."
+    assert _vague(_vague_spec("- Criterion with 3 items.", [scenario] * 3)) == []
+
+
+def test_a_digit_in_another_sentence_or_bullet_does_not_exempt() -> None:
+    text = _vague_spec("- It must be fast. Also 3 items are shown.\n- Limit is 5.")
+    assert len(_vague(text)) == 1
+
+
+def test_term_inside_another_word_does_not_count() -> None:
+    text = _vague_spec("- The breakfast menu shows a fasting notice and an uneasy tone.")
+    assert _vague(text) == []
+
+
+def test_match_is_case_insensitive_and_whole_word() -> None:
+    assert len(_vague(_vague_spec("- It is FAST to open."))) == 1
+    assert len(_vague(_vague_spec("- A user-friendly screen."))) == 1
+
+
+def test_terms_outside_success_criteria_and_scenarios_are_ignored() -> None:
+    text = _spec({"Problem": "Slow and not easy; must be fast.", "Non-goals": "- fast"})
+    text = text.replace("# Feature specification: demo\n", "**Language:** en\n", 1)
+    assert _vague(text) == []
+
+
+def test_story_narrative_outside_scenarios_is_ignored() -> None:
+    story = "### Story 1 — T (P1)\n\nAs a user, I want it fast.\n\n" + LABEL + "\n" + "\n".join(
+        f"{i}. {VALID}" for i in (1, 2, 3)
+    )
+    text = _vague_spec("- Criterion with 3 items.").replace(
+        _story(1, [VALID] * 3), story + "\n"
+    )
+    assert _vague(text) == []
+
+
+def test_html_comments_do_not_trigger_or_shift_lines() -> None:
+    text = _vague_spec(
+        "<!-- be fast and easy\nacross lines -->\n- Criterion.\n- It must be easy."
+    )
+    items = _vague(text)
+    assert len(items) == 1
+    assert f"line {_line_of(text, 'must be easy')}" in items[0].message
+
+
+def test_pt_br_list_is_used_for_a_pt_br_spec() -> None:
+    items = _vague(_vague_spec("- A busca deve ser rápido e fácil.", lang="pt-BR"))
+    assert len(items) == 1 and items[0].would_abort is False
+    assert _vague(_vague_spec("- A busca deve ser fast.", lang="pt-BR")) == []
+
+
+def test_language_without_a_list_gives_one_skip_note() -> None:
+    items = _vague(_vague_spec("- Debe ser fast.", lang="es"))
+    assert len(items) == 1
+    assert items[0].would_abort is False
+    assert "skipped" in items[0].message and "es" in items[0].message
+
+
+def test_other_rules_keep_running_when_the_language_has_no_list() -> None:
+    text = _vague_spec("- Debe ser fast.", lang="es").replace(
+        "Real content here.", "", 1
+    )
+    items = spec_lint.lint_spec(text, _template(), vague_qualifiers=LISTS)
+    assert any(i.would_abort for i in items)
+    assert any((not i.would_abort) and "skipped" in i.message for i in items)
+
+
+def test_spec_without_language_header_is_skipped_with_note() -> None:
+    text = _spec({"Success criteria": "- It must be fast."})
+    items = _vague(text)
+    assert len(items) == 1 and not items[0].would_abort and "skipped" in items[0].message
+
+
+def test_no_base_list_means_skipped_with_note() -> None:
+    items = spec_lint.check_vague_qualifiers(_vague_spec("- It must be fast."), None)
+    assert len(items) == 1
+    assert items[0].would_abort is False and "skipped" in items[0].message
+
+
+def test_lint_spec_includes_the_vague_rule_and_never_aborts_on_it() -> None:
+    text = _vague_spec("- It must be fast.")
+    items = spec_lint.lint_spec(text, _template(), vague_qualifiers=LISTS)
+    vague = [i for i in items if "fast" in i.message]
+    assert len(vague) == 1 and vague[0].would_abort is False
+    assert _aborting(items) == []
+
+
+def test_base_file_has_en_and_pt_br_in_the_override_table() -> None:
+    import tomllib
+
+    data = tomllib.loads(BASE_TOML.read_text(encoding="utf-8"))
+    table = data["lint"]["vague_qualifiers"]
+    for key in ("en", "pt-BR"):
+        assert table[key] and all(isinstance(t, str) for t in table[key])
+        assert len(table[key]) < 15
+
+
+def test_base_file_sits_under_templates_which_the_wheel_assets_copy_whole() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("sync_assets", ROOT / "scripts" / "sync_assets.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert ("templates", "templates") in mod.COPY_PLAN
+    assert BASE_TOML.is_file()
+
+
+def _project(tmp_path: Path, team: str | None = None, user: str | None = None) -> Path:
+    (tmp_path / "_aiadev").mkdir()
+    if team is not None:
+        (tmp_path / "_aiadev" / "team.toml").write_text(team, encoding="utf-8")
+    if user is not None:
+        (tmp_path / "_aiadev" / "user.toml").write_text(user, encoding="utf-8")
+    return tmp_path
+
+
+def test_loader_returns_the_base_lists_without_a_team_file(tmp_path: Path) -> None:
+    lists = spec_lint.load_vague_qualifiers(tmp_path, framework_root=ROOT)
+    assert "fast" in lists["en"] and "rápido" in lists["pt-BR"]
+
+
+def test_team_table_replaces_the_language_list_and_changes_the_result(tmp_path: Path) -> None:
+    text = _vague_spec("- It must be fast and blazing.")
+    base = spec_lint.load_vague_qualifiers(tmp_path, framework_root=ROOT)
+    assert len(spec_lint.check_vague_qualifiers(text, base)) == 1
+    project = _project(tmp_path, '[lint.vague_qualifiers]\nen = ["blazing"]\n')
+    layered = spec_lint.load_vague_qualifiers(project, framework_root=ROOT)
+    assert layered["en"] == ["blazing"]
+    assert "rápido" in layered["pt-BR"]  # untouched language keeps the base list
+    items = spec_lint.check_vague_qualifiers(text, layered)
+    assert len(items) == 1 and "blazing" in items[0].message
+    assert "fast" not in items[0].message
+    gone = _vague_spec("- It must be fast.")
+    assert spec_lint.check_vague_qualifiers(gone, layered) == []
+
+
+def test_team_table_can_add_a_language(tmp_path: Path) -> None:
+    project = _project(tmp_path, '[lint.vague_qualifiers]\nes = ["rápido"]\n')
+    lists = spec_lint.load_vague_qualifiers(project, framework_root=ROOT)
+    items = spec_lint.check_vague_qualifiers(
+        _vague_spec("- Debe ser rápido.", lang="es"), lists
+    )
+    assert len(items) == 1 and "skipped" not in items[0].message
+
+
+def test_user_toml_overrides_team_toml(tmp_path: Path) -> None:
+    project = _project(
+        tmp_path,
+        '[lint.vague_qualifiers]\nen = ["blazing"]\n',
+        '[lint.vague_qualifiers]\nen = ["snappy"]\n',
+    )
+    assert spec_lint.load_vague_qualifiers(project, framework_root=ROOT)["en"] == ["snappy"]
+
+
+def test_loader_returns_none_when_the_base_file_is_missing(tmp_path: Path) -> None:
+    fake_root = tmp_path / "fw"
+    (fake_root / "templates").mkdir(parents=True)
+    (fake_root / "constitution.md").write_text("x", encoding="utf-8")
+    assert spec_lint.load_vague_qualifiers(tmp_path, framework_root=fake_root) is None
+
+
+def test_loader_returns_none_when_the_framework_is_not_found(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from aiadev import paths
+
+    def boom(*_a, **_k):
+        raise paths.FrameworkNotFound("nope")
+
+    monkeypatch.setattr(paths, "templates_dir", boom)
+    assert spec_lint.load_vague_qualifiers(tmp_path) is None
+
+
+def test_missing_base_end_to_end_gives_the_skip_note(tmp_path: Path) -> None:
+    fake_root = tmp_path / "fw"
+    (fake_root / "templates").mkdir(parents=True)
+    (fake_root / "constitution.md").write_text("x", encoding="utf-8")
+    lists = spec_lint.load_vague_qualifiers(tmp_path, framework_root=fake_root)
+    items = spec_lint.lint_spec(_vague_spec("- It must be fast."), None, vague_qualifiers=lists)
+    assert len(items) == 1 and not items[0].would_abort and "skipped" in items[0].message
+
+
+def test_numbered_list_marker_digit_does_not_exempt_the_sentence() -> None:
+    text = _vague_spec("1) It must be fast.\n2) Also easy.")
+    assert len(_vague(text)) == 2
+
+
+def test_scalar_in_place_of_the_qualifier_table_skips_the_check(tmp_path: Path) -> None:
+    project = _project(tmp_path, '[lint]\nvague_qualifiers = "fast"\n')
+    assert spec_lint.load_vague_qualifiers(project, framework_root=ROOT) is None

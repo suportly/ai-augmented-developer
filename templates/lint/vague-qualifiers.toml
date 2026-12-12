@@ -1,0 +1,41 @@
+# Vague qualifiers for the spec lint (spec 0038, ADR-10).
+#
+# `aiadev preflight plan` warns (never aborts) when a success criterion or an
+# acceptance scenario uses one of these words as a whole word, in a sentence
+# that carries no digit: "fast" with no number is not testable.
+#
+# One key per spec language (the BCP-47 tag of the spec's `Language` header).
+# A project overrides this table in `_aiadev/team.toml` under the same table
+# name, `[lint.vague_qualifiers]`. Lists are replaced whole, not merged: an
+# override of `en` must repeat every term it wants to keep. An empty list turns
+# the check off for that language; a language with no key is skipped with a note.
+
+[lint.vague_qualifiers]
+en = [
+  "fast",
+  "quick",
+  "easy",
+  "simple",
+  "robust",
+  "intuitive",
+  "user-friendly",
+  "scalable",
+  "flexible",
+  "efficient",
+  "seamless",
+  "performant",
+]
+pt-BR = [
+  "rápido",
+  "rápida",
+  "fácil",
+  "simples",
+  "robusto",
+  "robusta",
+  "intuitivo",
+  "intuitiva",
+  "escalável",
+  "amigável",
+  "flexível",
+  "eficiente",
+]

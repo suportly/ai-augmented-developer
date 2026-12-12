@@ -250,7 +250,7 @@
 
 ### T014 — Aviso de qualificador vago com lista em camadas
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T013
 - **Files:**
   - create: `templates/lint/vague-qualifiers.toml`
