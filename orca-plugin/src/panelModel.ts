@@ -1,6 +1,13 @@
 // View model of the panel tree (T025). Pure: no `orca` import, no I/O, never mutates its input.
 // The panel (T027) feeds `buildTree` into the Orca `Tree` and resolves presses with `buildActions`.
-import type { ArtifactKind, ArtifactOpenResponse, SpecRow, SpecsListResponse, WorktreeGroup } from "./protocol";
+import type {
+  ArtifactKind,
+  ArtifactOpenRequest,
+  ArtifactOpenResponse,
+  SpecRow,
+  SpecsListResponse,
+  WorktreeGroup,
+} from "./protocol";
 
 /**
  * Tree node, structurally the same as Orca's `TreeItem` (`key`, `label`, `description?`, `icon?`,
@@ -30,6 +37,12 @@ export interface TreeResult {
   clipped: boolean;
   /** How many specs the cut left out, across all groups. */
   hiddenSpecs: number;
+  /**
+   * The specs actually drawn open (with their artifacts): the keys that were asked for AND fit. An
+   * open spec that did not fit comes back collapsed and lazy, so it must not be handed to the Orca
+   * Tree as `expanded` (Orca would show a loading row forever). `shownExpanded` builds that set.
+   */
+  open: ReadonlySet<string>;
 }
 
 /**
@@ -44,6 +57,8 @@ const PARSE_ERROR_LIMIT = 120;
 const LABEL_LIMIT = 256;
 /** Each key segment is capped, so a three-segment key stays well under 1024. */
 const KEY_PART_LIMIT = 300;
+/** Description of a remote worktree that is not in focus: its specs were not read. */
+export const REMOTE_GROUP_NOTE = "remote workspace, not read";
 const UNNAMED_WORKTREE = "(unnamed worktree)";
 const UNNAMED_SPEC = "(unnamed spec)";
 const ARTIFACTS: readonly { artifact: ArtifactKind; file: string; present: (r: SpecRow) => boolean }[] = [
@@ -72,6 +87,23 @@ function part(value: string): string {
   const escaped = value.replace(/%/g, "%25").replace(/\//g, "%2F");
   if (escaped.length <= KEY_PART_LIMIT) return escaped;
   return `${escaped.slice(0, KEY_PART_LIMIT - 9)}~${fingerprint(value)}`;
+}
+
+/**
+ * Makes the keys of one sibling set distinct. A key repeats when two ids differ only past the
+ * shortening cut and share its 32-bit fingerprint, or when the worker repeats an id; Orca refuses
+ * the whole render for a repeated key. A repeat gets `%dup<n>` (`part` never emits `%d`, so no
+ * natural key matches). Order is the input's, never what is on screen, so the suffixes do not move
+ * when the tree is cut: `buildTree` and `buildActions` agree on every key.
+ */
+function distinct(keys: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return keys.map((key) => {
+    let unique = key;
+    for (let n = 2; seen.has(unique); n++) unique = `${key}%dup${n}`;
+    seen.add(unique);
+    return unique;
+  });
 }
 
 function clampLabel(label: string): string {
@@ -127,6 +159,7 @@ function moreNote(groupKey: string, hidden: number): TreeNode {
 interface Built {
   items: TreeNode[];
   hiddenSpecs: number;
+  open: Set<string>;
 }
 
 /** Items a spec costs against the budget: itself, plus its artifacts when expanded. */
@@ -156,22 +189,26 @@ function build(
   limit: number,
   onNode: (node: TreeNode, target: NodeTarget) => void,
 ): Built {
-  const groupKeys = snapshot.groups.map((g) => part(g.workspaceId));
-  const costOf = (gi: number, row: SpecRow) =>
-    specCost(row, isExpanded(`${groupKeys[gi]}/${part(row.specDirName)}`));
-  const demands = snapshot.groups.map((g, gi) => g.specs.reduce((sum, row) => sum + costOf(gi, row), 0));
+  const groupKeys = distinct(snapshot.groups.map((g) => part(g.workspaceId)));
+  // Spec keys of EVERY row, cut or not, so a cut never changes the key of one that stays.
+  const specKeys = snapshot.groups.map((g, gi) =>
+    distinct(g.specs.map((row) => part(row.specDirName))).map((p) => `${groupKeys[gi]}/${p}`),
+  );
+  const costOf = (gi: number, si: number, row: SpecRow) => specCost(row, isExpanded(specKeys[gi][si]));
+  const demands = snapshot.groups.map((g, gi) => g.specs.reduce((sum, row, si) => sum + costOf(gi, si, row), 0));
   const total = snapshot.groups.length + demands.reduce((a, b) => a + b, 0);
   // Under the cap nothing is cut. Over it, each group keeps a slot for its group row and its note.
   const allot =
     total <= limit ? demands : allotments(demands, limit - 2 * snapshot.groups.length);
 
   let hiddenSpecs = 0;
+  const open = new Set<string>();
   const items = snapshot.groups.map((group, gi) => {
     const groupKey = groupKeys[gi];
     let used = 0;
     const specs: TreeNode[] = [];
-    for (const row of group.specs) {
-      const specKey = `${groupKey}/${part(row.specDirName)}`;
+    for (const [si, row] of group.specs.entries()) {
+      const specKey = specKeys[gi][si];
       const expanded = isExpanded(specKey);
       const full = specCost(row, expanded);
       // A spec that no longer fits with its artifacts is still shown, collapsed, if one slot is left.
@@ -180,6 +217,7 @@ function build(
       used += showOpen ? full : 1;
       const spec: TreeNode = { key: specKey, label: specLabel(row), description: specDescription(row) };
       if (showOpen) {
+        open.add(specKey);
         spec.children = ARTIFACTS.filter((a) => a.present(row)).map((a) => {
           const node: TreeNode = { key: `${specKey}/${a.artifact}`, label: a.file };
           onNode(node, {
@@ -200,23 +238,25 @@ function build(
     hiddenSpecs += hidden;
     if (hidden > 0) specs.push(moreNote(groupKey, hidden));
     const node: TreeNode = { key: groupKey, label: groupLabel(group) };
+    if (group.remote === true) node.description = REMOTE_GROUP_NOTE;
     if (specs.length > 0) node.children = specs;
     onNode(node, { kind: "group", workspaceId: group.workspaceId });
     return node;
   });
-  return { items, hiddenSpecs };
+  return { items, hiddenSpecs, open };
 }
 
 /**
  * One group per worktree (always carrying its specs), one parent per spec, one leaf per existing
  * artifact. Order is the worker's. Specs are lazy: a spec whose key is not in `expanded` has
  * `hasChildren: true` and no `children`; the panel keeps the open keys (from `onToggle`) and passes
- * them back. Over `MAX_TREE_ITEMS` the tail of each group is cut (fair share per group) and the
+ * them back. `open` is what was really drawn open (see `TreeResult.open`). A remote group out of
+ * focus carries `REMOTE_GROUP_NOTE` as its description. Keys are unique (`distinct`). Over `MAX_TREE_ITEMS` the tail of each group is cut (fair share per group) and the
  * group ends in a disabled `… N more specs not shown` note; `clipped` and `hiddenSpecs` say so.
  */
 export function buildTree(snapshot: SpecsListResponse, expanded: ReadonlySet<string> = new Set()): TreeResult {
-  const { items, hiddenSpecs } = build(snapshot, (key) => expanded.has(key), MAX_TREE_ITEMS, () => undefined);
-  return { items, clipped: hiddenSpecs > 0, hiddenSpecs };
+  const { items, hiddenSpecs, open } = build(snapshot, (key) => expanded.has(key), MAX_TREE_ITEMS, () => undefined);
+  return { items, clipped: hiddenSpecs > 0, hiddenSpecs, open };
 }
 
 /**
@@ -240,6 +280,7 @@ export const REMOTE_MESSAGE = "Only local workspaces are read";
 export const TRUNCATED_NOTICE = "The list was cut to fit the response limit; some specs are not shown";
 export const CLIPPED_NOTICE = "The list is too long for the panel; some specs are not shown";
 export const UNAVAILABLE_MESSAGE = "The spec list could not be displayed";
+export const REMOTE_OTHERS_NOTICE = "Remote workspaces are not read";
 
 /** Why the last `artifact.open` failed: the `reason` of `ArtifactOpenResponse`, or one the model does not know. */
 export type OpenFailureReason = Extract<ArtifactOpenResponse, { opened: false }>["reason"] | "unknown";
@@ -249,7 +290,8 @@ export type ErrorReason = OpenFailureReason | "unavailable";
 export type BaseViewState =
   | { kind: "tree"; tree: TreeResult; notices: readonly string[] }
   | { kind: "truncated"; tree: TreeResult; notices: readonly string[] }
-  | { kind: "empty"; message: string }
+  // `notices` only when something else needs saying: a remote worktree out of focus was not read.
+  | { kind: "empty"; message: string; notices?: readonly string[] }
   | { kind: "remote"; message: string };
 
 export type ViewState =
@@ -271,11 +313,13 @@ function openFailure(raw: string): { reason: OpenFailureReason; message: string 
   const reason = raw as Extract<ArtifactOpenResponse, { opened: false }>["reason"];
   switch (reason) {
     case "missing":
-      return { reason, message: "That file no longer exists; the list was refreshed" };
+      // T027 does not ask for the list again after a refusal, so these two do not promise a refresh;
+      // T028 (live updates) may refine them once the panel does refetch.
+      return { reason, message: "That file no longer exists" };
     case "host":
       return { reason, message: "Orca could not open the file" };
     case "invalid":
-      return { reason, message: "That spec is no longer in the list; the list was refreshed" };
+      return { reason, message: "That spec is no longer in the list" };
     default:
       return { reason: unknownReason(reason), message: "The file could not be opened" };
   }
@@ -305,7 +349,11 @@ function baseState(snapshot: SpecsListResponse, expanded: ReadonlySet<string> | 
     if (snapshot.truncated === true) {
       return { kind: "truncated", tree, notices: [TRUNCATED_NOTICE, ...notices] };
     }
-    if (groups.every((g) => g.specs.length === 0)) return { kind: "empty", message: EMPTY_MESSAGE };
+    if (groups.every((g) => g.specs.length === 0)) {
+      return groups.some((g) => g.remote === true)
+        ? { kind: "empty", message: EMPTY_MESSAGE, notices: [REMOTE_OTHERS_NOTICE] }
+        : { kind: "empty", message: EMPTY_MESSAGE };
+    }
     return { kind: "tree", tree, notices };
   } catch {
     return undefined; // a row the builder cannot read: the exception message is not shown
@@ -335,4 +383,144 @@ export function viewState(
   if (failure) return base ? { kind: "error", ...failure, base } : { kind: "error", ...failure };
   if (base) return base;
   return { kind: "error", reason: "unavailable", message: UNAVAILABLE_MESSAGE };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Panel interaction (T027). What the person has opened or folded, how a toggle or a press changes
+// it, and what the panel draws for a `ViewState`. Pure, like everything above: the panel only
+// stores the state in atoms, calls these and asks the worker to open what `pressNode` returns.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Plain JSON (it lives in a panel atom). `specs` are the spec keys the person opened; `collapsed`
+ * the group keys they folded: groups start open, so a worktree that appears later is open too.
+ */
+export interface PanelUi {
+  readonly specs: readonly string[];
+  readonly collapsed: readonly string[];
+  /** How many times `settle` dropped an open spec that did not fit (see `shownExpanded`). */
+  readonly resets?: number;
+}
+
+export const INITIAL_UI: PanelUi = { specs: [], collapsed: [] };
+
+function without(list: readonly string[], key: string): string[] {
+  return list.filter((k) => k !== key);
+}
+
+function withKey(list: readonly string[], key: string): string[] {
+  return list.includes(key) ? [...list] : [...list, key];
+}
+
+/** Opens or closes `key` as asked; the same object when `key` cannot be opened or nothing changes. */
+function setOpen(ui: PanelUi, target: NodeTarget | undefined, key: string, open: boolean): PanelUi {
+  if (target?.kind === "spec") {
+    const specs = open ? withKey(ui.specs, key) : without(ui.specs, key);
+    return specs.length === ui.specs.length && specs.every((k, i) => k === ui.specs[i]) ? ui : { ...ui, specs };
+  }
+  if (target?.kind === "group") {
+    const collapsed = open ? without(ui.collapsed, key) : withKey(ui.collapsed, key);
+    return collapsed.length === ui.collapsed.length && collapsed.every((k, i) => k === ui.collapsed[i])
+      ? ui
+      : { ...ui, collapsed };
+  }
+  return ui; // an artifact leaf, a "more" note or a key that is gone has nothing to open
+}
+
+function lookup(targets: ReadonlyMap<string, NodeTarget>, key: unknown): NodeTarget | undefined {
+  return typeof key === "string" ? targets.get(key) : undefined;
+}
+
+/**
+ * Orca's `onToggle({ key, expanded })`. Returns the SAME object when nothing changes (a leaf, an
+ * unknown key, a malformed payload), so the panel can skip the write. `targets` is `buildActions`.
+ */
+export function toggleNode(ui: PanelUi, targets: ReadonlyMap<string, NodeTarget>, change: unknown): PanelUi {
+  if (typeof change !== "object" || change === null) return ui;
+  const { key, expanded } = change as { key?: unknown; expanded?: unknown };
+  if (typeof key !== "string" || typeof expanded !== "boolean") return ui;
+  return setOpen(ui, lookup(targets, key), key, expanded);
+}
+
+/**
+ * Orca's `onAction({ key })` (Enter or double click): a spec opens (it never closes: that is what
+ * the arrow is for), a leaf asks the worker to open that artifact with the raw ids, a group folds
+ * or unfolds. Anything else does nothing.
+ */
+export function pressNode(
+  ui: PanelUi,
+  targets: ReadonlyMap<string, NodeTarget>,
+  key: unknown,
+): { ui: PanelUi; open?: ArtifactOpenRequest } {
+  const target = lookup(targets, key);
+  if (typeof key !== "string" || !target) return { ui };
+  switch (target.kind) {
+    case "spec":
+      return { ui: setOpen(ui, target, key, true) };
+    case "group":
+      return { ui: setOpen(ui, target, key, ui.collapsed.includes(key)) };
+    case "artifact":
+      return { ui, open: { workspaceId: target.workspaceId, specDirName: target.specDirName, artifact: target.artifact } };
+  }
+}
+
+/**
+ * Keeps in `ui.specs` only the specs that really fit open (a key for a spec that is gone, or that
+ * the cap left collapsed, is dropped). Call it after every change to `specs`, with the snapshot on
+ * screen. Why it also counts a reset: Orca's Tree keeps its OWN record of open rows (an arrow press
+ * adds a row to it before the panel answers) and only replaces it with `expanded` when `expanded`
+ * CHANGES. A refused open leaves `expanded` as it was, so the row would stay open, with nothing to
+ * show but a permanent "Loading…". `resets` makes `shownExpanded` change in that case.
+ * Returns the same object when nothing was dropped; never throws.
+ */
+export function settle(snapshot: SpecsListResponse, ui: PanelUi): PanelUi {
+  let open: ReadonlySet<string>;
+  try {
+    open = buildTree(snapshot, new Set(ui.specs)).open;
+  } catch {
+    return ui; // an unusable snapshot draws no tree, so there is nothing to keep in step with
+  }
+  const specs = ui.specs.filter((key) => open.has(key));
+  return specs.length === ui.specs.length ? ui : { ...ui, specs, resets: (ui.resets ?? 0) + 1 };
+}
+
+/**
+ * The `expanded` to give the Orca Tree: every group the person did not fold, plus the specs that
+ * were really drawn open. Never a key whose node has no children (Orca would show "loading" for
+ * it). After a reset it ends in a marker key (`%reset<n>`, which no node can have) so that the list
+ * differs from the previous one and Orca replaces its own record with it (see `settle`).
+ */
+export function shownExpanded(ui: PanelUi, tree: TreeResult): string[] {
+  const groups = tree.items.map((g) => g.key).filter((key) => !ui.collapsed.includes(key));
+  const marker = ui.resets ? [`%reset${ui.resets}`] : [];
+  return [...groups, ...tree.open, ...marker];
+}
+
+/** A fixed-text banner above the content. */
+export interface Alert {
+  tone: "danger" | "warning";
+  text: string;
+}
+
+/** What to draw for a `ViewState`: banners first, then a message OR the tree (or only banners). */
+export interface Screen {
+  alerts: Alert[];
+  message?: string;
+  tree?: TreeResult;
+}
+
+export function screenOf(state: ViewState): Screen {
+  switch (state.kind) {
+    case "tree":
+    case "truncated":
+      return { alerts: state.notices.map((text) => ({ tone: "warning", text })), tree: state.tree };
+    case "empty":
+      return { alerts: (state.notices ?? []).map((text) => ({ tone: "warning", text })), message: state.message };
+    case "remote":
+      return { alerts: [], message: state.message };
+    case "error": {
+      const base = state.base ? screenOf(state.base) : { alerts: [] };
+      return { ...base, alerts: [{ tone: "danger", text: state.message }, ...base.alerts] };
+    }
+  }
 }

@@ -5,5 +5,11 @@
     "typeRoots": [".orca/types", "node_modules/@types"],
     "types": ["orca", "orca-host", "orca-frame", "orca-worker", "orca-services", "orca-testing", "node"]
   },
-  "include": ["scripts/orca-types.check.ts", "src/worker.ts", "src/panel.tsx"]
+  "include": [
+    "scripts/orca-types.check.ts",
+    "src/worker.ts",
+    "src/panel.tsx",
+    "src/panel.check.ts",
+    "src/panel.test.tsx"
+  ]
 }

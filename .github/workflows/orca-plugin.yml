@@ -9,12 +9,15 @@ name: orca-plugin
 # license at its root; CREDITS.md records what coincides and the licensing facts.
 #
 # What this CI does NOT cover: the specs that need the real Orca app
-# (manifest.spec.ts, orcaTypes.spec.ts, catalog.spec.ts) look for the binary at
-# /Applications/Orca.app/Contents/Resources/bin/orca (and for .orca/types) and skip
+# (manifest.spec.ts, orcaTypes.spec.ts, catalog.spec.ts, panelCheck.spec.ts, panelKit.spec.ts)
+# look for the binary at /Applications/Orca.app/Contents/Resources/bin/orca (and for .orca/types) and skip
 # themselves when it is missing, which is always the case on ubuntu-latest. They only
 # run on a developer machine. In CI the manifest and catalog are checked by the validate
 # job instead, using the same validator code as `orca plugin validate`, but the
-# `orca plugin types` output and the panel/worker running inside Orca are not exercised.
+# `orca plugin types` output and the panel/worker running inside Orca are not exercised. In
+# particular the panel's screens (panelCheck: `orca plugin check` scenarios) and its presses
+# (panelKit: `orca plugin test`) are verified only on a developer machine; in CI the panel is
+# covered by the model specs (panelModel, panelStates, panelUi), which run everywhere.
 
 on:
   push:

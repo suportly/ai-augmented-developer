@@ -49,6 +49,8 @@ npm test
 npm run typecheck
 ```
 
+With Orca installed, two more checks run the panel in Orca's own renderer, offline and without opening the app: `orca plugin check .` draws it in every scenario of `src/panel.check.ts`, and `orca plugin test .` runs `src/panel.test.tsx`, which presses real Tree items. `npm test` runs both through `test/unit/panelCheck.spec.ts` and `test/unit/panelKit.spec.ts`, and skips them when the Orca CLI is missing.
+
 The parsers under `src/vendor` are copies of the extension's; `npm run sync-vendor` refreshes them and a test fails if they drift.
 
 ## License
