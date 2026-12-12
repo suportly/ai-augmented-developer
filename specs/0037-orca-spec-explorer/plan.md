@@ -5,8 +5,10 @@
 **Branch:** `feature/0037-orca-spec-explorer`
 **Date:** 2026-12-11
 **Spec:** [spec.md](./spec.md)
-**Plan version:** 1
+**Plan version:** 2
 **Language:** pt-BR <!-- mirrors spec.md; write plan prose in this language. -->
+
+**Revisão da versão 2 (2026-12-11, T003):** a Phase 0 rodou no Orca 1.4.305 (resultados em [research.md](./research.md)). Mudaram: ADR-5 (caminho relativo ao worktree, existência checada pelo worker e `workspace.open` antes de `editor.open` **somente quando o worktree clicado não é o do foco**, o que passa o foco do Orca para ele: decisão da pessoa), ADR-6 (ids confirmados; fallback por `displayName` + `branch` removido; o serviço reconstrói o conjunto por `workspace.list` a cada evento), ADR-4 e ADR-8 (notas de latência e de cobertura medida), ADR-2 (nota de cobertura estreita e onde se verifica), Phase 0 (concluída), Technical context (piso de `engines.orca`), Security considerations (`workspace.open`) e Risks. Fora do plano, a revisão tocou `spec.md` (efeito de foco em *Out-of-band effects*) e as tasks T003, T012, T013, T014, T015, T019, T024, T025, T026, T027, T028 e T034. Os ADRs 1, 3, 7 e 9 ficam como na versão 1.
 
 ---
 
@@ -19,13 +21,13 @@ Um plugin do Orca em `orca-plugin/`, no perfil `trusted-worker`, com duas peças
 | Field | Value |
 | --- | --- |
 | Active preset | nenhum (repositório do próprio framework; `specs/_product/tech-stack.md` como referência) |
-| Language / runtime | TypeScript ^5 (worker `.ts` e painel `.tsx` sem etapa de build, transpilados pelo Orca, `engines.orca >=1.4.259`); Node 20 em CI. Sem dependências de runtime |
+| Language / runtime | TypeScript ^5 (worker `.ts` e painel `.tsx` sem etapa de build, transpilados pelo Orca, `engines.orca >=1.4.259`). Sem dependências de runtime |
 | Primary dependencies | Nenhuma em runtime. Dev: `typescript`, `mocha`, `chai`, `ts-node`, `@types/node` (mesma cadeia de `vscode-extension/package.json`). Typings do Orca (`orca`, `orca/worker`) gerados por `orca plugin types`, não versionados |
 | Storage | Nenhum. Não usa `storage:own` nem `settings:own`; o estado é um snapshot em memória no worker |
 | Testing framework | mocha + chai + ts-node para a lógica do worker e o agregador; `orca plugin check` com cenários (`panel.check.ts`) para o painel; `orca plugin validate` e `orca plugin shot` como evidência |
-| Target platform(s) | Orca desktop >= 1.4.259 (host API 1.7+, `Tree`, `editor.open`); testado em macOS com Orca 1.4.305. Workspaces locais apenas |
+| Target platform(s) | Orca desktop >= 1.4.259 (host API 1.7+, `Tree`, `editor.open`); testado em macOS com Orca 1.4.305. Workspaces locais apenas. Piso de `engines.orca`: `workspace:write` exige no mínimo 1.4.248, então 1.4.259 continua válido. O worker roda em Node v24 no Orca 1.4.305; o job rápido de CI (testes, deriva) usa Node 20 e o job de validação com o Orca usa o Node que o checkout do Orca pedir |
 | Performance budget | Snapshot inicial de 10 worktrees × 50 specs abaixo de 1 s em SSD local; mudança em arquivo refletida no painel em até 2 s (spec, Success criteria): debounce de 250 ms + releitura só do worktree afetado |
-| Security considerations | Perfil de acesso total (worker Node como o usuário). Capabilities mínimas: `workspace:read` (listar, ler contexto, eventos) e `workspace:write` (exigida por `editor.open`). O painel nunca envia caminho: envia `workspaceId`, `specDirName` e um artefato do enum `spec\|plan\|tasks`, e o worker resolve o caminho a partir do próprio snapshot. Nenhum log de conteúdo de spec |
+| Security considerations | Perfil de acesso total (worker Node como o usuário). Capabilities mínimas: `workspace:read` (listar, ler contexto, eventos) e `workspace:write` (exigida por `editor.open` e por `workspace.open`, que mostra o worktree clicado quando ele não é o do foco). O painel nunca envia caminho: envia `workspaceId`, `specDirName` e um artefato do enum `spec\|plan\|tasks`, e o worker resolve o caminho a partir do próprio snapshot. Nenhum log de conteúdo de spec |
 
 **Comparação com `specs/_product/tech-stack.md`:** a pilha declarada lista TypeScript e Node para `vscode-extension/` e `packages/smart-mcp-proxy/` (tech-stack.md, *Languages*). O plugin é um terceiro pacote TypeScript e não muda nenhuma entrada; a seção *Languages* fica desatualizada por omissão (não cita `orca-plugin/`) e deve ser atualizada pelo mantenedor via `product` depois do merge. Não há bloco `aiadev:auto-stack` em `AGENTS.md` para comparar.
 
@@ -52,6 +54,7 @@ Um plugin do Orca em `orca-plugin/`, no perfil `trusted-worker`, com duas peças
 **ADR-2 — Parsers vendorizados por script, com teste de deriva.**
 - *Decisão:* `orca-plugin/scripts/sync-vendor.mjs` copia `vscode-extension/src/{parser,model}` e `io/filesystem.ts` para `orca-plugin/src/vendor/`, com um cabeçalho "arquivo gerado, não editar". `--check` falha se a cópia divergir; roda no CI e no teste.
 - *Razão:* o Orca instala só `source.path`, então `../vscode-extension` quebra depois de instalado. A cópia é versionada porque o catálogo fixa commit e hash.
+- *Medido (research.md, T002a):* a sonda importou `./vendor/x` sem extensão por `import()` dinâmico, num `.ts` com um único `export`. Import transitivo entre os arquivos vendorizados (o agregador importa os parsers) e `index.ts` de diretório **não foram sondados**; valem pela doc até o `dev load` do plugin real (a T024, que cria o manifesto, carrega o worker real com `orca plugin dev load` e `dev request specs.list`, antes da T034).
 - *Trade-off:* arquivos duplicados no repositório. Rejeitados: pacote npm compartilhado (dois releases e reestruturar a extensão), submódulo e symlink (não entram no hash do plugin instalado), reescrever os parsers (diverge do formato da extensão).
 
 **ADR-3 — A extensão VS Code separa a interface `FileSystem`.**
@@ -63,15 +66,19 @@ Um plugin do Orca em `orca-plugin/`, no perfil `trusted-worker`, com duas peças
 - *Decisão:* o worker guarda o snapshot por worktree. Ao mudar, faz `orca.panels.post('specs.changed', { rev })` (poucos bytes) e o painel chama `plugin.request('specs.list')`.
 - *Razão:* um `post` aceita até 256 KiB e 200 por 10 s; um projeto com 20 worktrees × 40 specs passa disso. O pedido aceita resposta de até 1 MiB. O DTO leva só contagens e flags, nunca a lista de tasks.
 - *Trade-off:* uma viagem a mais por atualização.
+- *Medido (research.md, T002c; 8 rodadas):* a ida e volta do `post` até o `ack` do painel levou de 11 ms a ~1,2 s e, em algumas rodadas anteriores, o `ack` não chegou dentro da janela de espera. *Segundo a doc* (não medido): um painel `components` só roda enquanto sua aba está aberta. O evento é, portanto, só uma **dica**: o painel chama `specs.list` ao montar e de novo ao remontar, descarta respostas com `rev` menor que o exibido e não depende de entrega em tempo fixo.
 
 **ADR-5 — O painel envia identificadores, o worker resolve o caminho.**
-- *Decisão:* `artifact.open` recebe `{ workspaceId, specDirName, artifact }`, valida contra o snapshot e só então chama `editor.open`.
+- *Decisão:* `artifact.open` recebe `{ workspaceId, specDirName, artifact }`, valida contra o snapshot, confere que o arquivo ainda existe e só então chama `editor.open({ workspaceId, path })` (precedido de `workspace.open` só quando o worktree não é o do foco, ver abaixo), com `path` **relativo ao worktree**: `specs/<specDirName>/<spec|plan|tasks>.md`.
 - *Razão:* o frame do painel é menos confiável que o worker; sem caminho vindo do painel não há travessia de diretório. Artefato inexistente devolve `{ opened: false, reason }` e dispara releitura (Story 2, cenário 3).
+- *Medido (research.md, T001):* `editor.open` recusa caminho absoluto e `..` (`invalid_params`), não tem parâmetro de linha e devolve `{ opened: true }` mesmo para arquivo inexistente; por isso o worker monta o caminho relativo e checa a existência por conta própria (o host não sinaliza "ausente").
+- *Decisão sobre worktree que não é o do foco (escolhida pela pessoa, 2026-12-11):* clicar num artefato de um worktree que não está em foco **mostra esse worktree e abre o arquivo**. `editor.open` não foi observado fora do worktree em foco (o repositório só tinha um) e a doc diz que `workspace.open` é quem mostra o workspace, "as clicking it in the sidebar does". Por isso o worker chama `workspace.open({ workspaceId })` **somente quando o `workspaceId` é diferente do `workspaceId` de `workspace.readContext`**, e em seguida `editor.open`; para o worktree já em foco chama só `editor.open`. Efeito colateral aceito: o foco do Orca passa para o worktree clicado e o destaque da feature atual (Story 3, cenário 4) acompanha, sem reordenar nem esvaziar a lista (Story 3, cenário 2). Capability: `workspace:write`, já concedida. O comportamento real é hipótese até a T034 observá-lo; este ADR é reaberto se o Orca se comportar de outro modo.
 
 **ADR-6 — Escopo = projeto em foco, worktrees locais.**
 - *Decisão:* `workspace.readContext` dá o workspace em foco; `workspace.list` dá o `projectId` e todos os worktrees do projeto; entram os de `hostId` `null` ou `local` cujo `path` não começa por `\\wsl.localhost\`, `\\wsl$\` ou `//wsl.localhost/` (regra da doc de autoria). Os demais viram um aviso por grupo. `truncated: true` vira aviso no painel.
-- *Razão:* cl-1 da spec e as limitações do worker de desktop. A correspondência entre o id de `readContext`, o de `workspace.list` e o de `editor.open` é a incógnita da Phase 0.
-- *Trade-off:* se os ids não correspondem, o plano usa `workspaceListId` dos eventos; se nem assim, casa por `displayName` e `branch` (documentado no código e no README).
+- *Razão:* cl-1 da spec e as limitações do worker de desktop.
+- *Medido (research.md, T001a):* o `workspaceId` de `readContext` é igual ao `id` de `workspace.list` (igualdade de string, uma amostra local) e o `editor.open` aceita esse id; não há tradução. Metade dos worktrees mora fora do repositório principal, então o caminho de cada worktree é sempre o `path` da própria linha de `workspace.list`.
+- *Trade-off:* para `workspace.created` e `workspace.removed` o Orca documenta `workspaceListId` como o id de `workspace.list` (não sondado). O serviço não depende dele: a cada evento reconstrói o conjunto chamando `workspace.list` (T019) e identifica cada worktree pelo `id` da linha. O fallback por `displayName` + `branch` da versão 1 foi removido: a evidência o torna desnecessário (Art. III).
 
 **ADR-7 — Sem settings.**
 - *Decisão:* a raiz das specs é a constante `specs`. Isso resolve a suposição 2 da spec ("se o plano não achar usuário para o ajuste, ele sai"): o `aiadev init` e as skills sempre escrevem em `specs/`, e nenhum usuário de outro valor foi nomeado.
@@ -80,6 +87,7 @@ Um plugin do Orca em `orca-plugin/`, no perfil `trusted-worker`, com duas peças
 **ADR-8 — Observação de arquivos.**
 - *Decisão:* uma interface `Watcher` com implementação `fs.watch(<worktree>/specs, { recursive: true })`, debounce de 250 ms por worktree e releitura do worktree inteiro (50 specs, barato). Se o diretório `specs` não existe, observa a raiz do worktree sem recursão e liga o recursivo quando `specs` aparece. Erro do watcher ou `ERR_FEATURE_UNAVAILABLE_ON_PLATFORM` cai para releitura por varredura a cada 2 s (só enquanto o painel tem assinante). Eventos `workspace.created`, `workspace.removed` e `workspace.changed` reconstroem o conjunto de worktrees e religam os watchers.
 - *Trade-off:* varredura é mais cara que evento, mas só vale no caminho de falha.
+- *Medido (research.md, T002b; 3 execuções):* no macOS, o `fs.watch` recursivo entregou a criação de um arquivo em subdiretório existente em 104 a 135 ms medidos, ~4 a 35 ms descontando os 100 ms de espera da sonda (Node v24 do worker). Pasta nova, reescrita de arquivo (`change`), Linux e Windows não foram medidos: a T018 cobre os dois primeiros em teste, e o fallback por varredura permanece para as demais plataformas.
 
 **ADR-9 — Distribuição por catálogo no repositório.**
 - *Decisão:* `orca-catalog.json` na raiz lista `suportly.aiadev-spec-explorer` com `source.path: "orca-plugin"` e `ref: "main"`; o `id` do plugin no manifesto é `aiadev-spec-explorer` (ids com prefixo `orca-` são reservados). O publisher é o dono do repositório, derivado pelo Orca; o manifesto não declara `publisher`. A entrada de release (commit completo, `contentHash`, resumo de capabilities) vem de `orca plugin release-entry orca-plugin`, colada e não escrita à mão.
@@ -131,7 +139,9 @@ CREDITS.md                                             (modified) Orca (stablyai
 
 > Each phase is a checkpoint; order matters across phases, not within.
 
-### Phase 0 — Spike no Orca real (descobrir antes de construir)
+### Phase 0 — Spike no Orca real (descobrir antes de construir) — CONCLUÍDA
+
+Resultados e saídas reais em [research.md](./research.md) (T001, T002); a revisão do plano que decorre deles é a versão 2 deste documento (T003). Escopo original:
 
 Em um plugin descartável carregado com `orca plugin dev watch` no Orca 1.4.305, registrar o que a documentação deixa em aberto e gravar as respostas em `specs/0037-orca-spec-explorer/research.md`:
 
@@ -140,6 +150,8 @@ Em um plugin descartável carregado com `orca plugin dev watch` no Orca 1.4.305,
 - Um painel `components` assina `plugin.on('specs.changed')` e recebe `orca.panels.post`?
 
 Se uma resposta contradiz um ADR (ADR-6 em especial), o plano é revisado antes da Phase 2.
+
+Desfecho: nenhuma resposta refutou o ADR-6 nem o ADR-8. Uma refutou parte do ADR-5 (o `path` de `editor.open` é relativo, nunca absoluto) e uma deixou lacuna (`editor.open` fora do worktree em foco não foi observado); ambos foram tratados no ADR-5 da versão 2.
 
 ### Phase 1 — Base compartilhada
 
@@ -166,13 +178,16 @@ Se uma resposta contradiz um ADR (ADR-6 em especial), o plano é revisado antes 
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
-| Ids de workspace diferentes entre `readContext`, `workspace.list` e `editor.open` | Med | High | Phase 0 resolve antes de qualquer código de produção; fallback por `workspaceListId` e depois por `displayName` + `branch` (ADR-6) |
+| Ids de workspace diferentes entre `readContext`, `workspace.list` e `editor.open` | Low | High | Resolvido na Phase 0: iguais (research.md). O serviço não depende de `workspaceListId` dos eventos: reconstrói por `workspace.list` (ADR-6) |
+| `editor.open` em worktree que não é o do foco: comportamento não observado; `workspace.open` muda o foco do Orca | Med | Med | ADR-5 (decisão da pessoa): `workspace.open` só quando o worktree clicado não é o do foco; a T034 observa e registra o comportamento; reabrir o ADR-5 se o Orca se comportar de outro modo |
+| Só o macOS foi medido (`fs.watch` recursivo, separador de caminho do Windows em `editor.open`, Linux) | Med | Low | Fallback por varredura (ADR-8); texto de limitação no README (T029); nenhuma afirmação de suporte a Windows/Linux |
+| `specs.changed` atrasa ou se perde (11 ms a ~1,2 s de ida e volta; painel só roda com a aba aberta, segundo a doc) e o pior caso soma com debounce e releitura perto do orçamento de 2 s | Med | Med | O painel busca `specs.list` ao montar e remontar e trata o evento como dica (ADR-4); cenário de remontagem na T028; a T034 mede a latência de ponta a ponta (`latency-e2e:`) contra o orçamento de 2 s |
 | Plugins do Orca em Alpha: worker e eventos marcados como experimentais | Med | Med | `engines.orca` fixo em `>=1.4.259`; só `activate`, `orca.host`, `orca.events`, `orca.panels` e `orca.log`; validação contra uma versão do Orca pinada no CI, reaberta de propósito |
 | Cópia vendorizada diverge da extensão | Med | Med | `sync-vendor.mjs --check` no CI e como teste; cabeçalho de arquivo gerado |
 | CI de validação pesado (checkout do Orca, pnpm, Node 24) | Med | Low | Job separado e por path (`orca-plugin/**`, `orca-catalog.json`); o job rápido (testes, deriva) não depende dele |
 | Rajada de escritas do agente faz o painel piscar ou atrasar | Med | Med | Debounce por worktree, `rev` monotônico e o painel ignora respostas com `rev` menor que o já exibido |
 | Muitos worktrees: leitura e watchers em excesso | Low | Med | Releitura só do worktree afetado; `truncated` do `workspace.list` vira aviso; sem limite artificial até haver medição (Art. III) |
-| `spec-document-reviewer` e `plan-document-reviewer` não foram despachados (não registrados como subagentes nesta sessão) | High | Med | Rodar a revisão não-autor antes do merge (Art. I); `analyze` na saída das tasks cobre a deriva entre spec, plano e código |
+| `spec-document-reviewer` e `plan-document-reviewer` não estão registrados como subagentes nesta sessão; o plano versão 2 foi revisado por um subagente `general-purpose` com papel de revisor de plano (T003), a spec ainda não teve revisão não-autor | Med | Med | Rodar a revisão não-autor da spec antes do merge (Art. I); `analyze` na saída das tasks cobre a deriva entre spec, plano e código |
 | Acesso total pedido na instalação afasta usuários | Med | Low | README lista o que o plugin lê e o que não faz; capabilities mínimas; código pequeno e sem dependências de runtime |
 
 ## Complexity tracking

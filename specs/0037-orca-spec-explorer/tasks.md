@@ -49,7 +49,7 @@
 
 ### T003 — Decisão da spike e revisão do plano
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T001, T002
 - **Files:**
   - modify: `specs/0037-orca-spec-explorer/research.md`
@@ -60,7 +60,7 @@
   - [ ] Minimum implementation makes the test pass: seis respostas registradas; para cada refutada, o ADR afetado (ADR-6 e ADR-8 em especial) é reescrito no `plan.md` com o novo desenho, e a versão do plano sobe para 2.
   - [ ] No other existing test regresses (`aiadev next` continua sem marcadores).
   - [ ] Commit message: `docs(orca-plugin): T003 decisão da spike`.
-- **Notes:** Herdado da revisão do `research.md` (T001/T002): (1) o `grep` do teste falhando deve ser sem distinção de maiúsculas (`grep -ci`), porque o `research.md` usa `CONFIRMADO`/`REFUTADO`; (2) decidir o comportamento do `artifact.open` em worktree que não é o do foco (`editor.open` não foi observado aí; opção: chamar `workspace.open` antes); (3) a T028 ganha um cenário de remontagem do painel (o módulo termina quando a aba fecha; `setup` assina de novo e busca `specs.list`); (4) pasta nova e `change` no `fs.watch` ficam para a T018; (5) eventos `workspace.created/removed` usam `workspaceListId` (T019).
+- **Notes:** Herdado da revisão do `research.md` (T001/T002): (1) o `grep` do teste falhando deve ser sem distinção de maiúsculas (`grep -ci`), porque o `research.md` usa `CONFIRMADO`/`REFUTADO`; (2) comportamento do `artifact.open` em worktree que não é o do foco: decidido (ADR-5 da versão 2, escolha da pessoa): `workspace.open` só quando difere do foco, depois `editor.open`; a T034 observa; (3) a T028 ganha um cenário de remontagem do painel (o módulo termina quando a aba fecha; `setup` assina de novo e busca `specs.list`); (4) pasta nova e `change` no `fs.watch` ficam para a T018; (5) o serviço da T019 reconstrói o conjunto por `workspace.list` a cada evento e identifica o worktree pelo `id` da linha; não depende de `workspaceListId`.
 
 **Phase 1 — Base compartilhada**
 
@@ -200,7 +200,7 @@
   - create: `orca-plugin/src/specs/ports.ts`
   - create: `orca-plugin/src/specs/scope.ts`
   - test: `orca-plugin/test/unit/scope.spec.ts`
-- **Spec scenarios:** Story 3 scenario 2, scenario 4
+- **Spec scenarios:** Story 3 scenario 2, scenario 5
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason: com um `HostPort` falso, `resolveScope(host)` devolve apenas as linhas de `workspace.list` do mesmo `projectId` do workspace em foco, marcando o em foco; `hostId` `ssh:…`, `runtime:…` e caminhos que começam por `\\wsl.localhost\`, `\\wsl$\` ou `//wsl.localhost/` (sem diferenciar maiúsculas) saem como `remote: true`, sem leitura de disco; `hostId` `null` e `local` entram; `truncated: true` vira `truncated` no resultado; sem workspace em foco devolve escopo vazio; o mapeamento entre o id de `readContext` e o de `workspace.list` segue o que `research.md` (T001) confirmou.
   - [ ] Minimum implementation makes the test pass: `HostPort` (`call(method, params)`) e `resolveScope`.
@@ -214,7 +214,7 @@
 - **Files:**
   - modify: `orca-plugin/src/specs/snapshot.ts`
   - test: `orca-plugin/test/unit/currentFeature.spec.ts`
-- **Spec scenarios:** Story 3 scenario 3
+- **Spec scenarios:** Story 3 scenario 4
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason: `markCurrent` marca `current: true` na spec cujo `**Branch:**` é igual à branch do worktree em foco e marca o grupo do worktree em foco; nenhuma spec é marcada quando nenhuma branch coincide ou quando a spec não declara branch; a comparação ignora o prefixo `refs/heads/`.
   - [ ] Minimum implementation makes the test pass: função pura sobre o snapshot e o escopo.
@@ -232,7 +232,7 @@
   - test: `orca-plugin/test/unit/openArtifact.spec.ts`
 - **Spec scenarios:** Story 2 scenario 1
 - **Acceptance:**
-  - [ ] Failing test written and observed failing for the stated reason: `openArtifact(host, snapshot, { workspaceId, specDirName, artifact: 'plan' })` chama `editor.open` uma vez com o `workspaceId` e o caminho de `plan.md` no formato que `research.md` (T001) confirmou; `artifact` fora de `spec|plan|tasks`, `specDirName` ausente do snapshot e `specDirName` com `..` ou `/` são recusados sem chamar o host.
+  - [ ] Failing test written and observed failing for the stated reason: `openArtifact(host, snapshot, { workspaceId, specDirName, artifact: 'plan' })` com o worktree clicado igual ao do foco (`readContext`), chama só `editor.open` uma vez, com o `workspaceId` e o caminho RELATIVO ao worktree `specs/<specDirName>/plan.md` (o host recusa caminho absoluto e `..`, `research.md` T001c); com o worktree clicado diferente do do foco, chama `workspace.open({ workspaceId })` e depois `editor.open`, nessa ordem (ADR-5 da versão 2, decisão da pessoa); se `workspace.open` falha, `editor.open` não é chamado; `artifact` fora de `spec|plan|tasks`, `specDirName` ausente do snapshot e `specDirName` com `..` ou `/` são recusados sem chamar o host.
   - [ ] Minimum implementation makes the test pass: caminho resolvido só a partir do snapshot (ADR-5); o painel nunca passa um caminho.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T014 abrir artefato com validação`.
@@ -246,7 +246,7 @@
   - test: `orca-plugin/test/unit/openArtifactMissing.spec.ts`
 - **Spec scenarios:** Story 2 scenario 2, scenario 3
 - **Acceptance:**
-  - [ ] Failing test written and observed failing for the stated reason: pedir `plan` de uma spec com `hasPlan: false` devolve `{ opened: false, reason: 'missing' }` sem chamar `editor.open`, e `spec.md` da mesma spec continua abrindo; quando o arquivo existe no snapshot mas `exists` dá `false` na hora do pedido, devolve `{ opened: false, reason: 'missing' }` e chama o callback de releitura do worktree; um erro do host vira `{ opened: false, reason: 'host' }` sem derrubar o worker.
+  - [ ] Failing test written and observed failing for the stated reason: pedir `plan` de uma spec com `hasPlan: false` devolve `{ opened: false, reason: 'missing' }` sem chamar `editor.open`, e `spec.md` da mesma spec continua abrindo; quando o arquivo existe no snapshot mas `exists` dá `false` na hora do pedido, devolve `{ opened: false, reason: 'missing' }` e chama o callback de releitura do worktree; um erro do host (em `workspace.open` ou em `editor.open`) vira `{ opened: false, reason: 'host' }` sem derrubar o worker; o host NÃO sinaliza arquivo ausente (`editor.open` devolve `opened: true`), então a existência é sempre checada pelo worker antes da chamada.
   - [ ] Minimum implementation makes the test pass: checagem de existência e callback `onStale(worktreeId)` injetados.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T015 abrir artefato ausente ou apagado`.
@@ -303,7 +303,7 @@
 - **Files:**
   - create: `orca-plugin/src/specs/service.ts`
   - test: `orca-plugin/test/unit/serviceWorktrees.spec.ts`
-- **Spec scenarios:** Story 3 scenario 5
+- **Spec scenarios:** Story 3 scenario 3
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason: com host, `FileSystem` e `Watcher` falsos, um evento `workspace.created` de um worktree do projeto em foco faz o grupo aparecer no snapshot e liga um watcher; `workspace.removed` faz o grupo sumir e fecha o watcher correspondente; evento de worktree de outro projeto não muda o snapshot.
   - [ ] Minimum implementation makes the test pass: `SpecsService` que reconstrói o conjunto de worktrees a partir de `resolveScope` a cada evento.
@@ -380,6 +380,7 @@
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason: o teste afirma `manifestVersion: 2`, `execution: "trusted-worker"`, `id: "aiadev-spec-explorer"` (sem prefixo `orca-`), ausência de `publisher`, `engines.orca` `>=1.4.259`, `pluginApi: 1`, `main: "src/worker.ts"`, um painel `ui: "components"` com `entry: "src/panel.tsx"`, três eventos (`workspace.created`, `workspace.removed`, `workspace.changed`) e capabilities **exatamente** `workspace:read` e `workspace:write` (nenhuma de `terminal:*`, `agent:*`, `storage:own`, `secrets:own`, `settings:own`); e que `orca plugin validate orca-plugin` sai com 0 (código `plugin_invalid` = 2 antes).
   - [ ] Minimum implementation makes the test pass: manifesto e um `panel.tsx` mínimo com `EmptyState` (a tela real vem em T027).
+  - [ ] Smoke no Orca real (verifica o ADR-2: import transitivo e `index.ts` não foram sondados): com o manifesto e o `main` apontando para o `worker.ts` real (T022 pronta), `orca plugin dev load orca-plugin` e `orca plugin dev request orca-plugin specs.list` devolvem a lista sem erro de import, com o grafo `worker → service → aggregate → vendor/*`; antes do manifesto, `orca plugin dev load` falha com `plugin_invalid` (2). A saída entra em `research.md`. **A aprovação das capabilities (`--approve <fingerprint>`) é da pessoa; o implementer pede e não aprova sozinho.**
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T024 manifesto v2 e painel de esqueleto`.
 
@@ -390,7 +391,7 @@
 - **Files:**
   - create: `orca-plugin/src/panelModel.ts`
   - test: `orca-plugin/test/unit/panelModel.spec.ts`
-- **Spec scenarios:** Story 1 scenario 1, scenario 2; Story 2 scenario 2; Story 3 scenario 3
+- **Spec scenarios:** Story 1 scenario 1, scenario 2; Story 2 scenario 2; Story 3 scenario 4
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason: `buildTree(snapshot)` devolve grupos por worktree (`label` com nome e branch) com uma folha por spec cuja `description` é, por exemplo, `implementing · 3/5 tasks · 2 open`; os filhos de cada spec são `spec.md`, e `plan.md` e `tasks.md` só quando existem (`hasPlan`/`hasTasks`); a spec `current` e o grupo em foco recebem o marcador `●` na `label`; as chaves são únicas em toda a árvore (`<workspaceId>/<specDirName>[/<artefato>]`).
   - [ ] Minimum implementation makes the test pass: função pura, sem importar `orca`.
@@ -404,7 +405,7 @@
 - **Files:**
   - modify: `orca-plugin/src/panelModel.ts`
   - test: `orca-plugin/test/unit/panelStates.spec.ts`
-- **Spec scenarios:** Story 1 scenario 3; Story 2 scenario 3; Story 3 scenario 4
+- **Spec scenarios:** Story 1 scenario 3; Story 2 scenario 3; Story 3 scenario 5
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason: `viewState(snapshot, openError)` devolve `empty` com o texto "No specs found under `specs/`" quando nenhum grupo tem spec; `remote` com o aviso "Only local workspaces are read" quando o worktree em foco é remoto, em vez de uma lista vazia; `truncated` com o aviso quando o host cortou a lista; `error` com a mensagem da razão (`missing`, `host`) quando a última abertura falhou; `tree` caso contrário.
   - [ ] Minimum implementation makes the test pass: união discriminada e função pura.
@@ -418,7 +419,7 @@
 - **Files:**
   - modify: `orca-plugin/src/panel.tsx`
   - create: `orca-plugin/src/panel.check.ts`
-- **Spec scenarios:** Story 1 scenario 1, scenario 3; Story 2 scenario 1; Story 3 scenario 4
+- **Spec scenarios:** Story 1 scenario 1, scenario 3; Story 2 scenario 1; Story 3 scenario 4, scenario 5
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason: `panel.check.ts` define os cenários `list` (dois worktrees, três specs), `empty`, `remote` e `open` (`onAction` numa folha de artefato dispara `plugin.request('artifact.open', { workspaceId, specDirName, artifact })`); `orca plugin check orca-plugin` falha enquanto o painel é só o esqueleto.
   - [ ] Minimum implementation makes the test pass: `panel.tsx` pede `specs.list` ao montar e desenha `Tree` ou `EmptyState` conforme `viewState`; `onAction` numa spec expande, numa folha abre o artefato.
@@ -434,7 +435,7 @@
   - modify: `orca-plugin/src/panel.check.ts`
 - **Spec scenarios:** Story 2 scenario 3; Story 3 scenario 1
 - **Acceptance:**
-  - [ ] Failing test written and observed failing for the stated reason: cenários `live` (um `specs.changed` com `rev` 2 faz o painel pedir `specs.list` de novo e redesenhar), `stale` (uma resposta com `rev` menor que o já exibido é descartada) e `open-error` (`artifact.open` devolvendo `{ opened: false, reason: 'missing' }` mostra a mensagem e pede a lista de novo); `orca plugin check orca-plugin` falha antes da mudança.
+  - [ ] Failing test written and observed failing for the stated reason: cenários `live` (um `specs.changed` com `rev` 2 faz o painel pedir `specs.list` de novo e redesenhar), `remount` (um painel recém-montado pede `specs.list` sem esperar nenhum evento, porque o `post` pode atrasar ou se perder, ADR-4 e `research.md` T002c), `stale` (uma resposta com `rev` menor que o já exibido é descartada) e `open-error` (`artifact.open` devolvendo `{ opened: false, reason: 'missing' }` mostra a mensagem e pede a lista de novo); `orca plugin check orca-plugin` falha antes da mudança.
   - [ ] Minimum implementation makes the test pass: `plugin.on('specs.changed')` com guarda de `rev` e átomo de erro de abertura.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T028 painel atualiza ao vivo e mostra erro de abertura`.
@@ -525,12 +526,13 @@
   - create: `specs/0037-orca-spec-explorer/evidence/panel.png`
   - create: `specs/0037-orca-spec-explorer/evidence/commands.txt`
   - test: `orca-plugin/test/unit/evidence.spec.ts`
-- **Spec scenarios:** Success criterion #5
+- **Spec scenarios:** Success criterion #2; Success criterion #5; Story 2 scenario 1; Story 3 scenario 2, scenario 4
 - **Acceptance:**
-  - [ ] Failing test written and observed failing for the stated reason: o teste afirma que `evidence/panel.png` existe, é um PNG não vazio, e que `evidence/commands.txt` registra, com a saída, `orca plugin validate orca-plugin` (exit 0), `orca plugin check orca-plugin` (exit 0) e `orca plugin shot` do painel, com a versão do Orca e o sistema operacional (Art. IV).
+  - [ ] Failing test written and observed failing for the stated reason: o teste afirma que `evidence/panel.png` existe, é um PNG não vazio, e que `evidence/commands.txt` registra, com a saída, `orca plugin validate orca-plugin` (exit 0), `orca plugin check orca-plugin` (exit 0) e `orca plugin shot` do painel, com a versão do Orca e o sistema operacional (Art. IV), mais uma linha `open-nonfocused:` com o que o Orca fez ao abrir um artefato de um worktree que não estava em foco e se a lista reordenou ou esvaziou depois da troca de foco (Story 3, cenário 2) e uma linha `latency-e2e: <n> ms` com valor numérico, medido de salvar um `tasks.md` até o painel mudar; acima de 2000 ms, a linha traz uma justificativa (orçamento de 2 s da spec).
   - [ ] Minimum implementation makes the test pass: `orca plugin dev load orca-plugin` num projeto com pelo menos 2 worktrees; **a aprovação das capabilities (`--approve <fingerprint>`) é da pessoa, o implementer pede e não aprova sozinho**; gerar o PNG com `orca plugin shot` e salvar as saídas.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `docs(orca-plugin): T034 evidência do painel no Orca real`.
+- **Notes:** Herdado do T003: com 2 worktrees reais, abrir um artefato de um worktree que NÃO está em foco e registrar em `commands.txt` o que o Orca faz (mostra o worktree, abre a aba, recusa); o ADR-5 da versão 2 do plano assume `workspace.open` antes de `editor.open` e é reaberto se o comportamento for outro. O repositório deste projeto tinha 1 worktree no Orca na T001, então esse passo exige criar um segundo worktree por decisão da pessoa.
 
 ## Parallelization hints
 

@@ -111,7 +111,7 @@ As a supervisor de feature, I want que o painel se atualize sozinho enquanto o a
 ## Out-of-band effects
 
 - Na instalação, o Orca mostra à pessoa a aprovação de um plugin de acesso total (o worker Node roda como o usuário e lê os arquivos dele), mais a capability `workspace:write` que o `editor.open` exige.
-- Abrir um artefato abre uma aba no editor do Orca.
+- Abrir um artefato abre uma aba no editor do Orca. Quando o artefato é de um worktree que não está em foco, o Orca também mostra esse worktree (o foco passa para ele), como clicar nele na barra lateral; decisão da pessoa em 2026-12-11, registrada no ADR-5 do plano.
 - Nenhuma conexão de rede, nenhum envio de dado a serviço externo (alinhado à regra de que as ferramentas de auditoria do aiadev são locais, `specs/_product/mission.md`, *Out of scope*).
 
 <!-- section: Open risks -->

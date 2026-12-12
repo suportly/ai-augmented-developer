@@ -28,7 +28,7 @@ linha do foco: { id: <o mesmo>, name: "feature/0037-orca-spec-explorer",
 Consequência para a T012: entre `readContext` e `workspace.list` o mapeamento é a igualdade
 direta de string, sem tradução (uma amostra, workspace local). Os eventos `workspace.created` e
 `workspace.removed` **não foram sondados**: a doc os faz carregar também `workspaceListId`, que é
-o id que `workspace.list` usa, e a T019 deve seguir a doc para eles.
+o id que `workspace.list` usa. A T019 não depende dele: reconstrói o conjunto por `workspace.list` a cada evento (ver *Decisão da spike*).
 
 Observações extras da mesma chamada:
 
@@ -158,8 +158,8 @@ entrega em tempo fixo.
 
 | Achado | Onde afeta |
 | --- | --- |
-| Ids iguais entre `readContext` e `workspace.list` (uma amostra local); eventos `created`/`removed` não sondados | T012: sem tradução de id; T019: seguir a doc (`workspaceListId`) |
-| `editor.open` em worktree que não é o do foco: não observado | T003 decide: `artifact.open` chama `workspace.open` antes, ou fica como risco aberto (Story 2, cenário 1; T014) |
+| Ids iguais entre `readContext` e `workspace.list` (uma amostra local); eventos `created`/`removed` não sondados | T012: sem tradução de id; T019: reconstrói por `workspace.list` a cada evento, sem depender de `workspaceListId` |
+| `editor.open` em worktree que não é o do foco: não observado | Decidido no T003 (a pessoa escolheu): `workspace.open` só quando o worktree clicado difere do foco, e depois `editor.open` (ADR-5 v2); T034 observa (Story 2, cenário 1; T014) |
 | `editor.open` só aceita `path` relativo e dentro do workspace; não há linha | T014, ADR-5 |
 | `editor.open` não sinaliza arquivo ausente | T015: o worker checa `exists` antes |
 | `workspace:write` pede `engines.orca >= 1.4.248` | T024 (manifesto) |
@@ -167,3 +167,20 @@ entrega em tempo fixo.
 | `fs.watch` recursivo entrega criação em subdiretório existente no macOS em ~100 ms; pasta nova, `change` e outras plataformas não medidos | T018 mantém fallback e cobre pasta nova e reescrita |
 | Latência do `post` de 11 ms a ~1,2 s; pode faltar (a aba do painel só roda enquanto está aberta) | T021/T028: `specs.list` ao montar e ao remontar o painel; cenário de remontagem na T028 |
 | Metade dos worktrees mora fora do repositório principal | T012: usar o `path` de cada linha |
+
+## Decisão da spike (T003)
+
+As seis perguntas da Phase 0 têm resposta registrada acima (cinco CONFIRMADO, uma REFUTADO em
+parte). O plano subiu para a versão 2:
+
+| Pergunta | Resposta | Efeito no plano |
+| --- | --- | --- |
+| T001 (a) ids de `readContext` e `workspace.list` | Iguais | ADR-6: sem tradução; fallback por `displayName` + `branch` removido (Art. III); o serviço reconstrói o conjunto por `workspace.list` a cada evento, sem depender de `workspaceListId` dos eventos `created`/`removed` |
+| T001 (b) `workspaceId` aceito por `editor.open` | Sim, no workspace em foco | ADR-5: `workspace.open` só quando o worktree clicado difere do foco, depois `editor.open` (decisão da pessoa; hipótese a observar na T034) |
+| T001 (c) caminho de `editor.open` | Relativo; absoluto e `..` recusados; sem linha; arquivo ausente abre sem erro | ADR-5: caminho `specs/<dir>/<artefato>.md`; existência checada pelo worker; T014 e T015 ajustadas |
+| T002 (a) import sem extensão | Sim | ADR-2 mantido |
+| T002 (b) `fs.watch` recursivo | Sim no macOS, ~4 a 35 ms | ADR-8 mantido; T018 cobre pasta nova e `change`; fallback permanece |
+| T002 (c) `post` recebido pelo painel | Sim, de 11 ms a ~1,2 s, pode se perder | ADR-4: o evento é só dica; `specs.list` ao montar e remontar; cenário `remount` na T028 |
+
+Nenhuma resposta refutou o ADR-6 nem o ADR-8. Risco que segue aberto: `editor.open` num worktree
+que não é o do foco (T034).
