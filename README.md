@@ -350,7 +350,7 @@ The repo also ships **aiadev Spec Explorer**, a VS Code extension that renders t
 
 ### Orca plugin
 
-The repo also has a plugin for [Orca](https://github.com/stablyai/orca), in `orca-plugin/`, that shows the same `specs/` pipeline state as a read-only panel grouped by worktree. It has no release yet, so for now it is loaded for local development with `orca plugin dev load orca-plugin`; see [`orca-plugin/README.md`](./orca-plugin/README.md) for the access it requests and its limitations.
+The repo also has a plugin for [Orca](https://github.com/stablyai/orca), in `orca-plugin/`, that shows the same `specs/` pipeline state as a read-only panel grouped by worktree. Version 0.1.0 is its first version. The route exercised in Orca is loading it for local development with `orca plugin dev load orca-plugin`; installing it from the Orca catalog is not yet exercised. See [`orca-plugin/README.md`](./orca-plugin/README.md) for the access it requests and its limitations.
 
 ## Philosophy
 

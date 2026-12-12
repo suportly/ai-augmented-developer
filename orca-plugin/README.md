@@ -11,11 +11,11 @@ A panel for [Orca](https://github.com/stablyai/orca) that shows the state of the
 
 ## Install
 
-There is no release yet: the manifest version is `0.0.0` (Unreleased), and the catalog entry in this repository has no pinned release. Installing from the catalog becomes available once the first release is published.
+This is the first release: the manifest version is `0.1.0`.
 
-Until then, load the plugin for local development from a clone of the repository with `orca plugin dev load orca-plugin`. Orca shows the requested capabilities and you approve them (see Access below). This is the route the panel was verified with (together with `orca plugin validate`, `check`, `test` and `shot`); installing from the catalog has not been exercised, and the release entry the catalog needs is added by hand after the merge (`docs/RELEASING.md`, "Releasing the Orca plugin").
+The route exercised in Orca is local development loading: from a clone of the repository, run `orca plugin dev load orca-plugin`. Orca shows the requested capabilities and the fingerprint of the plugin, and you approve them (see Access below). This is the route the panel was verified with (together with `orca plugin validate`, `check`, `test` and `shot`).
 
-Once a release exists, the catalog route is Settings > Plugins > Add plugin > Catalog sources, with Git URL `https://github.com/suportly/ai-augmented-developer` and Git ref `main` (per the Orca UI strings, not yet exercised end to end).
+Installing from the catalog is available once the catalog entry for 0.1.0 is merged; it is not yet exercised end to end. The route is Settings > Plugins > Add plugin > Catalog sources, with Git URL `https://github.com/suportly/ai-augmented-developer` and Git ref `main` (per the Orca UI strings). The release entry the catalog needs is added by hand after the merge (`docs/RELEASING.md`, "Releasing the Orca plugin").
 
 The plugin lives in the `orca-plugin` folder of that repository. It needs Orca 1.4.259 or newer.
 

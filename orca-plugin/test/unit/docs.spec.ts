@@ -53,15 +53,22 @@ describe("orca-plugin README", () => {
     expect(flat).to.match(/approve/i);
   });
 
-  it("says plainly that there is no release yet, so catalog install is not available today", () => {
-    expect(flat).to.match(/no release yet/i);
-    expect(flat).to.include(manifest.version);
-    expect(flat).to.match(/Unreleased/);
-    expect(flat).to.match(/once the first release is published/i);
+  it("names the first release by the manifest version and no longer says there is no release", () => {
+    expect(manifest.version).to.equal("0.1.0");
+    expect(flat).to.include(`manifest version is \`${manifest.version}\``);
+    expect(flat).to.match(/first release/i);
+    expect(flat).to.not.match(/no release yet/i);
+    expect(flat).to.not.match(/once the first release is published/i);
+    expect(flat).to.not.include("0.0.0");
+    const install = readme.slice(readme.indexOf("## Install"), readme.indexOf("## Access")).replace(/\s+/g, " ");
+    expect(install).to.not.match(/Unreleased/);
   });
 
-  it("offers local development loading until then", () => {
-    expect(flat).to.include("orca plugin dev load orca-plugin");
+  it("describes the catalog route as available only once the 0.1.0 catalog entry is merged, and not yet exercised", () => {
+    expect(flat).to.match(/available once the catalog entry for 0\.1\.0 is merged/i);
+    expect(flat).to.match(/not yet exercised end to end/i);
+    // No claim that the catalog install works.
+    expect(flat).to.not.match(/catalog (install|route) (works|was verified|has been verified)/i);
   });
 
   it("names the catalog route with this repository's URL, flagged as not yet exercised", () => {
@@ -138,7 +145,8 @@ describe("orca-plugin README", () => {
   });
 
   it("says the catalog install was not exercised and that the release entry is a manual step after the merge", () => {
-    expect(flat).to.match(/installing from the catalog has not been exercised/i);
+    expect(flat).to.match(/installing from the catalog[\s\S]{0,80}not yet exercised end to end/i);
+    expect(flat).to.match(/added by hand after the merge/i);
     expect(flat).to.include("docs/RELEASING.md");
     expect(flat).to.match(/orca plugin dev load orca-plugin/);
   });
@@ -161,8 +169,21 @@ describe("orca-plugin README", () => {
 });
 
 describe("orca-plugin CHANGELOG", () => {
-  it("has an Unreleased section", () => {
-    expect(changelog).to.match(/^## \[Unreleased\]/m);
+  it("has an empty Unreleased section above the manifest version's release block, dated", () => {
+    const unreleased = changelog.indexOf("## [Unreleased]");
+    const released = changelog.indexOf(`## [${manifest.version}] - 2026-12-12`);
+    expect(unreleased, "[Unreleased] heading").to.be.greaterThan(-1);
+    expect(released, "release heading for the manifest version").to.be.greaterThan(unreleased);
+    expect(changelog.slice(unreleased + "## [Unreleased]".length, released).trim(), "Unreleased is empty").to.equal("");
+  });
+
+  it("keeps the entries under the release block and drops the pre-release wording", () => {
+    const block = changelog.slice(changelog.indexOf(`## [${manifest.version}]`));
+    expect(block).to.match(/^### Added/m);
+    expect(block).to.include("**Specs** panel");
+    expect(flatLog).to.not.match(/nothing released yet/i);
+    expect(flatLog).to.not.match(/no release yet/i);
+    expect(flatLog).to.not.include("0.0.0");
   });
 
   it("mentions the manifest version", () => {
