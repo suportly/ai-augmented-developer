@@ -137,3 +137,100 @@ class TestIterPresetArtifacts:
         assert list(antigravity.iter_preset_artifacts(tmp_path)) == [
             ("mcp", MCP_ARTIFACT_NAME, tmp_path / MCP_SOURCE_FILENAME)
         ]
+
+
+def _frontmatter(text: str) -> dict:
+    import yaml
+
+    assert text.startswith("---\n"), text
+    block = text.split("---\n", 2)[1]
+    return yaml.safe_load(block)
+
+
+class TestRenderAgent:
+    SOURCE = (
+        "---\n"
+        "name: reviewer\n"
+        "description: Reviews a diff.\n"
+        "tools: Read, Glob, Grep\n"
+        "model: sonnet\n"
+        "color: blue\n"
+        "---\n"
+        "You review code.\n"
+    )
+
+    def test_drops_tools_and_model(self) -> None:
+        out = antigravity.render_target("agent", "reviewer", self.SOURCE)
+        fm = _frontmatter(out)
+        assert "tools" not in fm
+        assert "model" not in fm
+
+    def test_keeps_name_description_other_keys_and_body(self) -> None:
+        out = antigravity.render_target("agent", "reviewer", self.SOURCE)
+        fm = _frontmatter(out)
+        assert fm == {"name": "reviewer", "description": "Reviews a diff.", "color": "blue"}
+        assert out.endswith("---\nYou review code.\n")
+
+    def test_without_frontmatter_passes_through(self) -> None:
+        assert antigravity.render_target("agent", "x", "just a body\n") == "just a body\n"
+
+
+class TestRenderRule:
+    def test_paths_become_glob_trigger(self) -> None:
+        source = "---\npaths:\n  - src/**/*.py\n  - tests/**\n---\nBody.\n"
+        out = antigravity.render_target("rule", "style", source)
+        fm = _frontmatter(out)
+        assert fm["trigger"] == "glob"
+        assert fm["globs"] == "src/**/*.py,tests/**"
+        assert "paths" not in fm
+        assert out.endswith("---\nBody.\n")
+
+    def test_frontmatter_without_paths_is_always_on(self) -> None:
+        out = antigravity.render_target("rule", "style", "---\ndescription: d\n---\nBody.\n")
+        fm = _frontmatter(out)
+        assert fm["trigger"] == "always_on"
+        assert fm["description"] == "d"
+        assert "globs" not in fm
+        assert out.endswith("---\nBody.\n")
+
+    def test_no_frontmatter_gets_always_on(self) -> None:
+        out = antigravity.render_target("rule", "style", "Plain rule body.\n")
+        assert out == "---\ntrigger: always_on\n---\nPlain rule body.\n"
+
+    def test_empty_paths_is_always_on(self) -> None:
+        out = antigravity.render_target("rule", "style", "---\npaths: []\n---\nBody.\n")
+        fm = _frontmatter(out)
+        assert fm["trigger"] == "always_on"
+        assert "paths" not in fm and "globs" not in fm
+
+
+class TestRenderMcp:
+    def test_local_server(self) -> None:
+        import json
+
+        source = (
+            "servers:\n"
+            "  ctx:\n"
+            "    command: npx\n"
+            "    args: [-y, ctx-server]\n"
+            "    env:\n"
+            "      KEY: value\n"
+        )
+        payload = json.loads(antigravity.render_target("mcp", "servers", source))
+        assert payload == {
+            "mcpServers": {
+                "ctx": {"command": "npx", "args": ["-y", "ctx-server"], "env": {"KEY": "value"}}
+            }
+        }
+
+    def test_output_is_newline_terminated_json(self) -> None:
+        out = antigravity.render_target("mcp", "servers", "servers: {}\n")
+        assert out.endswith("\n")
+        assert out == '{\n  "mcpServers": {}\n}\n'
+
+
+class TestRenderPassThrough:
+    @pytest.mark.parametrize("role", ["skill", "agent_file", "constitution"])
+    def test_unchanged(self, role: str) -> None:
+        text = "---\ntools: Read\nmodel: sonnet\npaths: [a]\n---\nbody\n"
+        assert antigravity.render_target(role, "x", text) == text  # type: ignore[arg-type]

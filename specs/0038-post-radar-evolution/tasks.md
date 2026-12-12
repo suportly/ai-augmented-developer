@@ -62,14 +62,14 @@
 
 ### T004 — Handler antigravity: render de agents, regras e MCP
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T003
 - **Files:**
   - modify: `src/aiadev/platforms/antigravity.py`
   - test: `tests/test_install_antigravity.py`
 - **Spec scenarios:** Story 1 scenario 6, scenario 8
 - **Acceptance:**
-  - [ ] Failing test written and observed failing for the stated reason: `render_target("agent", ...)` remove `tools` e `model` do frontmatter e mantém `name`, `description` e o corpo; `render_target("rule", ...)` produz frontmatter com `trigger: glob` e `globs` (lista separada por vírgula) quando a fonte tem `paths`, e `trigger: always_on` quando não tem ou quando não há frontmatter; `render_target("mcp", ...)` produz JSON com a chave `mcpServers`, `command`/`args`/`env` para servidor local e `serverUrl` para remoto; `skill` e `agent_file` passam sem mudança.
+  - [ ] Failing test written and observed failing for the stated reason: `render_target("agent", ...)` remove `tools` e `model` do frontmatter e mantém `name`, `description` e o corpo; `render_target("rule", ...)` produz frontmatter com `trigger: glob` e `globs` (lista separada por vírgula) quando a fonte tem `paths`, e `trigger: always_on` quando não tem ou quando não há frontmatter; `render_target("mcp", ...)` produz JSON com a chave `mcpServers`, `command`/`args`/`env` para cada servidor (o `mcps.yaml` só descreve servidores locais; servidor remoto fica fora desta task); `skill` e `agent_file` passam sem mudança.
   - [ ] Minimum implementation makes the test pass (ADR-3), reusando `load_servers_from_text` de `src/aiadev/mcp.py`.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(antigravity): T004 render de agents, regras e MCP`.
