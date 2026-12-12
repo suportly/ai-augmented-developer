@@ -1,0 +1,37 @@
+{
+  "manifestVersion": 2,
+  "id": "aiadev-spec-explorer",
+  "name": "AI-Augmented Developer specs",
+  "version": "0.0.0",
+  "description": "Browse specs/NNNN-* pipeline state per worktree and open spec, plan and tasks.",
+  "engines": {
+    "orca": ">=1.4.259"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "specs",
+        "title": "Specs",
+        "icon": "file-text",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "events": [
+      { "on": "workspace.created" },
+      { "on": "workspace.removed" },
+      { "on": "workspace.changed" }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    }
+  ]
+}

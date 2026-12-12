@@ -184,3 +184,63 @@ parte). O plano subiu para a versão 2:
 
 Nenhuma resposta refutou o ADR-6 nem o ADR-8. Risco que segue aberto: `editor.open` num worktree
 que não é o do foco (T034).
+
+## T024: smoke do plugin real no Orca 1.4.305
+
+Medido em 2026-12-12, macOS, Orca 1.4.305, worker em Node v24. A pessoa aprovou o fingerprint
+`ap1-a221aeafadc53323e64fafb6af308276` (as capabilities `workspace:read` e `workspace:write`); o
+implementador não aprova sozinho. Os dados do projeto que estava em foco no Orca da pessoa não
+são copiados para o repositório: só contagens e formas.
+
+### (a) CONFIRMADO: o grafo `worker → service → aggregate → vendor/*` carrega no Orca real
+
+| Comando | Resultado |
+| --- | --- |
+| `orca plugin validate orca-plugin` | exit 0 |
+| `orca plugin check orca-plugin` | exit 0, painel `Specs` renderiza `EmptyState` |
+| `orca plugin dev load orca-plugin` (sem `--approve`) | exit 0, "needs approval", fingerprint impresso, nada roda |
+| `orca plugin dev load orca-plugin --approve <fingerprint>` | exit 0 em 0,63 s; `plugin list`: `local.aiadev-spec-explorer 0.0.0 idle trusted-worker, dev` |
+| `orca plugin dev request orca-plugin specs.list` | resposta `{ rev, groups, truncated }` sem erro de import; 1,14 s do comando (inclui partida a frio do worker, 3 varreduras e o CLI) |
+| `orca plugin list` depois | `running` |
+
+O import transitivo entre os arquivos vendorizados (o agregador importa os parsers) e o resto do
+grafo funciona sem extensão no Node do worker: a lacuna de cobertura do ADR-2 está fechada para
+este grafo. `index.ts` de diretório continua não sondado e não é usado.
+
+### (b) Forma da resposta real de `specs.list`
+
+- `rev: 4`, `truncated: false`, 3 grupos (os 3 worktrees do projeto em foco), `remote: false`
+  nos três e `current: true` só no worktree em foco.
+- 347, 361 e 361 specs nos três worktrees (1069 no total); resposta de 596 256 bytes, abaixo do teto de
+  `capResponse` (900 KiB) e do limite de 1 MiB do Orca.
+- Nenhuma spec ficou com `current` porque nenhuma declara a branch do worktree em foco.
+- Em 934 das 1069 linhas `status` é `unknown` com `parseError` "Unrecognised Status value": o
+  projeto em foco usa valores como `Implemented — …`, `PR Open — #…` e `Approved <!-- … -->` na
+  linha `**Status:**`, que o parser compartilhado com a extensão VS Code (paridade, T009) não
+  reconhece. O log do worker conta essas linhas em `failed=`. Não é falha de leitura: é cobertura
+  do parser. Fica registrado como limitação conhecida (ver "Implicações").
+
+### (c) Logs do worker (T023) no Orca real
+
+`orca plugin logs local.aiadev-spec-explorer` mostra apenas linhas `spec-explorer: scan
+worktrees=3 specs=<n> failed=<n>`, sem caminho, título ou texto de spec (Art. VI).
+
+### (d) Não medido nesta rodada
+
+- Tempo até o worker ficar pronto contra o limite de 10 s do Orca: o `dev load` voltou em 0,63 s
+  e o primeiro `dev request` em 1,14 s, sem reaper ou erro de readiness nos logs; o tempo exato
+  até "ready" não é exposto pelo CLI.
+- Latência e forma da resposta de `workspace.open` e `editor.open`, e `editor.open` num
+  worktree que não é o do foco: exigem abrir arquivos no projeto da pessoa. Ficam para a T034,
+  com decisão da pessoa sobre qual worktree usar.
+- Código de saída de `dev load` sem manifesto: `orca plugin validate` sem manifesto sai com 1
+  (`invalid_argument`), com manifesto inválido sai com 2 (`plugin_invalid`). `dev load` sem
+  manifesto não foi rodado para não registrar outra pasta de desenvolvimento no Orca da pessoa.
+
+### Implicações
+
+| Achado | Onde afeta |
+| --- | --- |
+| O plugin carrega e responde no Orca real; ADR-2 confirmado para o grafo do worker | T024 (feito), T034 |
+| 934 de 1069 linhas `unknown` num projeto com outra convenção de `**Status:**` | Sem tarefa nova: o parser é o da extensão (paridade); abrir follow-up para aceitar o prefixo do valor antes de ` — ` / ` <!--` nos dois lados, se a pessoa quiser |
+| O worker fica `running` depois da primeira chamada; pela leitura do código do Orca (não medido aqui) ele é morto após 300 s sem IPC | T028: batimento `specs.list` |

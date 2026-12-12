@@ -396,7 +396,7 @@
 
 ### T024 — Manifesto v2 e painel de esqueleto
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T005, T022
 - **Files:**
   - create: `orca-plugin/orca-plugin.json`
