@@ -35,7 +35,7 @@
 
 ### T002 — Sondar import de `.ts`, `fs.watch` recursivo e `panels.post`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - modify: `specs/0037-orca-spec-explorer/research.md`
