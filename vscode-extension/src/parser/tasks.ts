@@ -33,12 +33,22 @@
  *        | T003 |        | (✅/🚧/⛔/⏳ emoji also accepted)
  */
 
+import { LINE_BREAK_RE, MAX_INTERPRETED_LINE } from './limits';
 import type { Task, TaskStatus } from './types';
+
+// Linear-time shapes. The first versions ended in `\s*(.+?)\s*$` (heading,
+// checkbox) and `.*?\|\s*([^|]*?)\s*\|?\s*$` (table row): overlapping
+// quantifiers in front of a `$` that a line separator makes fail, quadratic on
+// a long run of spaces. Nothing here puts two quantifiers that can match the
+// same character in front of an end anchor; the trailing whitespace and the
+// title are handled in code (`matchHeading`, `matchCheckbox`, `matchTableRow`).
 
 // Task ids accept an optional single letter suffix (T017a, T017b) —
 // authors split tasks that way in the wild and the explorer must not
 // silently drop them.
-const HEADING_RE = /^#{3,6}\s+(T\d+[A-Za-z]?)(?:\s*[—-])?\s+(.+?)\s*$/;
+const HEADING_RE = /^#{3,6}\s+(T\d+[A-Za-z]?)(?:\s*[—-])?\s+(\S.*)$/;
+// A heading with an id and nothing but whitespace after it: a task with no title.
+const EMPTY_HEADING_RE = /^#{3,6}\s+(T\d+[A-Za-z]?)(?:\s*[—-])?\s{2,}$/;
 // Tolerant of bold around the label and/or value, of trailing prose after
 // the status word (e.g. `- Status: **done** (commit abc1234)`), and of the
 // optional leading `- ` bullet — paragraph-style task fields (each on its
@@ -46,10 +56,9 @@ const HEADING_RE = /^#{3,6}\s+(T\d+[A-Za-z]?)(?:\s*[—-])?\s+(.+?)\s*$/;
 // Accepts `- **Status:** done`, `- Status: done`, `- **Status**: done`,
 // `- Status: **done** (commit X)`, `**Status**: done`, `Status: done`, etc.
 const STATUS_BULLET_RE = /^(?:-\s+)?\*{0,2}Status:?\*{0,2}:?\s*\*{0,2}([A-Za-z_-]+)\*{0,2}/i;
-const CHECKBOX_RE =
-  /^-\s+\[([ xX])\]\s+(?:~~)?(?:\*\*)?(T\d+[A-Za-z]?)(?:\*\*)?(?:~~)?\s*(.*?)\s*$/;
-const TABLE_STATUS_RE =
-  /^\|\s*(?:\*\*)?(T\d+[A-Za-z]?)(?:\*\*)?\s*\|.*?\|\s*([^|]*?)\s*\|?\s*$/;
+const CHECKBOX_HEAD_RE =
+  /^-\s+\[([ xX])\]\s+(?:~~)?(?:\*\*)?(T\d+[A-Za-z]?)(?:\*\*)?(?:~~)?/;
+const TABLE_HEAD_RE = /^\|\s*(?:\*\*)?(T\d+[A-Za-z]?)(?:\*\*)?\s*\|/;
 // Strips `[P]`, `[US1]` and other leading bracket tags from task titles.
 // See `templates/tasks-template.md` for the canonical tag conventions.
 const LEADING_TAG_RE = /^(?:\[[^\]]+\]\s*)+/;
@@ -98,6 +107,58 @@ function statusFromCell(cell: string): TaskStatus | undefined {
   return undefined;
 }
 
+function matchHeading(line: string): { id: string; title: string } | undefined {
+  const empty = EMPTY_HEADING_RE.exec(line);
+  if (empty) {
+    return { id: empty[1], title: '' };
+  }
+  const match = HEADING_RE.exec(line.trimEnd());
+  return match ? { id: match[1], title: match[2] } : undefined;
+}
+
+function matchCheckbox(
+  line: string,
+): { checked: boolean; id: string; title: string } | undefined {
+  const match = CHECKBOX_HEAD_RE.exec(line);
+  if (!match) {
+    return undefined;
+  }
+  const title = line.slice(match[0].length).trim();
+  if (LINE_BREAK_RE.test(title)) {
+    return undefined;
+  }
+  return { checked: match[1].toLowerCase() === 'x', id: match[2], title };
+}
+
+// `| T001 | commit | done |`: the status is the last cell. A closing pipe
+// ends it; without one the text after the last pipe is the cell.
+function matchTableRow(line: string): { id: string; cell: string } | undefined {
+  const head = TABLE_HEAD_RE.exec(line);
+  if (!head) {
+    return undefined;
+  }
+  const rest = line.slice(head[0].length);
+  const last = rest.lastIndexOf('|');
+  if (last === -1) {
+    return undefined;
+  }
+  let skipped = last;
+  let cellStart = last + 1;
+  let cellEnd = rest.length;
+  if (last > 0 && rest.slice(last + 1).trim() === '') {
+    const previous = rest.lastIndexOf('|', last - 1);
+    if (previous !== -1) {
+      skipped = previous;
+      cellStart = previous + 1;
+      cellEnd = last;
+    }
+  }
+  if (LINE_BREAK_RE.test(rest.slice(0, skipped))) {
+    return undefined;
+  }
+  return { id: head[1], cell: rest.slice(cellStart, cellEnd) };
+}
+
 function cleanTitle(raw: string): string {
   let title = raw.trim();
   title = title.replace(LEADING_TAG_RE, '').trim();
@@ -134,12 +195,16 @@ export function parseTasks(source: string): Task[] {
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
 
-    const headingMatch = HEADING_RE.exec(line);
+    if (line.length > MAX_INTERPRETED_LINE) {
+      continue;
+    }
+
+    const headingMatch = matchHeading(line);
     if (headingMatch) {
       finalise();
       current = {
-        id: headingMatch[1],
-        title: cleanTitle(headingMatch[2]),
+        id: headingMatch.id,
+        title: cleanTitle(headingMatch.title),
         status: 'unknown',
         line: i + 1,
       };
@@ -147,16 +212,15 @@ export function parseTasks(source: string): Task[] {
       continue;
     }
 
-    const checkboxMatch = CHECKBOX_RE.exec(line);
+    const checkboxMatch = matchCheckbox(line);
     if (checkboxMatch) {
       finalise();
-      const id = checkboxMatch[2];
+      const id = checkboxMatch.id;
       if (!byId.has(id)) {
-        const checked = checkboxMatch[1].toLowerCase() === 'x';
         const task: Task = {
           id,
-          title: cleanTitle(checkboxMatch[3] || ''),
-          status: checked ? 'done' : 'pending',
+          title: cleanTitle(checkboxMatch.title),
+          status: checkboxMatch.checked ? 'done' : 'pending',
           line: i + 1,
         };
         tasks.push(task);
@@ -174,10 +238,10 @@ export function parseTasks(source: string): Task[] {
       }
     }
 
-    const tableMatch = TABLE_STATUS_RE.exec(line);
+    const tableMatch = matchTableRow(line);
     if (tableMatch) {
-      const id = tableMatch[1];
-      const cellStatus = statusFromCell(tableMatch[2]);
+      const id = tableMatch.id;
+      const cellStatus = statusFromCell(tableMatch.cell);
       if (cellStatus) {
         const target = byId.get(id) ?? (current?.id === id ? current : undefined);
         if (target) {

@@ -1,0 +1,134 @@
+name: orca-plugin
+
+# Spec 0037 (Orca Spec Explorer). Two independent jobs:
+#   - fast:     the plugin's own tests, typecheck and vendor drift check (Node 20).
+#   - validate: Orca's own plugin validator (the one behind `orca plugin validate`)
+#               run on this repository's plugin and catalog, pinned to an Orca commit.
+# The validate job has the same shape as the official catalog's validate-catalog.yml
+# (stablyai/orca-plugins): same checkout, pnpm and install commands. That repository declares no
+# license at its root; CREDITS.md records what coincides and the licensing facts.
+#
+# What this CI does NOT cover: the specs that need the real Orca app
+# (manifest.spec.ts, orcaTypes.spec.ts, catalog.spec.ts, panelCheck.spec.ts, panelKit.spec.ts)
+# look for the binary at /Applications/Orca.app/Contents/Resources/bin/orca (and for .orca/types) and skip
+# themselves when it is missing, which is always the case on ubuntu-latest. They only
+# run on a developer machine. In CI the manifest and catalog are checked by the validate
+# job instead, using the same validator code as `orca plugin validate`, but the
+# `orca plugin types` output and the panel/worker running inside Orca are not exercised. In
+# particular the panel's screens (panelCheck: `orca plugin check` scenarios) and its presses
+# (panelKit: `orca plugin test`) are verified only on a developer machine; in CI the panel is
+# covered by the model specs (panelModel, panelStates, panelUi), which run everywhere.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'orca-plugin/**'
+      - 'orca-catalog.json'
+      - '.github/workflows/orca-plugin.yml'
+      # Sources copied into orca-plugin/src/vendor: without these, a change in the
+      # VS Code extension parsers would break the vendor drift check unnoticed.
+      - 'vscode-extension/src/parser/**'
+      - 'vscode-extension/src/model/**'
+      - 'vscode-extension/src/io/filesystem.ts'
+      # Fixtures parity.spec.ts reads from the extension's test tree.
+      - 'vscode-extension/test/fixtures/specs/**'
+  pull_request:
+    paths:
+      - 'orca-plugin/**'
+      - 'orca-catalog.json'
+      - '.github/workflows/orca-plugin.yml'
+      - 'vscode-extension/src/parser/**'
+      - 'vscode-extension/src/model/**'
+      - 'vscode-extension/src/io/filesystem.ts'
+      - 'vscode-extension/test/fixtures/specs/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Orca commit whose validator the plugin and the catalog are checked with.
+  # Always a full 40-character commit, never a tag or branch. Bump it deliberately.
+  ORCA_REF: 9811943f574a9a00870257b653ffa2ebc1c55c6f
+
+jobs:
+  fast:
+    name: tests, typecheck and vendor drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: orca-plugin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: orca-plugin/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: node scripts/sync-vendor.mjs --check
+
+  validate:
+    name: Orca plugin validator
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fetch this repository (plugin and catalog)
+        uses: actions/checkout@v4
+        with:
+          path: repo
+          # Full history, because the validator prints the release entry for the committed HEAD.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch Orca at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: stablyai/orca
+          ref: ${{ env.ORCA_REF }}
+          path: orca
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: orca/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: orca/pnpm-lock.yaml
+
+      # Install scripts are skipped on purpose: the validator runs on the JavaScript
+      # dependencies alone and the Electron download would only slow the job down.
+      - name: Prepare the Orca validator
+        working-directory: orca
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build:packages
+
+      - name: Validate the plugin (orca-plugin)
+        working-directory: orca
+        run: pnpm run validate:plugin "$GITHUB_WORKSPACE/repo/orca-plugin"
+
+      # Informational on purpose, not a gate: orca-catalog.json has no `releases` yet (a pinned release
+      # needs a commit that is already on main), so the validator exits non-zero with
+      # "plugins[0]: releases: is required". Adding the release entry is a manual step after the merge
+      # (docs/RELEASING.md, "Releasing the Orca plugin"), so no CI step produces it. Once the entry is on
+      # main, drop `continue-on-error` and this step gates the catalog FORMAT. It does not check that the
+      # entry is up to date with the content of orca-plugin/ (plan ADR-9), and no merge to main should
+      # leave the public catalog invalid for longer than needed.
+      - name: Validate the catalog root (expected to fail until the release entry is added, see docs/RELEASING.md)
+        continue-on-error: true
+        working-directory: orca
+        run: pnpm run validate:plugin "$GITHUB_WORKSPACE/repo"

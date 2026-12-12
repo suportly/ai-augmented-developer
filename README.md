@@ -348,6 +348,10 @@ Skills are invoked directly by name — there are no thin command wrappers in v0
 
 The repo also ships **aiadev Spec Explorer**, a VS Code extension that renders the `specs/` tree (with pipeline state, task rollups, clarification markers, and current-branch highlight) directly in the activity bar. See [`vscode-extension/README.md`](./vscode-extension/README.md) for install instructions and configuration.
 
+### Orca plugin
+
+The repo also has a plugin for [Orca](https://github.com/stablyai/orca), in `orca-plugin/`, that shows the same `specs/` pipeline state as a read-only panel grouped by worktree. It has no release yet, so for now it is loaded for local development with `orca plugin dev load orca-plugin`; see [`orca-plugin/README.md`](./orca-plugin/README.md) for the access it requests and its limitations.
+
 ## Philosophy
 
 - **Test-Driven Development** — Write tests first, always

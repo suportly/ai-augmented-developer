@@ -170,7 +170,7 @@ function buildRealHost(): ExtensionHost {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const vscode = require('vscode') as typeof import('vscode');
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { VsCodeFileSystem } = require('./io/filesystem') as typeof import('./io/filesystem');
+  const { VsCodeFileSystem } = require('./io/vscodeFileSystem') as typeof import('./io/vscodeFileSystem');
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { VsCodeGitHeadProvider } = require('./io/git') as typeof import('./io/git');
   // eslint-disable-next-line @typescript-eslint/no-var-requires

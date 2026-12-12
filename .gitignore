@@ -32,4 +32,8 @@ src/aiadev/_assets/
 vscode-extension/node_modules/
 vscode-extension/out/
 vscode-extension/.vscode-test/
+
+# Orca plugin (see orca-plugin/)
+orca-plugin/node_modules/
+orca-plugin/.orca/
 *.vsix

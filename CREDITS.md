@@ -129,6 +129,12 @@ The `license` field of the skill's frontmatter carries the same modification not
 "Adapted from Strivex"; that label was wrong (no such source was found, and the
 text matches the upstream skill) and was corrected in spec 0035.
 
+### [stablyai/orca](https://github.com/stablyai/orca) — Orca plugin scaffold
+
+The Orca plugin in `orca-plugin/` (feature `0037-orca-spec-explorer`) started from the scaffold that `orca plugin create` generates and from the example `examples/plugins/hello-worker-panel` in that repository: the manifest (`orca-plugin.json`, manifest v2). stablyai/orca is licensed under the MIT License, `Copyright (c) 2026 Lovecast Inc.` (checked through the GitHub API on 2026-12-12). The code under `orca-plugin/` was written for this project and reuses the parsers of `vscode-extension/`; we do not bundle Orca or its example, and the plugin is not an official Orca plugin.
+
+The CI workflow `.github/workflows/orca-plugin.yml` was modelled on `validate-catalog.yml` in [stablyai/orca-plugins](https://github.com/stablyai/orca-plugins), the official plugin catalog. Its `validate` job has the same shape: check out Orca at a pinned commit, set up pnpm and Node 24, install with `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm run build:packages`, then run Orca's validator. Those actions and commands are functional and coincide with the original; the step names and comments were rewritten, and the steps that run this project's own tests and checks are our own. We do not claim to have written the shared structure from scratch. The `orca-plugins` repository shows no top-level license file at the time of this adaptation (2026-12-12), and its README says each plugin has "its own manifest and licence", so we state no license for the workflow's original and credit it for the structure and commands only. If its owners prefer that this be removed or reworded, open an issue.
+
 ## Bundled catalogs
 
 ### [contains-studio/agents](https://github.com/contains-studio/agents) — not bundled

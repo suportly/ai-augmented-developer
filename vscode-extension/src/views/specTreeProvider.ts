@@ -508,6 +508,8 @@ function formatStatus(status: SpecStatus): string {
       return 'Implemented';
     case 'pr open':
       return 'PR Open';
+    case 'merged':
+      return 'Merged';
     case 'unknown':
       return 'Unknown';
     default:

@@ -363,4 +363,258 @@ describe('parseTasks', () => {
     expect(result![1].status).to.equal('unknown');
     expect(result![2].status).to.equal('pending');
   });
+
+  describe('hostile lines stay linear (reviewer vectors, B1)', () => {
+    const BUDGET_MS = 200;
+    const timed = (source: string): { ms: number; tasks: ReturnType<typeof parseTasks> } => {
+      const start = process.hrtime.bigint();
+      const tasks = parseTasks(source);
+      return { ms: Number(process.hrtime.bigint() - start) / 1e6, tasks };
+    };
+    const sp = (n: number): string => ' '.repeat(n);
+    // `count` copies of one hostile line, under the 4 KiB cap, so the patterns themselves run on all of them.
+    const lines = (count: number, line: string): string =>
+      ['### T0 anchor', ...Array(count).fill(line)].join('\n');
+
+    // Over the cap: nothing is read, and nothing may take long (the reviewer's vectors).
+    it('### T1 x + 40 thousand spaces + " y" (heading)', () => {
+      const { ms, tasks } = timed('### T1 x' + sp(40_000) + ' y');
+      expect(tasks).to.deep.equal([]);
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('- [ ] T1 x + 40 thousand spaces + " y" (checkbox)', () => {
+      const { ms, tasks } = timed('- [ ] T1 x' + sp(40_000) + ' y');
+      expect(tasks).to.deep.equal([]);
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a status table row with 50 thousand cells and no end (table)', () => {
+      const { ms } = timed('### T1 a\n| T1 |' + ' a |'.repeat(50_000) + ' x');
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a Status bullet followed by 200 thousand spaces and a digit', () => {
+      const { ms } = timed('### T1 a\n- Status:' + sp(200_000) + '1');
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    // Under the cap: these are read, so the patterns themselves must be linear. The original
+    // patterns took seconds on each of them (the heading one was cubic, the table one quartic).
+    it('a heading with 3000 spaces and a line separator inside the title', () => {
+      const { ms, tasks } = timed('### T1' + sp(3_000) + 'x\u2028y');
+      expect(tasks).to.deep.equal([]);
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a heading with a dash, 3000 spaces and a line separator inside the title', () => {
+      const { ms, tasks } = timed('### T1 -' + sp(3_000) + 'x\u2028y');
+      expect(tasks).to.deep.equal([]);
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a heading with 4000 spaces between the title and a stray word', () => {
+      const { ms, tasks } = timed('### T1 x' + sp(4_000) + ' y');
+      expect(tasks[0].title).to.equal('x' + sp(4_000) + ' y');
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a table row with 400 spaces on each side of a pipe', () => {
+      const { ms, tasks } = timed('### T1 a\n| T1 | a |' + sp(400) + '|' + sp(400) + 'x');
+      expect(tasks[0].status).to.equal('unknown');
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a table row with 400 spaces on each side of a pipe and a line separator before the last cell', () => {
+      const { ms } = timed('### T1 a\n| T1 | a |' + sp(400) + '|' + sp(400) + '\u2028x');
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a checkbox with 4000 spaces and a line separator inside the title', () => {
+      const { ms, tasks } = timed('- [ ] T1 x' + sp(4_000) + '\u2028y');
+      expect(tasks).to.deep.equal([]);
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('128 heading lines of 4000 characters', () => {
+      const { ms } = timed(lines(128, '### T1 x' + sp(4_000) + ' y'));
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('3 heading lines of 2500 spaces with a separator inside the title', () => {
+      const { ms } = timed(lines(3, '### T1' + sp(2_500) + 'x\u2028y'));
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('128 checkbox lines of 4000 characters', () => {
+      const { ms } = timed(lines(128, '- [ ] T1 x' + sp(4_000) + '\u2028y'));
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('128 table lines of 300 spaces on each side of a pipe', () => {
+      const { ms } = timed(lines(128, '| T1 | a |' + sp(300) + '|' + sp(300) + 'x'));
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('128 table lines of 4000 characters made of cells', () => {
+      const { ms } = timed(lines(128, '| T1 |' + ' a |'.repeat(1_000) + ' x'));
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+  });
+
+  describe('lines longer than 4 KiB are not task lines', () => {
+    it('reads a heading of exactly 4096 characters and ignores one of 4097', () => {
+      const prefix = '### T1 ';
+      const exact = prefix + 'a'.repeat(4096 - prefix.length);
+      const over = '### T2 ' + 'a'.repeat(4097 - '### T2 '.length);
+      expect(exact.length).to.equal(4096);
+      expect(over.length).to.equal(4097);
+      expect(parseTasks(exact).map((t) => t.id)).to.deep.equal(['T1']);
+      expect(parseTasks(over)).to.deep.equal([]);
+    });
+
+    it('ignores an over-long checkbox and table row but keeps the task and status around them', () => {
+      const long = ' '.repeat(5_000) + 'x';
+      const source = [
+        '### T1 First',
+        '- Status: done',
+        '- [ ] T9' + long,
+        '| T1 | a | pending |' + long,
+        '### T2 Second',
+        '- Status: blocked',
+      ].join('\n');
+      const result = parseTasks(source);
+      expect(result.map((t) => [t.id, t.status])).to.deep.equal([
+        ['T1', 'done'],
+        ['T2', 'blocked'],
+      ]);
+    });
+
+    it('ignores an over-long Status bullet instead of reading its first word', () => {
+      const result = parseTasks('### T1 First\n- Status: done' + ' '.repeat(5_000) + '!');
+      expect(result[0].status).to.equal('unknown');
+    });
+  });
+
+  describe('line grammar (same lines as the original patterns)', () => {
+    describe('headings', () => {
+      it('trims the title and drops trailing blanks, tabs and a lone carriage return', () => {
+        const result = parseTasks('### T1 \t Title with  gaps \t \r');
+        expect(result).to.have.lengthOf(1);
+        expect(result[0].title).to.equal('Title with  gaps');
+      });
+
+      it('accepts em dash, hyphen and no separator; a dash needs a blank after it to be a separator', () => {
+        const result = parseTasks(
+          ['### T1 — A', '### T2 - B', '### T3—C', '### T4 -D', '### T5 B', '### T6  —  E'].join('\n'),
+        );
+        // `### T3—C` has no blank after the id and the dash: not a heading.
+        expect(result.map((t) => [t.id, t.title])).to.deep.equal([
+          ['T1', 'A'],
+          ['T2', 'B'],
+          ['T4', '-D'],
+          ['T5', 'B'],
+          ['T6', 'E'],
+        ]);
+      });
+
+      it('requires a blank between the id and the title, and an id of T plus digits', () => {
+        expect(parseTasks('### T1')).to.deep.equal([]);
+        expect(parseTasks('### T1\n')).to.deep.equal([]);
+        expect(parseTasks('### TX title')).to.deep.equal([]);
+        expect(parseTasks('## T1 title')).to.deep.equal([]);
+        expect(parseTasks('####### T1 title')).to.deep.equal([]);
+      });
+
+      it('keeps a heading whose title is only blanks as a task with an empty title', () => {
+        const result = parseTasks('### T1   \n### T2 - \n### T3 -   ');
+        expect(result.map((t) => [t.id, t.title])).to.deep.equal([
+          ['T1', ''],
+          ['T2', '-'],
+          ['T3', ''],
+        ]);
+      });
+
+      it('does not read a heading whose title holds a line separator or a lone carriage return', () => {
+        expect(parseTasks('### T1 a\u2028b')).to.deep.equal([]);
+        expect(parseTasks('### T1 a\u2029b')).to.deep.equal([]);
+        expect(parseTasks('### T1 a\rb')).to.deep.equal([]);
+        expect(parseTasks('### T1 a\u2028')[0].title).to.equal('a');
+      });
+
+      it('strips leading tags and surrounding bold from the title', () => {
+        const result = parseTasks('### T1 [P] [US1] **Bold title**');
+        expect(result[0].title).to.equal('Bold title');
+      });
+    });
+
+    describe('checkboxes', () => {
+      it('reads the box state, bold and strikethrough ids and a trimmed title', () => {
+        const result = parseTasks(
+          ['- [x] T1 a  ', '- [ ] **T2** b', '- [X] ~~**T3**~~   c d  ', '- [ ] T4'].join('\n'),
+        );
+        expect(result.map((t) => [t.id, t.status, t.title])).to.deep.equal([
+          ['T1', 'done', 'a'],
+          ['T2', 'pending', 'b'],
+          ['T3', 'done', 'c d'],
+          ['T4', 'pending', ''],
+        ]);
+      });
+
+      it('reads a letter suffix and glues the title to a bare id like the original pattern', () => {
+        const result = parseTasks(['- [ ] T12ab', '- [ ] T7:'].join('\n'));
+        expect(result.map((t) => [t.id, t.title])).to.deep.equal([
+          ['T12a', 'b'],
+          ['T7', ':'],
+        ]);
+      });
+
+      it('does not read a checkbox whose title holds a line separator or a lone carriage return', () => {
+        expect(parseTasks('- [ ] T1 a\u2028b')).to.deep.equal([]);
+        expect(parseTasks('- [ ] T1 a\u2029b')).to.deep.equal([]);
+        expect(parseTasks('- [ ] T1 a\rb')).to.deep.equal([]);
+        expect(parseTasks('- [ ] T1\u2028 a')[0].title).to.equal('a');
+      });
+    });
+
+    describe('status table rows', () => {
+      const statusOf = (row: string): string | undefined =>
+        parseTasks(['### T1 Title', row].join('\n'))[0]?.status;
+
+      it('takes the last cell, with or without a closing pipe', () => {
+        expect(statusOf('| T1 | abc | done |')).to.equal('done');
+        expect(statusOf('| T1 | abc | done')).to.equal('done');
+        expect(statusOf('| T1 | abc | done |   ')).to.equal('done');
+        expect(statusOf('| T1 | a | b | c | blocked |')).to.equal('blocked');
+        expect(statusOf('| **T1** | | wip |')).to.equal('in_progress');
+      });
+
+      it('needs a cell after the id column: a two-column row carries no status', () => {
+        expect(statusOf('| T1 | done |')).to.equal('unknown');
+        expect(statusOf('| T1 | done')).to.equal('unknown');
+      });
+
+      it('takes the cell after the last pipe when something other than blanks follows the closing one', () => {
+        expect(statusOf('| T1 | a | b | done')).to.equal('done');
+        expect(statusOf('| T1 | a | done | extra')).to.equal('unknown');
+      });
+
+      it('accepts emoji cells and a marker-wrapped word', () => {
+        expect(statusOf('| T1 | abc | ✅ |')).to.equal('done');
+        expect(statusOf('| T1 | abc | **pending** |')).to.equal('pending');
+      });
+
+      it('does not read a row with a line separator before the last cell', () => {
+        expect(statusOf('| T1 | a\u2028b | done |')).to.equal('unknown');
+        expect(statusOf('| T1 | a\u2029b | done |')).to.equal('unknown');
+        expect(statusOf('| T1 | a\rb | done |')).to.equal('unknown');
+        expect(statusOf('| T1 | a | do\u2028ne |')).to.equal('unknown');
+      });
+
+      it('reads a row for an id declared later, through the deferred map', () => {
+        const result = parseTasks(['| T9 | x | done |', '### T9 Later'].join('\n'));
+        expect(result[0].status).to.equal('done');
+      });
+    });
+  });
 });

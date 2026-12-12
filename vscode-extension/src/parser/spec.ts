@@ -17,6 +17,7 @@
  * consumed; downstream sections are out of scope for this task.
  */
 
+import { LINE_BREAK_RE, MAX_INTERPRETED_LINE } from './limits';
 import type { SpecStatus } from './types';
 
 export interface SpecHeaderFields {
@@ -29,7 +30,11 @@ export interface SpecHeaderFields {
 }
 
 const TITLE_PREFIX = '# Feature specification:';
-const BOLD_KEY_RE = /^\*\*([^*]+):\*\*\s*(.+?)\s*$/i;
+// Only the `**Key:**` head is a regex. The value is the rest of the line and is
+// checked in code (`matchKeyLine`): `\s*(.+)$` after the head put two
+// overlapping quantifiers in front of a `$` that a line separator (U+2028)
+// makes fail, which is quadratic on a long run of spaces.
+const BOLD_KEY_HEAD_RE = /^\*\*([^*]+):\*\*/;
 const UTF8_BOM = '﻿';
 
 const STATUS_MAP: Record<string, SpecStatus> = {
@@ -38,7 +43,37 @@ const STATUS_MAP: Record<string, SpecStatus> = {
   approved: 'approved',
   implemented: 'implemented',
   'pr open': 'pr open',
+  merged: 'merged',
 };
+
+// A known value may be followed by a free-text suffix, but only when it is
+// set apart by ` — `, ` - ` or ` (`: `PR Open — #34`, `Merged — \`abc\` (v1)`.
+// Anything else after the value (`Approved by legal`, `Drafting`) is not a
+// status and stays `unknown`.
+// The value is already lowercased when this runs.
+const STATUS_SUFFIX_RE = new RegExp(
+  `^(${Object.keys(STATUS_MAP).join('|')})(?:\\s+[—-]\\s|\\s+\\()`,
+);
+
+// HTML comments the template leaves after the value (`Draft <!-- Draft | ... -->`).
+// A comment that is never closed drops the rest of the line. Two `indexOf` scans
+// keep it linear: a regex with a lazy `.*?` is quadratic on many `<!--` without `-->`.
+function stripHtmlComments(value: string): string {
+  let out = '';
+  let from = 0;
+  for (;;) {
+    const open = value.indexOf('<!--', from);
+    if (open === -1) {
+      return out + value.slice(from);
+    }
+    out += value.slice(from, open);
+    const close = value.indexOf('-->', open + 4);
+    if (close === -1) {
+      return out;
+    }
+    from = close + 3;
+  }
+}
 
 function stripBackticks(value: string): string {
   if (value.length >= 2 && value.startsWith('`') && value.endsWith('`')) {
@@ -51,15 +86,36 @@ function normaliseStatus(raw: string): {
   status: SpecStatus;
   parseError?: string;
 } {
-  const key = raw.trim().toLowerCase();
+  const key = stripBackticks(stripHtmlComments(raw).trim()).trim().toLowerCase();
   const mapped = STATUS_MAP[key];
   if (mapped !== undefined) {
     return { status: mapped };
+  }
+  const suffixed = STATUS_SUFFIX_RE.exec(key);
+  if (suffixed !== null) {
+    return { status: STATUS_MAP[suffixed[1]] };
   }
   return {
     status: 'unknown',
     parseError: `Unrecognised Status value: "${raw}"`,
   };
+}
+
+// `**Key:** value`. Same lines as the old `^\*\*([^*]+):\*\*\s*(.+)$`: some
+// text after `:**` (blanks alone count, as an empty value), none of it a line
+// break once the leading blanks are skipped.
+function matchKeyLine(line: string): { key: string; value: string } | undefined {
+  const head = BOLD_KEY_HEAD_RE.exec(line);
+  if (!head) {
+    return undefined;
+  }
+  const rest = line.slice(head[0].length);
+  const value = rest.trimStart();
+  const ok =
+    value === ''
+      ? rest !== '' && !LINE_BREAK_RE.test(rest.charAt(rest.length - 1))
+      : !LINE_BREAK_RE.test(value);
+  return ok ? { key: head[1], value: value.trimEnd() } : undefined;
 }
 
 export function parseSpec(source: string): SpecHeaderFields {
@@ -84,13 +140,17 @@ export function parseSpec(source: string): SpecHeaderFields {
       break;
     }
 
-    const match = BOLD_KEY_RE.exec(line);
+    if (line.length > MAX_INTERPRETED_LINE) {
+      continue;
+    }
+
+    const match = matchKeyLine(line);
     if (!match) {
       continue;
     }
 
-    const key = match[1].trim().toLowerCase();
-    const value = stripBackticks(match[2].trim());
+    const key = match.key.trim().toLowerCase();
+    const value = stripBackticks(match.value);
 
     switch (key) {
       case 'branch':

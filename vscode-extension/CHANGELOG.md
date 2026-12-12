@@ -4,6 +4,13 @@ All notable changes to the **aiadev Spec Explorer** extension are documented in 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- `parser/spec.ts` now reads the `**Status:**` value the way the repository's own specs write it: an HTML comment after the value (`Draft <!-- Draft | In review | ... -->`, the default of `templates/spec-template.md`) is ignored, and a known value may be followed by a suffix set apart by ` — `, ` - ` or ` (` (`PR Open — #34`, `Merged — \`ed0554f\` (v0.19.0)`). Free text that does not start with a known value stays `unknown`. `Merged` is now a known `SpecStatus` (shown as `Merged`). Before, 24 of the 36 specs of this repository showed `Unknown`. Values that already parsed are unchanged.
+- The parsers are linear on hostile input: the status-table, heading and checkbox patterns of `parser/tasks.ts`, the `**Key:**` pattern of `parser/spec.ts` and the `[NEEDS CLARIFICATION:` pattern of `parser/clarifications.ts` no longer backtrack quadratically (a 1 MB line took 1 to 15 s, now under 10 ms), and a line longer than 4 KiB is no longer read as a key, heading, checkbox, status or table row (the worker of the Orca plugin reads specs from repositories the user did not write). Lines of normal length parse as before.
+
 ## [0.0.12] - 2026-07-08
 
 ### Fixed

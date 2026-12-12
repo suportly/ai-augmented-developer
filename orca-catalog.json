@@ -1,0 +1,18 @@
+{
+  "catalogVersion": 2,
+  "name": "AI-Augmented Developer",
+  "owner": "suportly",
+  "plugins": [
+    {
+      "id": "suportly.aiadev-spec-explorer",
+      "source": {
+        "kind": "git",
+        "url": "https://github.com/suportly/ai-augmented-developer.git",
+        "ref": "main",
+        "path": "orca-plugin"
+      },
+      "description": "Browse specs/NNNN-* pipeline state per worktree and open spec, plan and tasks.",
+      "categories": ["productivity"]
+    }
+  ]
+}

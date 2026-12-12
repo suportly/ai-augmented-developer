@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Spec **0037 — orca-spec-explorer**. A new plugin for [Orca](https://github.com/stablyai/orca) in
+  `orca-plugin/`: a read-only **Specs** panel that lists the `specs/NNNN-*` pipeline state of the
+  focused project, grouped by worktree, and opens `spec.md`, `plan.md` or `tasks.md` in an Orca editor
+  tab. It reuses the parsers of the VS Code Spec Explorer, has its own catalog file and its own CI
+  workflow, and requests `workspace:read` and `workspace:write`. It has no release yet (manifest
+  version `0.0.0`); until the first one, it is loaded for local development with
+  `orca plugin dev load orca-plugin`. `CREDITS.md` credits `stablyai/orca` (MIT, Lovecast Inc.) for the
+  scaffold and the official catalog's `validate-catalog.yml` for the CI structure. The plugin's own
+  history is in `orca-plugin/CHANGELOG.md`.
+
 ## [0.30.0] - 2026-11-06
 
 ### Changed
