@@ -1,4 +1,5 @@
-import type { SpecRow } from "../protocol";
+import type { SpecRow, SpecsListResponse, WorktreeGroup } from "../protocol";
+import type { Scope } from "./scope";
 import type { FileSystem } from "../vendor/io/filesystem";
 import { buildSpecModels } from "../vendor/model/aggregate";
 import type { SpecModel } from "../vendor/parser/types";
@@ -43,9 +44,15 @@ export function toSpecRow(model: SpecModel): SpecRow {
   return row;
 }
 
-/** Directory part of a path, accepting either separator. Also the key for per-spec failures. */
+/**
+ * Path separators of this platform. A backslash is a separator only on Windows: on POSIX it is
+ * an ordinary file-name character, so a directory named `x\..\y` must not read as `y`.
+ */
+const SEPARATORS = process.platform === "win32" ? ["/", "\\"] : ["/"];
+
+/** Directory part of a path (platform separators). Also the key for per-spec failures. */
 function dirKey(filePath: string): string {
-  const idx = Math.max(filePath.lastIndexOf("/"), filePath.lastIndexOf("\\"));
+  const idx = Math.max(...SEPARATORS.map((sep) => filePath.lastIndexOf(sep)));
   return idx === -1 ? "" : filePath.slice(0, idx);
 }
 
@@ -55,8 +62,12 @@ function baseName(filePath: string): string {
 
 /** The errno token (`EACCES`) of an error, or undefined. Never the message: it carries paths. */
 function errorCode(err: unknown): string | undefined {
-  const code = (err as { code?: unknown } | null | undefined)?.code;
-  return typeof code === "string" && /^[A-Z][A-Z0-9_]{1,31}$/.test(code) ? code : undefined;
+  try {
+    const code = (err as { code?: unknown } | null | undefined)?.code;
+    return typeof code === "string" && /^[A-Z][A-Z0-9_]{1,31}$/.test(code) ? code : undefined;
+  } catch {
+    return undefined; // a hostile `code` getter must not reject the snapshot
+  }
 }
 
 /**
@@ -119,8 +130,10 @@ async function findSpecFiles(fs: FileSystem, worktreeFsPath: string): Promise<st
   }
   const found: string[] = [];
   for (const entry of entries) {
+    const name = baseName(entry);
+    if (name.startsWith("_")) continue; // `_product` and friends are not spec directories
     try {
-      found.push(...(await fs.findFiles(worktreeFsPath, `${SPECS_ROOT}/${baseName(entry)}/spec.md`)));
+      found.push(...(await fs.findFiles(worktreeFsPath, `${SPECS_ROOT}/${name}/spec.md`)));
     } catch (err) {
       if (errorCode(err) !== undefined) found.push(`${entry}/spec.md`);
     }
@@ -153,4 +166,80 @@ export async function buildWorktreeSnapshot(
     if (reason === undefined) return toSpecRow(model);
     return toSpecRow({ ...model, status: "unknown", parseError: reason });
   });
+}
+
+const HEADS_PREFIX = "refs/heads/";
+
+/** Branch name without a leading `refs/heads/` (once); everything else is compared verbatim. */
+function shortBranch(branch: string | undefined): string {
+  if (branch === undefined) return "";
+  return branch.startsWith(HEADS_PREFIX) ? branch.slice(HEADS_PREFIX.length) : branch;
+}
+
+/**
+ * Highlight the current feature. Pure: returns new groups and rows, inputs are never mutated.
+ *
+ * - The group whose `workspaceId` is `scope.focusId` gets `current: true`; every other group
+ *   gets `current: false` (any stale mark in the input is overwritten).
+ * - In that group only, the spec whose `branch` equals the branch of the focused worktree in
+ *   `scope` gets `current: true`. Rows of other groups never do, even on the same branch.
+ * - Branches compare exactly (case-sensitive, no trimming) after dropping one leading
+ *   `refs/heads/` from each side. An empty or absent branch, on either side, never matches.
+ * - Rows that are not current carry no `current` key (the DTO stays small).
+ */
+export function markCurrent(groups: WorktreeGroup[], scope: Scope): WorktreeGroup[] {
+  const focusId = scope.focusId;
+  const focusBranch = shortBranch(scope.worktrees.find((w) => w.id === focusId)?.branch);
+  return groups.map((group) => {
+    const focused = focusId !== undefined && group.workspaceId === focusId;
+    const specs = group.specs.map((spec) => {
+      const { current: _stale, ...rest } = spec;
+      const match = focused && focusBranch !== "" && shortBranch(spec.branch) === focusBranch;
+      return match ? { ...rest, current: true } : rest;
+    });
+    return { ...group, current: focused, specs };
+  });
+}
+
+function jsonBytes(value: unknown): number {
+  return Buffer.byteLength(JSON.stringify(value), "utf8");
+}
+
+/** First `count` rows across the groups, in order; groups are kept (possibly with no rows). */
+function takeRows(groups: WorktreeGroup[], count: number): WorktreeGroup[] {
+  let left = count;
+  return groups.map((group) => {
+    const specs = group.specs.slice(0, left);
+    left -= specs.length;
+    return { ...group, specs };
+  });
+}
+
+/**
+ * Keep a `specs.list` response under `maxBytes` of serialized JSON (UTF-8 bytes, not
+ * characters: control characters cost 6 bytes each). Pure; returns `response` itself when it
+ * already fits. Otherwise drops rows from the end (last group first) down to the largest
+ * prefix that fits and sets `truncated: true`. Groups are always kept; if even the empty
+ * groups exceed `maxBytes`, the result has no rows and is still `truncated`. Callers should
+ * leave margin below Orca's 1 MiB limit.
+ */
+export function capResponse(response: SpecsListResponse, maxBytes: number): SpecsListResponse {
+  if (jsonBytes(response) <= maxBytes) return response;
+  const total = response.groups.reduce((n, g) => n + g.specs.length, 0);
+  const build = (count: number): SpecsListResponse => ({
+    ...response,
+    groups: takeRows(response.groups, count),
+    truncated: true,
+  });
+  // Size grows with the row count, so binary-search the largest prefix that fits.
+  let lo = 0;
+  // `hi` is `total - 1`: the full set did not fit, so at least one row goes and `truncated: true`
+  // never claims a cut that did not happen (even when the flag's 1-byte saving would fit all rows).
+  let hi = total - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (jsonBytes(build(mid)) <= maxBytes) lo = mid;
+    else hi = mid - 1;
+  }
+  return build(lo);
 }

@@ -209,7 +209,7 @@
 
 ### T013 — Destaque da feature atual
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T011, T012
 - **Files:**
   - modify: `orca-plugin/src/specs/snapshot.ts`

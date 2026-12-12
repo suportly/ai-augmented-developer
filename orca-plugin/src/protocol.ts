@@ -27,6 +27,11 @@ export interface SpecRow {
   branch?: string;
   /** Parse failure reason; the row keeps `status: 'unknown'`. */
   parseError?: string;
+  /**
+   * True on the spec whose `branch` equals the branch of the worktree in focus (the current
+   * feature). Absent otherwise: never sent as `false`.
+   */
+  current?: boolean;
 }
 
 export interface WorktreeGroup {
