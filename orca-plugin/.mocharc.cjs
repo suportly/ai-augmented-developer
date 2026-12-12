@@ -7,5 +7,8 @@ module.exports = {
   extension: ['ts'],
   spec: 'test/unit/**/*.spec.ts',
   require: ['ts-node/register'],
+  // Specs that spawn subprocesses (syncVendor, vendorDrift) take 300-840 ms each and
+  // intermittently exceeded the 2000 ms default on a loaded machine.
+  timeout: 10000,
   ...(nativeTs ? { 'node-option': ['no-experimental-strip-types'] } : {}),
 };

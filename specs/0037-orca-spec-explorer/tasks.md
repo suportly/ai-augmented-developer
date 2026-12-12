@@ -506,7 +506,7 @@
 
 ### T031 — Workflow de CI
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T030
 - **Files:**
   - create: `.github/workflows/orca-plugin.yml`
@@ -535,6 +535,7 @@
   - [ ] Minimum implementation makes the test pass: seção escrita e exclusão ajustada.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `docs(release): T032 release do plugin do Orca`.
+- **Notes (T031):** o passo do catálogo em `.github/workflows/orca-plugin.yml` tem `continue-on-error: true` (o catálogo ainda não tem `releases`). Quando a entrada de release existir em `main`, remover a flag e inverter a asserção em `orca-plugin/test/unit/ciWorkflow.spec.ts` (acrescentar esses dois arquivos a Files); se a release ficar como passo manual pós-merge, registrar no `RELEASING.md` que o gate do catálogo continua informativo.
 - **Notes (T030):** a entrada de release (`orca plugin release-entry orca-plugin`) precisa de um commit já presente no `ref` do catálogo (`main`): com squash merge, o commit da branch não existe em `main`; gere a entrada DEPOIS do merge, sobre um commit de `main`, num commit posterior (o próprio `RELEASING.md` descreve). Até lá `orca-catalog.json` em `main` é inválido para o Orca (sem `releases`); a PR deve deixar isso explícito e a pessoa decide quando publicar. Ao acrescentar a release, `catalog.spec.ts` passa a exigir exit 0 e lista de reclamações vazia (hoje espera exit 2 e a mensagem do Orca 1.4.305).
 
 ### T033 — README raiz, CHANGELOG raiz e CREDITS
