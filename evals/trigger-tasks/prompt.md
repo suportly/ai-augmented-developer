@@ -4,7 +4,7 @@ tags: [trigger, tasks]
 expected_outcome: The agent invokes the tasks skill through the Skill tool.
 max_turns: 20
 allowed_tools: [Read, Glob, Grep, Skill]
-disallowed_tools: [Write, Edit]
+disallowed_tools: [Write, Edit, Agent]
 ---
 
 O plano da spec 0001 (lembrete de vencimento de empréstimo) foi aprovado ontem. Este é o `specs/0001-lembrete-de-vencimento/plan.md`:

@@ -638,11 +638,13 @@ def test_fixture_carries_every_documented_field_the_parser_reads(rec):
         assert field in run_
 
 
-def test_fixture_is_marked_as_assembled_from_the_documentation():
+def test_fixture_is_a_real_capture_without_local_paths():
     readme = (FIXTURE_DIR / "README.md").read_text(encoding="utf-8")
-    assert "2026-12-12" in readme
-    assert "not captured" in readme.lower()
-    assert "T023" in readme
+    assert "2026-12-12" in readme and "T023" in readme
+    assert "real" in readme.lower()
+    raw = SAMPLE.read_text(encoding="utf-8")
+    assert "/Users/" not in raw and "/home/" not in raw
+    assert json.loads(raw)["claudeVersion"]
 
 
 def test_plugin_problem_field_names_are_in_the_constants_block(rec):

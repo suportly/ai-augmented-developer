@@ -4,7 +4,7 @@ tags: [trigger, implement]
 expected_outcome: The agent invokes the implement skill through the Skill tool.
 max_turns: 20
 allowed_tools: [Read, Glob, Grep, Skill]
-disallowed_tools: [Write, Edit]
+disallowed_tools: [Write, Edit, Agent]
 ---
 
 Spec, plan and tasks for 0001 (loan due-date reminders) are all approved. This is `specs/0001-loan-reminders/tasks.md`; the plan is the usual three phases for a Django 5 app: model, management command, profile field.

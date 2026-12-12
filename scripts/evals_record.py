@@ -20,7 +20,8 @@ The command it builds (target first, as the documentation requires, because
   ``allowed_tools`` of the six cases, applied to every case. The list holds no
   ``Bash``, ``Write`` or ``Edit``. Whether the agent accepts names that are not
   gated tools (``Read``, ``Glob``, ``Grep`` may be read-only by default) in that
-  list is not documented; it is confirmed only in the first real run (T023).
+  list is not documented; the first real run (T023, 2026-12-12, Claude Code
+  2.1.346) accepted them.
 - ``--threshold 0`` keeps the agent's exit code 1 for real failures (a case
   file that does not load, a run that ended on an API error) instead of
   "some case scored below 1.0", which is normal at k < n.

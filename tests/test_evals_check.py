@@ -614,3 +614,8 @@ def test_link_job_excludes_the_frozen_spec_fixtures() -> None:
         str(s.get("with", {}).get("args", "")) for s in steps if "lychee" in s.get("uses", "")
     )
     assert "--exclude-path tests/fixtures/spec_lint" in args, args
+
+
+def test_real_record_matches_the_repository(ec) -> None:
+    """T023: the committed record clears every minimum and matches the covered files."""
+    assert ec.check(ROOT) == []

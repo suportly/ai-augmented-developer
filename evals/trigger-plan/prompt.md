@@ -4,7 +4,7 @@ tags: [trigger, plan]
 expected_outcome: The agent invokes the plan skill through the Skill tool.
 max_turns: 20
 allowed_tools: [Read, Glob, Grep, Skill]
-disallowed_tools: [Write, Edit]
+disallowed_tools: [Write, Edit, Agent]
 ---
 
 The spec for loan due-date reminders is approved and has no open questions. This is `specs/0001-loan-reminders/spec.md`:

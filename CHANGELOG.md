@@ -50,7 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `k` is below the minimum. `scripts/evals_record.py` makes the recording; it is
   paid usage (`claude plugin eval`, `n` of at least 5, default cost cap 15 USD,
   the script always passes `--no-publish`, so the report stays off claude.ai), is run by the maintainer, and
-  never writes a partial record. The first recording is a later task.
+  never writes a partial record. The first recording (Claude Code 2.1.346)
+  observed 5 of 5 in every case, so each minimum is 4 of 5.
 
 ### Changed
 

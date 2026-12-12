@@ -410,7 +410,7 @@
 
 ### T023 — Primeira gravação do registro de evals
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T019, T027
 - **Files:**
   - create: `evals/record.json`
