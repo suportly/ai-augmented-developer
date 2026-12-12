@@ -413,7 +413,7 @@
 
 ### T025 — Modelo de vista do painel
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T013, T024
 - **Files:**
   - create: `orca-plugin/src/panelModel.ts`
@@ -454,6 +454,7 @@
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T027 painel com árvore, abertura e estados`.
 - **Notes (T025):** (1) o painel guarda as chaves abertas (`onToggle({ key, expanded })`) e passa `expanded` ao `Tree` e a `buildTree(snapshot, expanded)`; o registro do Orca termina ao desmontar (troca de aba), então a lista de chaves abertas vive no estado do painel (e some junto com ele, o que é aceitável). (2) `onAction` numa spec expande (adiciona a chave a `expanded`), numa folha abre o artefato; num grupo, não faz nada (ou expande/recolhe). (3) `.orca/types` + `scripts/orca-types.check.ts` fazem o `tsc` conferir `buildTree` contra `TreeItem` do Orca real; a T027 acrescenta o `Tree`/props do `panel.tsx` a essa checagem se os tipos permitirem.
+- **Notes (T025, revisão):** (4) uma spec aberta que não cabe no teto de 1900 itens volta como `hasChildren` sem `children` mas continua em `expanded`: o Orca mostraria carregamento permanente. Resolver na T027: o modelo devolve o conjunto efetivamente aberto e o painel o passa como `expanded` (ou corta a cauda e mostra a nota). (5) chaves cortadas a 300 caracteres usam hash FNV de 32 bits: colisão só com ids adversariais > 300 caracteres; aceitar e documentar, ou acrescentar passada de unicidade. (6) lacunas de teste não bloqueantes: singular "1 more spec", redistribuição da sobra entre grupos, spec aberta que não cabe aparecendo recolhida.
 
 ### T028 — Painel: atualização ao vivo e erro de abertura
 

@@ -41,3 +41,5 @@
 {"timestamp": "2026-12-12T12:21:28.455097+00:00", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T030"}
 {"timestamp": "2026-12-12T12:26:39.708214+00:00", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T029"}
 {"timestamp": "2026-12-12T12:26:39.730402+00:00", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T029"}
+{"timestamp": "2026-12-12T12:27:14.884236+00:00", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T025"}
+{"timestamp": "2026-12-12T12:27:14.916726+00:00", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T025"}
