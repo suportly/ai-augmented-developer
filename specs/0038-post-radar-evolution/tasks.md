@@ -47,7 +47,7 @@
 
 ### T003 — Handler antigravity: caminhos de projeto e de usuário
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T001
 - **Files:**
   - create: `src/aiadev/platforms/antigravity.py`
