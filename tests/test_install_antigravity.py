@@ -234,3 +234,175 @@ class TestRenderPassThrough:
     def test_unchanged(self, role: str) -> None:
         text = "---\ntools: Read\nmodel: sonnet\npaths: [a]\n---\nbody\n"
         assert antigravity.render_target(role, "x", text) == text  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# aiadev sync --platform antigravity (spec 0038 T006, ADR-7 / ADR-4)
+# ---------------------------------------------------------------------------
+
+import shutil  # noqa: E402
+
+from click.testing import CliRunner  # noqa: E402
+from rich.console import Console  # noqa: E402
+
+from aiadev.commands.install import install_command  # noqa: E402
+from aiadev.commands.sync import (  # noqa: E402
+    _PLATFORM_AGENT_FILE,
+    _PLATFORM_DIRS,
+    _detect_platform,
+    sync_command,
+)
+
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def agy_framework(isolated_framework: pathlib.Path, monkeypatch) -> pathlib.Path:
+    """Isolated framework tree, with the real ``rules/`` brought along."""
+    monkeypatch.setenv("AIADEV_ROOT", str(isolated_framework))
+    shutil.copytree(_REPO_ROOT / "rules", isolated_framework / "rules")
+    return isolated_framework
+
+
+def _install_agy(project: pathlib.Path, *presets: str) -> None:
+    """Install each preset; later ones share the framework artifacts, so they force."""
+    runner = CliRunner()
+    for index, preset in enumerate(presets):
+        result = runner.invoke(
+            install_command,
+            [
+                "--project-root", str(project),
+                "--preset", preset,
+                "--platform", "antigravity",
+                "--non-interactive",
+                "--vars", "PROJECT_NAME=AgySync",
+                *(["--force"] if index else []),
+            ],
+        )
+        assert result.exit_code == 0, result.output
+
+
+def _sync(project: pathlib.Path, *args: str):
+    return CliRunner().invoke(sync_command, ["--project-root", str(project), *args])
+
+
+class TestSyncAntigravity:
+    def test_updates_changed_source_and_leaves_foreign_file_alone(
+        self, agy_framework: pathlib.Path, tmp_path: pathlib.Path
+    ) -> None:
+        project = tmp_path / "proj"
+        project.mkdir()
+        handmade = project / ".agents" / "skills" / "mine" / "SKILL.md"
+        handmade.parent.mkdir(parents=True)
+        handmade.write_text("---\nname: mine\n---\nhand made\n", encoding="utf-8")
+        _install_agy(project, "lean")
+
+        installed = project / ".agents" / "skills" / "specify" / "SKILL.md"
+        source = agy_framework / "skills" / "specify" / "SKILL.md"
+        source.write_text(
+            source.read_text(encoding="utf-8") + "\nSENTINEL-LINE-FROM-NEW-SOURCE\n",
+            encoding="utf-8",
+        )
+        assert "SENTINEL-LINE-FROM-NEW-SOURCE" not in installed.read_text(encoding="utf-8")
+
+        result = _sync(project, "--platform", "antigravity")
+        assert result.exit_code == 0, result.output
+        assert "SENTINEL-LINE-FROM-NEW-SOURCE" in installed.read_text(encoding="utf-8")
+        assert handmade.read_text(encoding="utf-8") == "---\nname: mine\n---\nhand made\n"
+        for other in (".claude", ".gemini", ".cursor", ".opencode", ".codex"):
+            assert not (project / other).exists(), other
+
+    def test_stack_block_goes_to_agents_md(
+        self, agy_framework: pathlib.Path, tmp_path: pathlib.Path
+    ) -> None:
+        project = tmp_path / "proj"
+        project.mkdir()
+        _install_agy(project, "lean")
+        (project / "package.json").write_text(
+            '{"name": "demo", "dependencies": {"react": "^18.0.0"}}\n', encoding="utf-8"
+        )
+        result = _sync(project, "--platform", "antigravity")
+        assert result.exit_code == 0, result.output
+        text = (project / "AGENTS.md").read_text(encoding="utf-8")
+        assert "aiadev:auto-stack:start" in text
+        assert "React" in text
+        assert _PLATFORM_AGENT_FILE["antigravity"] == "AGENTS.md"
+
+    def test_detected_without_platform_flag(
+        self, agy_framework: pathlib.Path, tmp_path: pathlib.Path
+    ) -> None:
+        project = tmp_path / "proj"
+        project.mkdir()
+        _install_agy(project, "lean")
+        result = _sync(project)
+        assert result.exit_code == 0, result.output
+        assert "cannot auto-detect" not in result.output
+
+    def test_each_distinct_note_printed_once_with_two_presets(
+        self, agy_framework: pathlib.Path, tmp_path: pathlib.Path
+    ) -> None:
+        project = tmp_path / "proj"
+        project.mkdir()
+        _install_agy(project, "lean", "token-economy")
+        notes = antigravity.install_notes()
+        assert len(notes) >= 2
+
+        result = _sync(project, "--platform", "antigravity")
+        assert result.exit_code == 0, result.output
+        output = " ".join(result.output.split())
+        assert output.count("no commands directory") == 1
+        assert output.count("installing two targets in one project") == 1
+        assert output.count("without `tools` and `model`") == 1
+        assert output.count("warning:") == len(notes)
+
+    def test_dry_run_changes_nothing_and_accepts_the_platform(
+        self, agy_framework: pathlib.Path, tmp_path: pathlib.Path
+    ) -> None:
+        project = tmp_path / "proj"
+        project.mkdir()
+        _install_agy(project, "lean")
+        before = sorted(p.relative_to(project) for p in project.rglob("*") if p.is_file())
+        result = _sync(project, "--platform", "antigravity", "--dry-run")
+        assert result.exit_code == 0, result.output
+        after = sorted(p.relative_to(project) for p in project.rglob("*") if p.is_file())
+        assert before == after
+
+
+class TestDetectAntigravity:
+    def _detect(self, project: pathlib.Path) -> tuple[str | None, str]:
+        console = Console(record=True, width=300)
+        detected = _detect_platform(project, console)
+        return detected, " ".join(console.export_text().split())
+
+    def test_agents_dir_is_not_a_platform_dir(self) -> None:
+        assert ".agents" not in _PLATFORM_DIRS
+
+    def test_detected_when_only_agents_skills_exists(self, tmp_path: pathlib.Path) -> None:
+        (tmp_path / ".agents" / "skills").mkdir(parents=True)
+        detected, _ = self._detect(tmp_path)
+        assert detected == "antigravity"
+
+    def test_agents_dir_without_skills_is_not_enough(self, tmp_path: pathlib.Path) -> None:
+        (tmp_path / ".agents" / "rules").mkdir(parents=True)
+        detected, message = self._detect(tmp_path)
+        assert detected is None
+        assert "cannot auto-detect" in message
+
+    def test_opencode_wins_over_shared_agents_skills(self, tmp_path: pathlib.Path) -> None:
+        (tmp_path / ".opencode").mkdir()
+        (tmp_path / ".agents" / "skills").mkdir(parents=True)
+        detected, _ = self._detect(tmp_path)
+        assert detected == "opencode"
+
+    @pytest.mark.parametrize("marker", sorted(_PLATFORM_DIRS))
+    def test_every_platform_dir_wins(self, tmp_path: pathlib.Path, marker: str) -> None:
+        (tmp_path / marker).mkdir()
+        (tmp_path / ".agents" / "skills").mkdir(parents=True)
+        detected, _ = self._detect(tmp_path)
+        assert detected == _PLATFORM_DIRS[marker]
+
+    def test_error_text_mentions_agents_skills(self, tmp_path: pathlib.Path) -> None:
+        detected, message = self._detect(tmp_path)
+        assert detected is None
+        assert ".agents/skills" in message
+        assert "--platform" in message

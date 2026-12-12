@@ -96,7 +96,7 @@
 
 ### T006 — Alvo antigravity no aiadev sync
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T005
 - **Files:**
   - modify: `src/aiadev/commands/sync.py`

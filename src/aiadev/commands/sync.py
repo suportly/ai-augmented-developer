@@ -106,6 +106,8 @@ _PLATFORM_AGENT_FILE = {
     "codex": "AGENTS.md",
     "opencode": "AGENTS.md",
     "gemini": "AGENTS.md",
+    # Spec 0038 ADR-7: Antigravity keeps its stack block in AGENTS.md too.
+    "antigravity": "AGENTS.md",
 }
 
 #: Reverse of _PLATFORM_DIRS: platform key -> its dot-directory name.
@@ -136,7 +138,7 @@ _WRAPPER_FILENAMES = {
 @click.option(
     "--platform",
     "platform",
-    type=click.Choice(("claude-code", "cursor", "codex", "opencode", "gemini")),
+    type=click.Choice(("claude-code", "cursor", "codex", "opencode", "gemini", "antigravity")),
     default=None,
     help="Force a specific platform. Default: auto-detect from the project layout.",
 )
@@ -203,6 +205,9 @@ def sync_command(
     total_conflicts: list[pathlib.Path] = []
     total_removed: list[pathlib.Path] = []
     total_preserved: list[pathlib.Path] = []
+    # Handler notes (spec 0038 ADR-4): the install runs once per preset, so
+    # keep each distinct note once, in first-seen order.
+    notes: dict[str, None] = {}
 
     # Step 0 — migrate legacy agent files (T012, Story 3 sc2+sc3). Must
     # run before step 1: it turns a pre-T011 CLAUDE.md/GEMINI.md into the
@@ -281,6 +286,7 @@ def sync_command(
             total_conflicts.extend(report.conflicts)
             total_removed.extend(report.removed)
             total_preserved.extend(report.preserved)
+            notes.update(dict.fromkeys(report.notes))
 
     # Step 1.5 — (re-)apply migrated legacy content to AGENTS.md, now
     # that step 1's re-install has already converged AGENTS.md to the
@@ -390,6 +396,8 @@ def sync_command(
         migrated=migrated,
         migrated_agent_files=migrated_agent_files,
     )
+    for note in notes:
+        console.print(f"[yellow]warning:[/yellow] {escape(note)}")
     if total_conflicts:
         raise SystemExit(1)
 
@@ -524,7 +532,7 @@ def _migrate_legacy_agent_files(
     platform_module = _WRAPPER_PLATFORM_MODULES.get(detected_platform)
     wrapper_name = _WRAPPER_FILENAMES.get(detected_platform)
     if platform_module is None or wrapper_name is None:
-        return None  # cursor/codex/opencode share AGENTS.md; no wrapper to migrate.
+        return None  # cursor/codex/opencode/antigravity share AGENTS.md; no wrapper to migrate.
 
     wrapper_path = project / wrapper_name
     if not wrapper_path.is_file():
@@ -917,6 +925,8 @@ def _migrate_installed_skills(
     """
     platform_dir_name = _PLATFORM_DIR_BY_NAME.get(detected_platform)
     if platform_dir_name is None:
+        # antigravity (spec 0038 ADR-7) lands here on purpose: the target is
+        # born in the current skills layout, so there is nothing to migrate.
         return [], []
 
     skills_root = project / platform_dir_name / "skills"
@@ -958,9 +968,15 @@ def _detect_platform(project: pathlib.Path, console: Console) -> str | None:
     if len(found) == 1:
         return found[0]
     if not found:
+        # Spec 0038 ADR-7: ``.agents/`` is shared with other agents, so it is
+        # not a platform directory; it only decides the case that would
+        # otherwise end in the error below.
+        if (project / ".agents" / "skills").is_dir():
+            return "antigravity"
         console.print(
             "[red]error:[/red] cannot auto-detect platform — no "
-            ".claude/.cursor/.codex/.opencode/.gemini directory under the project. "
+            ".claude/.cursor/.codex/.opencode/.gemini directory and no "
+            ".agents/skills directory under the project. "
             "Pass --platform explicitly."
         )
         return None
