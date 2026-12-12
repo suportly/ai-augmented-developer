@@ -107,6 +107,17 @@ class TestRealHandlerNotes:
         assert "list" in notes[0]
         assert "Skills" in notes[0] and "commands" in notes[0]
 
+    def test_antigravity_shared_skills_note_is_about_a_project_install(self) -> None:
+        # The hook gets no scope, so the note must be true at user scope too:
+        # `.agents/skills/` sharing only exists for an install in a project.
+        from aiadev.platforms import antigravity
+
+        shared = [n for n in antigravity.install_notes() if ".agents/skills/" in n]
+
+        assert len(shared) == 1
+        assert "in a project" in shared[0].lower()
+        assert "other agents" in shared[0] and "twice" in shared[0]
+
     @pytest.mark.parametrize("module", ["claude_code", "codex"])
     def test_other_targets_have_no_notes(self, module: str) -> None:
         import importlib

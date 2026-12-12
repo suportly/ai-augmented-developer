@@ -442,6 +442,102 @@ def test_user_scope_round_trip_with_fake_home(
     assert not (fake_home / ".aiadev").exists()
 
 
+def _tree(root: pathlib.Path) -> dict[str, bytes]:
+    """Every file under ``root`` (relative posix path -> bytes); empty when absent."""
+    if not root.exists():
+        return {}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
+
+
+def _stable_tree(root: pathlib.Path) -> dict[str, object]:
+    """``_tree`` with the manifest's ``installed_at`` (a clock reading) left out."""
+    import re
+
+    tree: dict[str, object] = dict(_tree(root))
+    manifest = ".aiadev/installed.yaml"
+    if manifest in tree:
+        text = tree[manifest].decode("utf-8")  # type: ignore[union-attr]
+        tree[manifest] = re.sub(r"^(\s*installed_at:).*$", r"\1", text, flags=re.M)
+    return tree
+
+
+def test_antigravity_user_scope_round_trip_with_fake_home(
+    aiadev_root_env: pathlib.Path, tmp_path: pathlib.Path, monkeypatch
+) -> None:
+    """Antigravity at --scope user: install, reinstall, uninstall under a fake HOME.
+
+    Files land under ``<home>/.gemini/config/{skills,agents,rules}``; what the
+    user already had there is not touched; the real home is never written.
+    """
+    shutil.copytree(
+        pathlib.Path(__file__).resolve().parents[1] / "rules",
+        aiadev_root_env / "rules",
+    )
+    real_home = pathlib.Path.home()
+    real_before = (
+        _tree(real_home / ".gemini" / "config"),
+        _tree(real_home / ".aiadev"),
+    )
+
+    fake_home = tmp_path / "fake-home"
+    config = fake_home / ".gemini" / "config"
+    handmade = config / "skills" / "mine" / "SKILL.md"
+    handmade.parent.mkdir(parents=True)
+    handmade.write_text("---\nname: mine\n---\nhand made\n", encoding="utf-8")
+    other = fake_home / ".gemini" / "settings.json"
+    other.write_text("{}\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.setattr(pathlib.Path, "home", staticmethod(lambda: fake_home))
+
+    project = tmp_path / "unused-project"
+    project.mkdir()
+    runner = CliRunner()
+    args = ("--preset", "lean", "--platform", "antigravity", "--scope", "user")
+
+    install = _invoke_install(
+        runner, project, *args, "--non-interactive", "--vars", "PROJECT_NAME=AgyUser"
+    )
+    assert install.exit_code == 0, install.output
+
+    assert (config / "skills" / "specify" / "SKILL.md").is_file()
+    assert (config / "agents" / "code-reviewer.md").is_file()
+    assert (config / "rules" / "code-style.md").is_file()
+    # Agent files and constitutions are skipped at user scope; nothing in the project.
+    assert not (fake_home / "AGENTS.md").exists()
+    assert not (fake_home / "constitution.md").exists()
+    assert not (fake_home / ".agents").exists()
+    assert list(project.iterdir()) == []
+    assert (fake_home / ".aiadev" / "installed.yaml").is_file()
+    first = _stable_tree(fake_home)
+
+    # Reinstall changes nothing.
+    again = _invoke_install(
+        runner, project, *args, "--non-interactive", "--vars", "PROJECT_NAME=AgyUser"
+    )
+    assert again.exit_code == 0, again.output
+    assert _stable_tree(fake_home) == first
+
+    uninstall = _invoke_install(runner, project, *args, "--uninstall")
+    assert uninstall.exit_code == 0, uninstall.output
+    # Only what the framework installed is gone.
+    assert _tree(fake_home) == {
+        "/".join(handmade.relative_to(fake_home).parts): handmade.read_bytes(),
+        ".gemini/settings.json": b"{}\n",
+    }
+    assert not (config / "skills" / "specify").exists()
+    assert not (config / "agents").exists() and not (config / "rules").exists()
+    assert not (fake_home / ".aiadev").exists()
+
+    assert (
+        _tree(real_home / ".gemini" / "config"),
+        _tree(real_home / ".aiadev"),
+    ) == real_before
+
+
 def test_extension_round_trip(
     aiadev_root_env: pathlib.Path, tmp_path: pathlib.Path, monkeypatch
 ) -> None:

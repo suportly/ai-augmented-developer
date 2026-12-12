@@ -145,6 +145,41 @@ def _mask_comments(text: str) -> str:
     return "".join(out)
 
 
+def _fenced_flags(lines: Sequence[str]) -> list[bool]:
+    """One flag per line: True for a fence line or a line inside a fenced block.
+
+    A block opens on a line of three or more backticks or tildes and closes on
+    a line that starts with the same character; an unclosed block runs to the
+    end of the text.
+    """
+    flags: list[bool] = []
+    fence: str | None = None
+    for line in lines:
+        opened = _FENCE.match(line)
+        if fence is None:
+            if opened:
+                fence = opened.group(1)[0]
+            flags.append(fence is not None)
+        else:
+            if opened and opened.group(1)[0] == fence:
+                fence = None
+            flags.append(True)
+    return flags
+
+
+def _mask_fences(text: str) -> str:
+    """``text`` with each fenced code block blanked, newlines kept.
+
+    Same length and line numbering as the input, like :func:`_mask_comments`:
+    a ``#`` or ``### Story 9`` line inside a block is not a heading or a story.
+    """
+    lines = text.split("\n")
+    return "\n".join(
+        re.sub(r"[^\n]", " ", line) if fenced else line
+        for line, fenced in zip(lines, _fenced_flags(lines))
+    )
+
+
 def section_bodies(text: str) -> dict[str, str]:
     """Map each ``<!-- section: X -->`` anchor to its normalised body.
 
@@ -261,7 +296,7 @@ def _located_scenarios(spec_text: str) -> list[tuple[int, list[tuple[int, Locate
     span = _section_spans(spec_text).get("User stories")
     if span is None:
         return []
-    body = _mask_comments(spec_text[span[0] : span[1]])
+    body = _mask_fences(_mask_comments(spec_text[span[0] : span[1]]))
     first_line = spec_text.count("\n", 0, span[0]) + 1
     return [
         (
@@ -317,7 +352,16 @@ def check_stories_and_scenarios(spec_text: str) -> list[PreflightIssue]:
     """
     issues: list[PreflightIssue] = []
     for story, scenarios in story_scenarios(spec_text):
-        if len(scenarios) < MIN_SCENARIOS:
+        if not scenarios:
+            issues.append(
+                PreflightIssue(
+                    f"pre-flight: spec.md Story {story} has no numbered acceptance "
+                    f"scenarios (minimum is {MIN_SCENARIOS}); number each scenario "
+                    '"1.", "2.", ... under the "Acceptance scenarios" label, bullets '
+                    "are not read"
+                )
+            )
+        elif len(scenarios) < MIN_SCENARIOS:
             issues.append(
                 PreflightIssue(
                     f"pre-flight: spec.md Story {story} has {len(scenarios)} acceptance "
@@ -390,7 +434,7 @@ def _passages(spec_text: str) -> list[Located]:
     passages: list[Located] = []
     span = _section_spans(spec_text).get("Success criteria")
     if span is not None:
-        body = _mask_comments(spec_text[span[0] : span[1]])
+        body = _mask_fences(_mask_comments(spec_text[span[0] : span[1]]))
         first_line = spec_text.count("\n", 0, span[0]) + 1
         passages.append(
             [
@@ -442,8 +486,10 @@ def check_vague_qualifiers(
     one item naming the line. ``vague_qualifiers`` maps a language tag to its
     terms (see :func:`load_vague_qualifiers`); ``None`` (no base list), a spec
     with no ``Language`` header, or a language with no entry gives one note
-    saying the check was skipped. An entry with an empty list turns the check
-    off for that language without a note.
+    saying the check was skipped. The tag is matched whole first, then by its
+    primary subtag (``en-US`` uses ``en``; ``pt-PT`` uses ``pt``, never
+    ``pt-BR``), ignoring case. An entry with an empty list turns the check off
+    for that language without a note.
     """
     if vague_qualifiers is None:
         return [_skipped("no vague-qualifier list is available")]
@@ -451,14 +497,17 @@ def check_vague_qualifiers(
     if not language:
         return [_skipped("the spec declares no Language header")]
     lowered = {key.lower(): terms for key, terms in vague_qualifiers.items()}
-    if language.lower() not in lowered:
+    tag = language.lower()
+    primary = re.split(r"[-_]", tag, maxsplit=1)[0]
+    chosen = tag if tag in lowered else primary  # `en-US` falls back to `en`
+    if chosen not in lowered:
         return [
             _skipped(
                 f"no list for language {language!r}; add one under "
                 "[lint.vague_qualifiers] in _aiadev/team.toml"
             )
         ]
-    terms = sorted({t for t in lowered[language.lower()] if t}, key=len, reverse=True)
+    terms = sorted({t for t in lowered[chosen] if t}, key=len, reverse=True)
     if not terms:
         return []
     pattern = re.compile(
@@ -527,16 +576,8 @@ def _plan_section_bodies(plan_text: str) -> dict[str, str]:
     """
     lines = _mask_comments(plan_text).split("\n")
     headings: list[tuple[int, int, str]] = []  # (line index, level, title key)
-    fence: str | None = None
-    for index, line in enumerate(lines):
-        opened = _FENCE.match(line)
-        if fence is None:
-            if opened:
-                fence = opened.group(1)[0]
-                continue
-        else:
-            if opened and opened.group(1)[0] == fence:
-                fence = None
+    for index, (line, fenced) in enumerate(zip(lines, _fenced_flags(lines))):
+        if fenced:
             continue
         heading = _ATX_HEADING.match(line)
         if heading:

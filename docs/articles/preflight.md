@@ -106,6 +106,7 @@ pre-flight: tasks.md missing — run /aia:tasks first
 pre-flight: spec.md has 2 unresolved [NEEDS CLARIFICATION] markers — run /aia:clarify first
 pre-flight: language mismatch — spec.md=en, plan.md=pt-BR
 pre-flight: spec.md Story 2 has 2 acceptance scenario(s), minimum is 3
+pre-flight: spec.md Story 3 has no numbered acceptance scenarios (minimum is 3); number each scenario "1.", "2.", ... under the "Acceptance scenarios" label, bullets are not read
 pre-flight: plan.md Constitution check: article 'Article 3' has an empty Status
 pre-flight: git branch 'feature/other-thing' does not match feature directory '0010-pipeline-preflight-checks'
 pre-flight: review approval missing — run /aia:requesting-code-review first

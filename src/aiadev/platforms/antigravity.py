@@ -25,11 +25,12 @@ from pathlib import Path
 from typing import Iterator, Literal, Tuple
 
 from ..mcp import MCP_ARTIFACT_NAME, MCP_SOURCE_FILENAME, load_servers_from_text
-from .gemini import (
-    _gemini_mcp_entry,
-    _join_rule_frontmatter,
-    _split_rule_frontmatter,
+from ._frontmatter import (
+    drop_frontmatter_keys,
+    join_rule_frontmatter,
+    split_rule_frontmatter,
 )
+from .gemini import gemini_mcp_entry
 
 ArtifactRole = Literal[
     "agent_file", "constitution", "skill", "command", "agent", "rule", "mcp"
@@ -49,8 +50,9 @@ def install_notes() -> Tuple[str, ...]:
     return (
         "Antigravity has no commands directory, so commands are not installed; "
         "each skill is invoked as `/<skill-name>` (there is no `/aia:<name>`).",
-        ".agents/skills/ is also read by other agents (OpenCode, Cursor/Grok "
-        "Build): installing two targets in one project shows the skills twice.",
+        "In a project, .agents/skills/ is also read by other agents (OpenCode, "
+        "Cursor/Grok Build): installing two targets in one project shows the "
+        "skills twice.",
         "Agents are written without `tools` and `model`: Antigravity uses its "
         "own tool and model names.",
     )
@@ -155,16 +157,12 @@ def render_target(role: ArtifactRole, name: str, source_text: str) -> str:
 
 
 def _render_agent(source_text: str) -> str:
-    frontmatter, body, trailing = _split_rule_frontmatter(source_text)
-    if frontmatter is None:
-        return source_text
-    kept = {k: v for k, v in frontmatter.items() if k not in _AGENT_DROPPED_KEYS}
-    return _join_rule_frontmatter(kept, body, trailing)
+    return drop_frontmatter_keys(source_text, _AGENT_DROPPED_KEYS, rewrite_always=True)
 
 
 def _render_rule(source_text: str) -> str:
     # Antigravity silently discards a rule file that has no frontmatter.
-    frontmatter, body, trailing = _split_rule_frontmatter(source_text)
+    frontmatter, body, trailing = split_rule_frontmatter(source_text)
     if frontmatter is None:
         frontmatter, body, trailing = {}, source_text, source_text.endswith("\n")
     paths = frontmatter.get("paths")
@@ -175,10 +173,10 @@ def _render_rule(source_text: str) -> str:
         head = {"trigger": "glob", "globs": ",".join(str(p) for p in paths)}
     else:
         head = {"trigger": "always_on"}
-    return _join_rule_frontmatter({**head, **rest}, body, trailing)
+    return join_rule_frontmatter({**head, **rest}, body, trailing)
 
 
 def _render_mcp(name: str, source_text: str) -> str:
     servers = load_servers_from_text(source_text, label=f".agents/mcp_config.json[{name}]")
-    payload = {"mcpServers": {s.name: _gemini_mcp_entry(s) for s in servers}}
+    payload = {"mcpServers": {s.name: gemini_mcp_entry(s) for s in servers}}
     return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"

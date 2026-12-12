@@ -274,7 +274,9 @@ ignoring case, in a sentence that carries no digit: "fast" with no number is not
 testable. The words live in
 [`templates/lint/vague-qualifiers.toml`](../templates/lint/vague-qualifiers.toml),
 one list per language, keyed by the BCP-47 tag of the spec's `Language` header
-(`en` and `pt-BR` ship).
+(`en` and `pt-BR` ship). A tag with no list of its own uses the list of its
+primary subtag, ignoring case: `en-US` uses `en`; `pt-PT` uses a `pt` list when
+the project defines one and is skipped otherwise (it never borrows `pt-BR`).
 
 A project overrides them under the same table name, in `_aiadev/team.toml`
 (committed) or `_aiadev/user.toml` (personal):

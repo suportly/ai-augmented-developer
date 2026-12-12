@@ -494,6 +494,37 @@
   - [ ] Os dois testes são vistos falhando por mutação temporária (override ignorado; limite reduzido), e a mutação é desfeita antes do commit; nenhum código de produção muda. Se algum deles revelar defeito real, o `implement` para e relata.
   - [ ] Commit message: `test(preflight): T030 override de qualificadores e orçamento de tempo pelo preflight`.
 
+### T031 — Correções pedidas pelo review de branch
+
+- **Status:** done
+- **Depends on:** T029, T030
+- **Files:**
+  - modify: `src/aiadev/spec_lint.py`
+  - modify: `src/aiadev/platforms/antigravity.py`
+  - modify: `src/aiadev/platforms/opencode.py`
+  - modify: `src/aiadev/platforms/gemini.py`
+  - create: `src/aiadev/platforms/_frontmatter.py`
+  - modify: `scripts/evals_record.py`
+  - modify: `CHANGELOG.md`
+  - test: `tests/test_platform_compat_doc.py`
+  - test: `tests/test_spec_lint.py`
+  - test: `tests/test_install_e2e.py`
+  - test: `tests/test_install_notes.py`
+  - test: `tests/test_platform_frontmatter.py`
+  - test: `tests/test_evals_record.py`
+  - modify: `docs/customization.md`
+  - modify: `docs/articles/preflight.md`
+  - modify: `templates/lint/vague-qualifiers.toml`
+- **Spec scenarios:** Story 1 scenario 6, scenario 8; Story 2 scenario 2, scenario 3, scenario 5
+- **Acceptance:**
+  - [ ] Os testes do registro de compatibilidade não dependem de as entradas da 0038 estarem sob `## [Unreleased]`: mover a seção para `## [X.Y.Z]`, como o release faz, não quebra nenhum.
+  - [ ] Failing test written and observed failing for the stated reason: o lint de qualificadores usa a lista do subtag primário quando a tag completa não tem lista (`en-US` usa `en`; `pt-PT` usa a de `pt-BR` só se houver chave `pt`, senão pula com a nota de hoje); título ou "Story" dentro de bloco cercado por crases não conta como título nem como story; story com cenários em marcador de lista, sem numeração, aborta com mensagem que diz que não achou cenários numerados.
+  - [ ] Failing test written and observed failing for the stated reason: a nota do alvo Antigravity sobre `.agents/skills/` compartilhado diz que vale para instalação em projeto, e por isso continua verdadeira quando impressa em escopo de usuário (o gancho `install_notes()` não recebe o escopo, e o contrato dos handlers não é alargado por isto); instalar, reinstalar e remover em escopo de usuário com HOME falso passa pelo motor.
+  - [ ] A remoção de chaves de frontmatter fica numa função só, usada pelos handlers OpenCode, Antigravity e Gemini, sem mudar um byte do que cada um grava (os testes de layout existentes continuam verdes sem alteração).
+  - [ ] Comentários vencidos sobre a T023 saem de `scripts/evals_record.py`; o `CHANGELOG.md` cita que `aiadev sync` passa a detectar o alvo Antigravity por `.agents/skills/`.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `fix: T031 correções do review de branch`.
+
 ## Parallelization hints
 
 - Parallel group A (arquivos disjuntos, sem dependência entre si): T001, T011, T017.

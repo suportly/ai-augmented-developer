@@ -70,6 +70,7 @@ Divergência com `tech-stack.md` e auto-stack: não existe bloco `aiadev:auto-st
 src/aiadev/platforms/antigravity.py          (new: handler)
 src/aiadev/platforms/opencode.py             (modified: install_notes; render_target tira `tools` dos agents, ADR-16)
 src/aiadev/platforms/gemini.py               (modified: install_notes, ADR-16; a instalação não muda)
+src/aiadev/platforms/_frontmatter.py         (new: remoção de chaves de frontmatter usada por opencode, gemini e antigravity; pedido do review de branch, T031)
 src/aiadev/manifests.py                      (modified: agents do plugin do Claude Code como lista de .md, ADR-17)
 src/aiadev/commands/manifests.py             (modified: passa a lista de agents à derivação)
 .claude-plugin/plugin.json                   (modified: regenerado pela derivação)
@@ -104,6 +105,7 @@ tests/test_install_cursor.py                 (modified: caminhos inalterados, ce
 tests/test_implementer_agent.py              (modified: agents instalados no OpenCode)
 tests/test_manifests.py, test_manifests_command.py, test_manifests_in_sync.py (modified: ADR-17)
 tests/test_platform_compat_doc.py            (new: forma do registro de compatibilidade)
+tests/test_platform_frontmatter.py           (new: função compartilhada de frontmatter, T031)
 specs/0032-find-skills/spec.md               (modified: When no cenário 2 da Story 2, cl-4)
 tests/test_spec_lint.py                      (new)
 tests/test_plan_lint.py                      (new)
@@ -168,6 +170,7 @@ Nada é removido. `gemini-extension.json` e `GEMINI.md` ficam como estão, e o q
 ### Phase 5 — Documentação e fechamento
 
 - `CHANGELOG.md`, `CONTRIBUTING.md` e `docs/customization.md`. `docs/pipeline-reference.md` não mudou: o teste de drift não pediu.
+- Depois do review de branch (T031): o lint ignora blocos cercados por crases e usa a lista do subtag primário do idioma; os testes do registro deixam de depender de `[Unreleased]`; a remoção de chaves de frontmatter vira uma função só; ida e volta do Antigravity em escopo de usuário coberta por teste.
 - Depois do `analyze` (cl-11): `docs/articles/preflight.md` e `docs/agent-skills-interop.md` atualizados, a saída do `claude plugin validate` anexada ao registro de compatibilidade e os asserts que faltavam nos cenários 8 da Story 1 e 6 da Story 2.
 - `scripts/instruction_budget.py --check`, `aiadev validate`, `aiadev doctor`, `aiadev manifests --check` e a suíte completa verdes.
 

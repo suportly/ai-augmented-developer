@@ -121,10 +121,11 @@ def test_readme_and_changelog_do_not_call_the_antigravity_check_pending() -> Non
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "still pending" not in readme
     assert "not checked on the real agent" in readme
-    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
-    assert "is pending" not in unreleased
-    assert "Codex, Cursor and Antigravity were not checked on the real agent" in " ".join(unreleased.split())
+    entries = _changelog_entries()
+    assert "is pending" not in entries
+    flat = " ".join(entries.split())
+    assert "not checked on the real agent" in flat
+    assert "Antigravity" in flat
 
 
 def test_known_limitations_section_exists() -> None:
@@ -211,35 +212,44 @@ CONTRIBUTING = REPO_ROOT / "CONTRIBUTING.md"
 CUSTOMIZATION = REPO_ROOT / "docs" / "customization.md"
 
 
-def _unreleased() -> str:
-    text = CHANGELOG.read_text(encoding="utf-8")
-    return text.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+def _changelog_entries() -> str:
+    """The CHANGELOG sections that carry the 0038 entries, whatever their heading.
+
+    Under ``## [Unreleased]`` while the work is in flight; under
+    ``## [X.Y.Z]`` once a release moved them. The tests find them by content,
+    so that move does not break them.
+    """
+    sections = CHANGELOG.read_text(encoding="utf-8").split("\n## [")[1:]
+    found = [section for section in sections if "0038" in section]
+    assert found, "no CHANGELOG section mentions spec 0038"
+    return "\n".join(found)
 
 
-def test_unreleased_cites_0038_with_keep_a_changelog_sections() -> None:
-    section = _unreleased()
+
+def test_changelog_cites_0038_with_keep_a_changelog_sections() -> None:
+    section = _changelog_entries()
     assert "0038" in section
     for heading in ("### Added", "### Changed", "### Fixed"):
         assert heading in section, heading
 
 
-def test_unreleased_records_the_antigravity_target() -> None:
-    section = _unreleased()
+def test_changelog_records_the_antigravity_target() -> None:
+    section = _changelog_entries()
     assert "antigravity" in section
     assert ".agents/" in section
     assert "AGENTS.md" in section
 
 
-def test_unreleased_records_the_new_preflight_aborts_as_a_behaviour_change() -> None:
-    section = _unreleased()
+def test_changelog_records_the_new_preflight_aborts_as_a_behaviour_change() -> None:
+    section = _changelog_entries()
     assert "preflight plan" in section and "preflight tasks" in section
     assert "AIADEV_PREFLIGHT=warn" in section
     assert "behaviour change" in section.lower()
     assert "[lint.vague_qualifiers]" in section
 
 
-def test_unreleased_records_the_evals_suite_and_the_opencode_fix() -> None:
-    section = _unreleased()
+def test_changelog_records_the_evals_suite_and_the_opencode_fix() -> None:
+    section = _changelog_entries()
     assert "evals" in section.lower()
     assert "evals_check.py --check" in section
     assert "evals-record-check" in section

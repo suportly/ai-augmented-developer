@@ -453,6 +453,63 @@ def test_fixtures_actually_contain_stories_the_rule_reads() -> None:
 
 # --- T014: vague qualifiers, layered lists (ADR-10) ---------------------------
 
+def test_fenced_block_in_a_story_does_not_hide_its_scenarios_or_invent_a_story() -> None:
+    fenced = (
+        "### Story 1 — Title (P1)\n\n"
+        "As a user, I want x.\n\n"
+        "```bash\n# comment\n### Story 9\n```\n\n"
+        f"{LABEL}\n\n"
+        + "\n".join(f"{i}. {VALID}" for i in (1, 2, 3))
+        + "\n"
+    )
+    assert spec_lint.check_stories_and_scenarios(_stories_spec(fenced)) == []
+    assert [n for n, _ in spec_lint.story_scenarios(_stories_spec(fenced))] == [1]
+
+
+def test_tilde_fence_and_a_numbered_line_inside_it_are_not_scenarios() -> None:
+    fenced = (
+        "### Story 1 — Title (P1)\n\n"
+        f"{LABEL}\n\n"
+        f"1. {VALID}\n2. {VALID}\n"
+        "~~~\n3. not a scenario\n~~~\n"
+    )
+    items = _story_items(fenced)
+    assert len(items) == 1 and "has 2 acceptance" in items[0]
+
+
+def test_fenced_lines_keep_the_line_numbers_of_later_messages_right() -> None:
+    fenced = (
+        "### Story 1 — Title (P1)\n\n"
+        "```\n# a\n# b\n```\n\n"
+        f"{LABEL}\n\n"
+        f"1. {VALID}\n2. {VALID}\n3. {VALID}\n"
+    )
+    text = _vague_spec("- fine.", [VALID] * 3).replace(
+        _story(1, [VALID] * 3), fenced.replace(VALID, "Given a, When b, Then it is fast.", 1), 1
+    )
+    items = _vague(text)
+    assert len(items) == 1
+    assert f"line {_line_of(text, 'it is fast')}" in items[0].message
+
+
+def test_bulleted_scenarios_get_a_message_about_numbered_scenarios() -> None:
+    body = (
+        "### Story 1 — Title (P1)\n\n"
+        f"{LABEL}\n\n"
+        + "\n".join(f"- {VALID}" for _ in range(3))
+        + "\n"
+    )
+    items = _story_items(body)
+    assert len(items) == 1
+    assert "no numbered acceptance scenarios" in items[0] and "Story 1" in items[0]
+    assert "0 acceptance" not in items[0]
+
+
+def test_two_numbered_scenarios_keep_the_count_message() -> None:
+    items = _story_items(_story(1, [VALID] * 2))
+    assert len(items) == 1 and "has 2 acceptance scenario(s), minimum is 3" in items[0]
+
+
 BASE_TOML = ROOT / "templates" / "lint" / "vague-qualifiers.toml"
 LISTS = {"en": ["fast", "easy", "user-friendly"], "pt-BR": ["rápido", "fácil"]}
 
@@ -564,6 +621,41 @@ def test_language_without_a_list_gives_one_skip_note() -> None:
     assert len(items) == 1
     assert items[0].would_abort is False
     assert "skipped" in items[0].message and "es" in items[0].message
+
+
+def test_region_tag_without_its_own_list_uses_the_primary_subtag_list() -> None:
+    # en-US has no key; the list of `en` applies.
+    items = _vague(_vague_spec("- It must be fast.", lang="en-US"))
+    assert len(items) == 1 and items[0].would_abort is False
+    assert "vague qualifier" in items[0].message and "skipped" not in items[0].message
+
+
+def test_language_tag_match_is_case_insensitive_on_the_tag() -> None:
+    items = _vague(_vague_spec("- It must be fast.", lang="EN-us"))
+    assert len(items) == 1 and "vague qualifier" in items[0].message
+    items = _vague(_vague_spec("- A busca deve ser rápido.", lang="PT-br"))
+    assert len(items) == 1 and "vague qualifier" in items[0].message
+
+
+def test_exact_tag_wins_over_the_primary_subtag() -> None:
+    lists = {"en": ["fast"], "en-US": ["snappy"]}
+    text = _vague_spec("- It must be fast. It must be snappy.", lang="en-US")
+    items = _vague(text, lists)
+    assert len(items) == 1 and "'snappy'" in items[0].message
+
+
+def test_pt_pt_is_skipped_when_there_is_no_pt_key_and_pt_br_stays_exact() -> None:
+    # `pt-BR` is not the primary subtag of `pt-PT`: no fallback to it.
+    items = _vague(_vague_spec("- A busca deve ser rápido.", lang="pt-PT"))
+    assert len(items) == 1 and "skipped" in items[0].message and "pt-PT" in items[0].message
+    # ... but a `pt` key is used when it exists.
+    lists = {**LISTS, "pt": ["rápido"]}
+    items = _vague(_vague_spec("- A busca deve ser rápido.", lang="pt-PT"), lists)
+    assert len(items) == 1 and "vague qualifier" in items[0].message
+
+
+def test_empty_list_for_the_primary_subtag_turns_the_check_off_for_the_region() -> None:
+    assert _vague(_vague_spec("- It must be fast.", lang="en-GB"), {"en": []}) == []
 
 
 def test_other_rules_keep_running_when_the_language_has_no_list() -> None:

@@ -75,10 +75,10 @@ DEFAULT_AGENT_CMD = "claude"
 #: Runs per case. ADR-14 asks for at least MIN_N.
 DEFAULT_RUNS = MIN_N
 #: List-price ceiling for one recording, in USD. 6 cases x 5 runs = 30 runs of
-#: at most 10-20 turns each, no baseline arm; an unmeasured guess, sized so a
+#: at most 10-20 turns each, no baseline arm; a sizing estimate, sized so a
 #: normal recording clears it and a runaway one stops. If the agent hits it,
-#: nothing is recorded (exit 2), so too low a value wastes the paid runs: T023
-#: recalibrates it from the first real run (``costUsd`` in the result).
+#: nothing is recorded (exit 2), so too low a value wastes the paid runs: raise
+#: it with ``--max-cost-usd`` and record again.
 DEFAULT_MAX_COST_USD = 15.0
 
 #: Tools granted with ``--allow-tools``: the union of ``allowed_tools`` of the
@@ -98,8 +98,8 @@ ALLOW_TOOLS = ("Read", "Glob", "Grep", "Skill", "Agent")
 # ``cases[].name`` equals the case directory name, and the plugin-level
 # F_SUITE / F_SUITE_PLUGINS / F_PLUGIN_NAME / F_PLUGIN_PROBLEM
 # (``suite.plugins[] = {name, path, problem}``; with ``problem`` set the exit
-# code is still 0 and every run reports score 0 and an ``error``). Still to be
-# checked against a full capture in T023: the shape of the per-grader entries.
+# code is still 0 and every run reports score 0 and an ``error``). The
+# per-grader entries are not read: a run passes on its ``score`` alone.
 F_SCHEMA_VERSION = "schemaVersion"
 F_PARTIAL = "partial"
 F_PARTIAL_REASON = "partialReason"
@@ -244,7 +244,9 @@ def _find_agent(agent_cmd: str) -> str:
             f"the agent command was not found: {agent_cmd}. Install Claude Code "
             "(it provides `claude plugin eval`) or point --agent-cmd at it."
         )
-    return found
+    # The agent runs with ``cwd`` set to the repository: a relative path found
+    # from the caller's directory would point somewhere else there.
+    return os.path.abspath(found)
 
 
 def _probe(agent: str, root: Path) -> str:

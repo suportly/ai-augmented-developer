@@ -307,6 +307,22 @@ def test_agent_command_from_environment(rec, tree, tmp_path, monkeypatch):
     assert calls(log)
 
 
+def test_relative_agent_command_is_resolved_before_running_in_the_root(
+    rec, tree, tmp_path, monkeypatch
+):
+    # The agent runs with cwd=root: a path relative to where the script was
+    # started must be made absolute first, or it points at the wrong place.
+    agent, log = make_agent(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    relative = agent.relative_to(tmp_path)
+    assert not relative.is_absolute()
+
+    assert run(rec, tree, relative) == 0
+
+    assert calls(log)
+    assert rec._find_agent(str(relative)) == str(agent)
+
+
 FAILURES = {
     "command-absent": ({"missing": True}, "not found"),
     "no-plugin-eval": ({"has_eval": False}, "no usable `plugin eval`"),

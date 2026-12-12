@@ -67,6 +67,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now be stopped. While you fix the spec or the plan, run with
   `AIADEV_PREFLIGHT=warn`: it downgrades every preflight abort, these
   included, to a warning.
+- `aiadev sync` without `--platform` now detects the Antigravity target from
+  `.agents/skills/` when none of `.claude`, `.cursor`, `.codex`, `.opencode`
+  and `.gemini` exists in the project. Before, that case was an error asking for
+  `--platform`. `.agents/` is shared with other agents, so it is only consulted
+  in that case: a project with one of those directories keeps its target, and
+  one with several still needs `--platform`.
 - Spec 0032 (`specs/0032-find-skills/spec.md`) had a scenario with no When clause; the
   wording was completed so it passes the new lint. Wording only.
 

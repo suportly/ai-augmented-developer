@@ -10,9 +10,8 @@ import json
 from pathlib import Path
 from typing import Iterator, Literal, Tuple
 
-import yaml
-
 from ..mcp import MCP_ARTIFACT_NAME, MCP_SOURCE_FILENAME, load_servers_from_text
+from ._frontmatter import drop_frontmatter_keys
 
 ArtifactRole = Literal[
     "agent_file", "constitution", "skill", "command", "agent", "rule", "mcp"
@@ -149,11 +148,7 @@ def _strip_agent_tools(source_text: str) -> str:
     reject the whole configuration. Agents without ``tools`` pass through
     byte-identical.
     """
-    frontmatter, body, trailing = _split_rule_frontmatter(source_text)
-    if frontmatter is None or "tools" not in frontmatter:
-        return source_text
-    kept = {k: v for k, v in frontmatter.items() if k != "tools"}
-    return _join_rule_frontmatter(kept, body, trailing)
+    return drop_frontmatter_keys(source_text, ("tools",))
 
 
 def _strip_rule_paths(source_text: str) -> str:
@@ -165,46 +160,7 @@ def _strip_rule_paths(source_text: str) -> str:
     without ``paths:`` pass through byte-identical (opt-in feature; no
     glob evaluation happens here or anywhere in aiadev).
     """
-    frontmatter, body, has_trailing_newline = _split_rule_frontmatter(source_text)
-    if frontmatter is None or "paths" not in frontmatter:
-        return source_text
-    updated = {k: v for k, v in frontmatter.items() if k != "paths"}
-    return _join_rule_frontmatter(updated, body, has_trailing_newline)
-
-
-def _split_rule_frontmatter(text: str) -> tuple[dict | None, str, bool]:
-    """Split ``text`` into (frontmatter, body, had_trailing_newline).
-
-    Returns ``(None, text, False)`` when there is no well-formed YAML
-    frontmatter block, so callers can fall back to a pass-through.
-    """
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
-        return None, text, False
-    end_idx: int | None = None
-    for idx in range(1, len(lines)):
-        if lines[idx].strip() == "---":
-            end_idx = idx
-            break
-    if end_idx is None:
-        return None, text, False
-    fm_text = "".join(lines[1:end_idx])
-    try:
-        parsed = yaml.safe_load(fm_text) or {}
-    except yaml.YAMLError:
-        return None, text, False
-    if not isinstance(parsed, dict):
-        return None, text, False
-    body = "".join(lines[end_idx + 1 :])
-    return parsed, body, text.endswith("\n")
-
-
-def _join_rule_frontmatter(frontmatter: dict, body: str, has_trailing_newline: bool) -> str:
-    dumped = yaml.safe_dump(frontmatter, sort_keys=False, default_flow_style=False)
-    rendered = f"---\n{dumped}---\n{body}"
-    if has_trailing_newline and not rendered.endswith("\n"):
-        rendered += "\n"
-    return rendered
+    return drop_frontmatter_keys(source_text, ("paths",))
 
 
 def _opencode_mcp_entry(server) -> dict:

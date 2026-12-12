@@ -5,6 +5,7 @@
 # that carries no digit: "fast" with no number is not testable.
 #
 # One key per spec language (the BCP-47 tag of the spec's `Language` header).
+# A tag with no key of its own uses its primary subtag (`en-US` uses `en`).
 # A project overrides this table in `_aiadev/team.toml` under the same table
 # name, `[lint.vague_qualifiers]`. Lists are replaced whole, not merged: an
 # override of `en` must repeat every term it wants to keep. An empty list turns
