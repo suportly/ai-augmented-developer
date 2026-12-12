@@ -283,7 +283,7 @@
 
 ### T018 — `NodeWatcher` com `fs.watch` e tempo real
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T003, T017
 - **Files:**
   - create: `orca-plugin/src/specs/nodeWatcher.ts`
@@ -294,12 +294,27 @@
   - [ ] Minimum implementation makes the test pass: `NodeWatcher implements Watcher` sobre `fs.watch(dir, { recursive: true })`.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T018 NodeWatcher com fs.watch recursivo`.
-- **Notes:** Premissa herdada de T016: o `Watcher` nunca chama `onEvent` antes de `watch()` retornar (senão `handle` está em TDZ em `WatchCoordinator.watch`). `fs.watch` cumpre; registrar a premissa no JSDoc de `Watcher.watch` em `ports.ts` e cobrir com teste. Herdado da revisão da T017: (1) envolver o corpo do callback `onEvent` de `open()` em try/catch que chama `report`, para o handler de `fs.watch` nunca gerar `uncaughtException` (hoje só um bug do próprio coordenador, como um relógio que lança, escapa); (2) criar e remover `specs` rapidamente cai no fallback permanente (o `watch` recursivo lança depois do probe ver `specs`) e o coordenador nunca volta ao watcher: decidir uma política de retomada (p.ex. tentar religar a cada N varreduras); (3) `onReread` que devolve uma promessa que nunca resolve deixa `inFlight` preso e pula todos os ticks da varredura: documentar no comentário de `inFlight` ou limitar os ticks pulados em sequência; (4) `specs` apagado depois de observado não volta para a observação da raiz.
+- **Notes:** Premissa herdada de T016: o `Watcher` nunca chama `onEvent` antes de `watch()` retornar (senão `handle` está em TDZ em `WatchCoordinator.watch`). `fs.watch` cumpre; registrar a premissa no JSDoc de `Watcher.watch` em `ports.ts` e cobrir com teste. **Movido para a T035 (revisão da T018):** os itens (1) do coordenador, (2), (3) e (4) abaixo são do `WatchCoordinator` (`watch.ts`) e ficam com a T035; a T018 cobre o lado do `NodeWatcher` (try/catch do handler, rejeições assíncronas). Herdado da revisão da T017: (1) envolver o corpo do callback `onEvent` de `open()` em try/catch que chama `report`, para o handler de `fs.watch` nunca gerar `uncaughtException` (hoje só um bug do próprio coordenador, como um relógio que lança, escapa); (2) criar e remover `specs` rapidamente cai no fallback permanente (o `watch` recursivo lança depois do probe ver `specs`) e o coordenador nunca volta ao watcher: decidir uma política de retomada (p.ex. tentar religar a cada N varreduras); (3) `onReread` que devolve uma promessa que nunca resolve deixa `inFlight` preso e pula todos os ticks da varredura: documentar no comentário de `inFlight` ou limitar os ticks pulados em sequência; (4) `specs` apagado depois de observado não volta para a observação da raiz.
+
+### T035 — Endurecer o `WatchCoordinator` (itens herdados da T016–T018)
+
+- **Status:** pending
+- **Depends on:** T018
+- **Files:**
+  - modify: `orca-plugin/src/specs/watch.ts`
+  - test: `orca-plugin/test/unit/watchHardening.spec.ts`
+- **Spec scenarios:** Story 3 scenario 1; Success criterion #2
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: com `Watcher` e relógio falsos, (a) um `onEvent` do watcher que lança, ou um relógio que lança, dentro do callback de `open()` não escapa do coordenador: vai para `onError` e o worktree cai no fallback; (b) depois de cair no fallback permanente (por exemplo `specs` criado e removido rápido), o coordenador tenta religar o watcher recursivo a cada N varreduras e, se conseguir, para a varredura; (c) um `onReread` cuja promessa nunca resolve não impede a varredura para sempre: depois de um limite de ticks pulados em sequência, uma nova releitura é disparada; (d) `specs` apagado depois de observado volta à observação da raiz sem recursão e religa o recursivo quando `specs` reaparecer; (e) `dispose` fecha cada handle em try/catch mesmo quando o `close()` de um deles lança, e o `onError` assíncrono que rejeita não gera `unhandledRejection`.
+  - [ ] Minimum implementation makes the test pass: ajustes em `WatchCoordinator`, sem mudar a interface pública de `Watcher`.
+  - [ ] No other existing test regresses (`watchDebounce`, `watchFallback`, `nodeWatcher`).
+  - [ ] Commit message: `feat(orca-plugin): T035 endurecer o coordenador de observação`.
+- **Notes:** Criada na revisão da T018: os itens (2), (3) e (4) das Notes da T018 e as Notes herdadas da T016/T017 são do `WatchCoordinator`, não do `NodeWatcher`. A T019 usa o coordenador e depende desta tarefa. O item (1) da T018 (try/catch do handler) está coberto também no `NodeWatcher`; aqui cobre o próprio coordenador.
 
 ### T019 — Serviço: worktrees criados e removidos
 
 - **Status:** pending
-- **Depends on:** T012, T013, T016
+- **Depends on:** T012, T013, T016, T035
 - **Files:**
   - create: `orca-plugin/src/specs/service.ts`
   - test: `orca-plugin/test/unit/serviceWorktrees.spec.ts`
