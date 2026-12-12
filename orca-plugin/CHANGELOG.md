@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Manifest version: 0.0.0 (nothing released yet).
+## [0.1.0] - 2026-12-12
+
+First release. Manifest version: 0.1.0.
 
 ### Added
 

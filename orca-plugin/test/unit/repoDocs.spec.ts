@@ -88,9 +88,9 @@ describe("repository docs for the Orca plugin (T033, Art. VII)", () => {
     });
   });
 
-  // RELEASE STEP: once the plugin has a first release, the "no release yet" assertions below and in
-  // the README block (and the Unreleased/0.0.0 wording they check) are expected to change. Update this
-  // spec in the same commit that cuts the release; do not weaken the anchors to make it pass.
+  // RELEASE STEP (done for 0.1.0, the first release): the "no release yet" anchors became "0.1.0 is the
+  // first version" plus "catalog install not yet exercised". The framework CHANGELOG keeps spec 0037
+  // under [Unreleased] because the framework is not versioned by the plugin.
   describe("CHANGELOG.md", () => {
     const unreleased = (): string => section(read("CHANGELOG.md"), /^## \[Unreleased\]/, 2);
 
@@ -98,11 +98,15 @@ describe("repository docs for the Orca plugin (T033, Art. VII)", () => {
       expect(unreleased()).to.match(/\b0037\b/);
     });
 
-    it("says it is an Orca plugin and that it has no release yet", () => {
+    it("says it is an Orca plugin, that 0.1.0 is its first version, and that catalog install is not yet exercised", () => {
       const flat = unreleased().replace(/\s+/g, " ");
       expect(flat).to.match(/Orca/);
       expect(flat).to.match(/orca-plugin\//);
-      expect(flat).to.match(/no release yet/i);
+      expect(flat).to.match(/0\.1\.0[^.]*first version/i);
+      expect(flat).to.match(/not yet exercised/i);
+      expect(flat).to.include("orca plugin dev load orca-plugin");
+      expect(flat).to.not.match(/no release yet/i);
+      expect(flat).to.not.include("0.0.0");
     });
 
     it("does not leak spec 0037 into a released section", () => {
@@ -128,13 +132,14 @@ describe("repository docs for the Orca plugin (T033, Art. VII)", () => {
       expect(orca()).to.include("](./orca-plugin/README.md)");
     });
 
-    it("says there is no release and gives only the local development route", () => {
-      expect(flat()).to.match(/no release yet/i);
+    it("says 0.1.0 is the first version and gives the local development route that was exercised", () => {
+      expect(flat()).to.match(/0\.1\.0[^.]*first version/i);
+      expect(flat()).to.not.match(/no release yet/i);
       expect(flat()).to.include("orca plugin dev load orca-plugin");
     });
 
     it("does not promise a catalog install or a latency", () => {
-      expect(flat()).to.not.match(/catalog/i);
+      expect(flat()).to.match(/catalog[^.]*not yet exercised|not yet exercised[^.]*catalog/i);
       expect(flat()).to.not.match(/Settings\s*>\s*Plugins/i);
       expect(flat()).to.not.match(/\b\d+\s*(ms|milliseconds?|seconds?|s)\b/i);
       expect(flat()).to.not.match(/instant|real-?time|immediately/i);

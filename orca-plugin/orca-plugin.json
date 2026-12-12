@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "aiadev-spec-explorer",
   "name": "AI-Augmented Developer specs",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Browse specs/NNNN-* pipeline state per worktree and open spec, plan and tasks.",
   "engines": {
     "orca": ">=1.4.259"

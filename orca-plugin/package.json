@@ -1,6 +1,6 @@
 {
   "name": "aiadev-orca-plugin",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Plugin do Orca que explora as specs do AI-Augmented Developer (specs/NNNN-*).",
   "scripts": {
