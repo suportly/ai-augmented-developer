@@ -56,6 +56,18 @@ function limitNames(scope: Scope): Scope {
   };
 }
 
+/** Runs an observer callback; a throw or a rejection never escapes. */
+function notify(call: () => unknown): void {
+  try {
+    const out = call();
+    if (out && typeof (out as PromiseLike<unknown>).then === "function") {
+      (out as PromiseLike<unknown>).then(undefined, () => {});
+    }
+  } catch {
+    // contained
+  }
+}
+
 const realClock: Clock = {
   setTimeout: (fn, ms) => setTimeout(fn, ms),
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
@@ -69,6 +81,14 @@ export const nodeDirExists: DirExists = async (dirPath) => {
     return false;
   }
 };
+
+/** What `withTimeout` rejects with; the service tells it apart to report a `*_timeout` code. */
+export class TimeoutError extends Error {
+  constructor() {
+    super("timed out");
+    this.name = "TimeoutError";
+  }
+}
 
 /**
  * Rejects when `promise` has not settled within `ms` (by `clock`); the timer is cleared as soon
@@ -87,8 +107,34 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, clock: Clock): P
         reject(error);
       },
     );
-    timer = clock.setTimeout(() => reject(new Error("timed out")), ms);
+    timer = clock.setTimeout(() => reject(new TimeoutError()), ms);
   });
+}
+
+/** The errno token (`EACCES`) of an error, else undefined. Never the message: it carries paths. */
+function errnoCode(err: unknown): string | undefined {
+  try {
+    const code = (err as { code?: unknown } | null | undefined)?.code;
+    return typeof code === "string" && /^E[A-Z0-9]{1,11}$/.test(code) ? code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What `onError` hears: a code and the workspace id (an id, not a path); never a message. */
+export interface ServiceErrorInfo {
+  /** An errno token (`EACCES`) or a fixed code: `read_failed`, `read_timeout`, `sync_timeout`, `watch_failed`. */
+  code: string;
+  /** Id of the workspace whose read or watcher failed; absent for a scope-wide failure. */
+  worktree?: string;
+}
+
+/** What `onScan` hears after a worktree read was applied: counts over every known worktree. */
+export interface ScanInfo {
+  worktrees: number;
+  specs: number;
+  /** Rows that carry a `parseError` (an unreadable or unparseable spec). */
+  failed: number;
 }
 
 export interface SpecsServiceDeps {
@@ -104,6 +150,15 @@ export interface SpecsServiceDeps {
    * panel calls `specs.list` for the data. A throwing or rejecting callback is contained.
    */
   onChanged?: (event: { rev: number }) => void;
+  /**
+   * Called when a read, a sync or a watcher fails, with a code only (see `ServiceErrorInfo`),
+   * only when a worktree starts failing with a code it was not already failing with (a persistent
+   * failure is reported once; after a clean read it is reported again). Never receives a message or a path (Art. VI). A throwing
+   * or rejecting callback is contained.
+   */
+  onError?: (info: ServiceErrorInfo) => void;
+  /** Called once per applied worktree read, with counts only. Contained like `onError`. */
+  onScan?: (info: ScanInfo) => void;
 }
 
 interface WorktreeState {
@@ -113,11 +168,14 @@ interface WorktreeState {
   started: number;
   /** Number of the newest reread applied; an older one that settles later is dropped. */
   applied: number;
+  /** Codes the last read failed with, already reported: a persistent failure is told once. */
+  failing: Set<string>;
 }
 
 /**
  * Keeps the spec rows of every local worktree of the focused project, up to date by watcher
- * and by Orca's `workspace.*` events. Read-only; never logs; never throws to its callers.
+ * and by Orca's `workspace.*` events. Read-only; never logs (it reports codes and counts to
+ * `onError` / `onScan`, and the worker decides what to write); never throws to its callers.
  *
  * Reconciliation (ADR-6): on each event the set of worktrees is rebuilt from `workspace.list`
  * (`resolveScope`); the payload of the event is not read. New worktrees are read and watched,
@@ -136,6 +194,8 @@ export class SpecsService {
   private scope: Scope = { worktrees: [], truncated: false };
   private queue: Promise<void> = Promise.resolve();
   private disposed = false;
+  /** The last sync timed out and was reported: not told again until one succeeds. */
+  private syncFailing = false;
   private readonly clock: Clock;
   /** Reads in flight (initial, watcher-driven and forced); `settled()` waits for them. */
   private readonly reads = new Set<Promise<void>>();
@@ -143,6 +203,8 @@ export class SpecsService {
   private readonly limits = new Map<unknown, () => void>();
   private readonly limitClock: Clock;
   private readonly onChanged: ((event: { rev: number }) => void) | undefined;
+  private readonly onError: ((info: ServiceErrorInfo) => void) | undefined;
+  private readonly onScan: ((info: ScanInfo) => void) | undefined;
   /** Monotonic: bumped only when the visible snapshot differs from the last one published. */
   private rev = 0;
   /** Stable JSON of the last published snapshot (without `rev`); the empty one at first. */
@@ -152,6 +214,8 @@ export class SpecsService {
     this.host = deps.host;
     this.fs = deps.fs;
     this.onChanged = deps.onChanged;
+    this.onError = deps.onError;
+    this.onScan = deps.onScan;
     this.lastKey = this.snapshotKey();
     const clock = deps.clock ?? realClock;
     this.clock = clock;
@@ -174,7 +238,8 @@ export class SpecsService {
       deps.watcher,
       (worktreeId) => this.refreshWorktree(worktreeId),
       clock,
-      () => {}, // errors are contained, never logged (no content in logs: Art. VI)
+      // The coordinator tells a watcher failure once, then falls back to scanning.
+      (worktreeId, error) => this.report(errnoCode(error) ?? "watch_failed", worktreeId),
       (dirPath) => {
         const result = dirExists(dirPath);
         if (typeof result === "boolean") return result;
@@ -305,8 +370,12 @@ export class SpecsService {
     let next: Scope;
     try {
       next = await withTimeout(resolveScope(this.host), HOST_TIMEOUT_MS, this.limitClock);
-    } catch {
+    } catch (err) {
       // The host did not answer in time (or the service was disposed): unresolvable.
+      if (err instanceof TimeoutError && !this.syncFailing) {
+        this.syncFailing = true;
+        this.report("sync_timeout"); // silent once disposed
+      }
       if (retry && !this.disposed) {
         // Dispose fires this callback too; `sync` returns at once when disposed.
         this.limitClock.setTimeout(() => {
@@ -316,6 +385,7 @@ export class SpecsService {
       return;
     }
     if (this.disposed) return;
+    this.syncFailing = false;
     // Worktrees that left the host go whatever the focus (a removed worktree can have had it).
     if (next.listedIds) this.prune(new Set(next.listedIds));
     if (next.projectId === undefined) return;
@@ -357,7 +427,13 @@ export class SpecsService {
     }
     for (const wt of next.worktrees) {
       if (this.states.has(wt.id)) continue;
-      this.states.set(wt.id, { info: wt, rows: [], started: 0, applied: 0 });
+      this.states.set(wt.id, {
+        info: wt,
+        rows: [],
+        started: 0,
+        applied: 0,
+        failing: new Set(),
+      });
       if (wt.remote) continue; // never read from this disk, never observed
       this.coordinator.watch(wt.id, join(wt.path, SPECS_ROOT));
       void this.refreshWorktree(wt.id);
@@ -376,22 +452,52 @@ export class SpecsService {
     const state = this.states.get(worktreeId);
     if (this.disposed || !state || state.info.remote) return;
     const generation = ++state.started;
-    let rows: SpecRow[];
+    // The codes this read failed with: a worktree of broken files is one report, not many.
+    const codes = new Set<string>();
+    let rows: SpecRow[] | undefined;
     try {
       rows = await withTimeout(
-        buildWorktreeSnapshot(this.fs, { name: state.info.name, fsPath: state.info.path }),
+        buildWorktreeSnapshot(this.fs, { name: state.info.name, fsPath: state.info.path }, (code) =>
+          codes.add(code),
+        ),
         READ_TIMEOUT_MS,
         this.limitClock,
       );
-    } catch {
-      return;
+    } catch (err) {
+      codes.add(err instanceof TimeoutError ? "read_timeout" : (errnoCode(err) ?? "read_failed"));
     }
+    // Told once while it persists (a scan fallback rereads every 2 s); a clean read forgets
+    // the codes, so a new failure is told again.
+    if (this.states.get(worktreeId) === state && generation >= state.applied) {
+      for (const code of codes) if (!state.failing.has(code)) this.report(code, worktreeId);
+      state.failing = codes;
+    }
+    if (rows === undefined) return;
     if (this.disposed || this.states.get(worktreeId) !== state || generation < state.applied) {
       return;
     }
     state.applied = generation;
     state.rows = rows;
     this.changed();
+    this.reportScan();
+  }
+
+  /** Tells `onError` a code (never a message), contained: it can neither throw nor reject. */
+  private report(code: string, worktree?: string): void {
+    if (this.disposed) return;
+    notify(() => this.onError?.(worktree === undefined ? { code } : { code, worktree }));
+  }
+
+  private reportScan(): void {
+    if (!this.onScan) return;
+    let specs = 0;
+    let failed = 0;
+    for (const state of this.states.values()) {
+      specs += state.rows.length;
+      failed += state.rows.filter((r) => r.parseError !== undefined).length;
+    }
+    const info: ScanInfo = { worktrees: this.states.size, specs, failed };
+    notify(() => this.onScan?.(info));
   }
 
   /** The snapshot may have changed: every mutation of `scope` or of a state's rows ends here. */

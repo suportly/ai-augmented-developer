@@ -375,10 +375,13 @@
 
 ### T023 — Logs sem conteúdo de spec
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T022
 - **Files:**
+  - create: `orca-plugin/src/log.ts`
   - modify: `orca-plugin/src/worker.ts`
+  - modify: `orca-plugin/src/specs/service.ts`
+  - modify: `orca-plugin/src/specs/snapshot.ts`
   - test: `orca-plugin/test/unit/workerLogs.spec.ts`
 - **Spec scenarios:** Success criterion #4
 - **Acceptance:**
@@ -387,6 +390,7 @@
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T023 logs do worker sem conteúdo de spec`.
 - **Notes (T022):** o `SpecsService` engole erros de leitura (`onError` vazio) e `openArtifact` não loga nada; para testar "falhas forçadas de leitura e de abertura" o serviço precisa de um callback de erro (p.ex. `onError?(code)` em `SpecsServiceDeps`, só código errno) e o worker o liga a `logSafe`; então esta tarefa modifica também `orca-plugin/src/specs/service.ts` (listar em Files) e o teste dele. O `orca.log` do `start()` com texto fixo (T022) passa a usar `logSafe`.
+- **Notes (fora do escopo, revisão da T023):** falhas do `workspace.list` do host que não são tempo-limite (o `resolveScope` engole e devolve escopo vazio) e falhas do `exists` do `openArtifact` continuam sem log; reportá-las exigiria mudar `scope.ts`/`openArtifact.ts`. `specDirName` é nome de diretório escolhido pela pessoa: é logado apenas quando existe no snapshot (decisão da revisão).
 
 **Phase 3 — Manifesto e painel**
 
@@ -400,9 +404,9 @@
   - test: `orca-plugin/test/unit/manifest.spec.ts`
 - **Spec scenarios:** Success criterion #4; Success criterion #5
 - **Acceptance:**
-  - [ ] Failing test written and observed failing for the stated reason: o teste afirma `manifestVersion: 2`, `execution: "trusted-worker"`, `id: "aiadev-spec-explorer"` (sem prefixo `orca-`), ausência de `publisher`, `engines.orca` `>=1.4.259`, `pluginApi: 1`, `main: "src/worker.ts"`, um painel `ui: "components"` com `entry: "src/panel.tsx"`, três eventos (`workspace.created`, `workspace.removed`, `workspace.changed`) e capabilities **exatamente** `workspace:read` e `workspace:write` (nenhuma de `terminal:*`, `agent:*`, `storage:own`, `secrets:own`, `settings:own`); e que `orca plugin validate orca-plugin` sai com 0 (código `plugin_invalid` = 2 antes).
+  - [ ] Failing test written and observed failing for the stated reason: o teste afirma `manifestVersion: 2`, `execution: "trusted-worker"`, `id: "aiadev-spec-explorer"` (sem prefixo `orca-`), ausência de `publisher`, `engines.orca` `>=1.4.259`, `pluginApi: 1`, `main: "src/worker.ts"`, um painel `ui: "components"` com `entry: "src/panel.tsx"`, três eventos (`workspace.created`, `workspace.removed`, `workspace.changed`) e capabilities **exatamente** `workspace:read` e `workspace:write` (nenhuma de `terminal:*`, `agent:*`, `storage:own`, `secrets:own`, `settings:own`); e que `orca plugin validate orca-plugin` sai com 0 (antes do manifesto sai com 1, `invalid_argument`; com manifesto inválido, 2, `plugin_invalid`; medido na revisão).
   - [ ] Minimum implementation makes the test pass: manifesto e um `panel.tsx` mínimo com `EmptyState` (a tela real vem em T027).
-  - [ ] Smoke no Orca real (verifica o ADR-2: import transitivo e `index.ts` não foram sondados): com o manifesto e o `main` apontando para o `worker.ts` real (T022 pronta), `orca plugin dev load orca-plugin` e `orca plugin dev request orca-plugin specs.list` devolvem a lista sem erro de import, com o grafo `worker → service → aggregate → vendor/*`; antes do manifesto, `orca plugin dev load` falha com `plugin_invalid` (2). A saída entra em `research.md`. **A aprovação das capabilities (`--approve <fingerprint>`) é da pessoa; o implementer pede e não aprova sozinho.**
+  - [ ] Smoke no Orca real (verifica o ADR-2: import transitivo e `index.ts` não foram sondados): com o manifesto e o `main` apontando para o `worker.ts` real (T022 pronta), `orca plugin dev load orca-plugin` e `orca plugin dev request orca-plugin specs.list` devolvem a lista sem erro de import, com o grafo `worker → service → aggregate → vendor/*`; antes do manifesto, `orca plugin dev load` falha (o código exato, 1 ou 2, é registrado no smoke). A saída entra em `research.md`. **A aprovação das capabilities (`--approve <fingerprint>`) é da pessoa; o implementer pede e não aprova sozinho.**
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T024 manifesto v2 e painel de esqueleto`.
 - **Notes (T022):** (1) no smoke, medir o tempo de `dev load` até o worker ficar pronto: o Orca mata o worker que não fica pronto em 10 000 ms e `activate` pode gastar até `START_TIMEOUT_MS` (3 s) mais a transpilação a frio do grafo `vendor`; registrar o valor no `research.md`. (2) Registrar a latência de `workspace.open`/`editor.open` e a forma real da resposta de `workspace.open` (hoje só o `.d.ts`). (3) Acrescentar uma checagem de tipo contra o `OrcaWorkerApi` real gerado por `orca plugin types` (`const a: Activate = activate`); hoje o typecheck do repositório não vê esses tipos. (4) Worker ocioso: o gerenciador do Orca mata o worker sem chamadas pendentes e sem IPC por 300 000 ms (`reapIdle`); o `keepWarm` só vale com hooks ou itens de barra de status no manifesto. Decidir com a T028: ou o painel envia um `specs.list` periódico (batimento ~60 s; um pedido também reinicia um worker morto) ou o manifesto declara algo que mantenha o worker vivo; sem isso, 5 minutos sem eventos matam os watchers e o painel fica velho.
@@ -510,6 +514,7 @@
   - [ ] Minimum implementation makes the test pass: workflow seguindo o padrão do `validate-catalog.yml` do catálogo oficial do Orca (atribuição na task de CREDITS).
   - [ ] No other existing test regresses.
   - [ ] Commit message: `ci(orca-plugin): T031 workflow de testes e validação`.
+- **Notes (T024):** `manifest.spec.ts` e `orcaTypes.spec.ts` pulam sozinhos sem o binário do Orca em `/Applications/Orca.app/...` e sem `.orca/types`; no CI o job de validação precisa instalar o Orca e rodar `orca plugin types` (e o caminho do binário vir de variável de ambiente), senão esses testes nunca protegem nada.
 - **Notes:** Observado na T017: os testes que lançam subprocessos (`syncVendor`, `vendorDrift`) levam 300–840 ms cada e deram timeout de 2000 ms de forma intermitente com a máquina carregada; definir `timeout` maior (p.ex. 10000) em `orca-plugin/.mocharc.cjs` junto com o workflow, para o CI não ficar instável.
 
 ### T032 — Seção de release no `RELEASING.md`

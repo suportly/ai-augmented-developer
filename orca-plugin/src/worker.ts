@@ -4,8 +4,9 @@
 // It does not import the generated `orca` typings (they are not in the repository); `OrcaLike`
 // is the structural slice of `OrcaWorkerApi` that this file uses, which the real object satisfies.
 import { join } from "node:path";
+import { logSafe } from "./log";
 import { ARTIFACT_OPEN, SPECS_CHANGED, SPECS_LIST } from "./protocol";
-import type { ArtifactOpenRequest } from "./protocol";
+import type { ArtifactOpenRequest, SpecsListResponse } from "./protocol";
 import { NodeFileSystem } from "./specs/nodeFileSystem";
 import { NodeWatcher } from "./specs/nodeWatcher";
 import { openArtifact } from "./specs/openArtifact";
@@ -66,11 +67,36 @@ function release(handle: Disposable | undefined): void {
   }
 }
 
+/** Logs a refused `artifact.open`: the reason, and the request's names only if they are well-formed. */
+function logOpenFailure(
+  log: (event: string, fields?: Record<string, unknown>) => void,
+  input: unknown,
+  reason: string,
+  known: SpecsListResponse,
+): void {
+  let specDirName: unknown;
+  let artifact: unknown;
+  try {
+    if (typeof input === "object" && input !== null) {
+      specDirName = (input as Record<string, unknown>).specDirName;
+      artifact = (input as Record<string, unknown>).artifact;
+    }
+  } catch {
+    // a hostile request is logged without its fields
+  }
+  // The panel is not trusted: a name is logged only when it is a row we know (it is then a real
+  // directory name); `logSafe` also drops one that is not `NNNN-slug` and an `artifact` outside the enum.
+  const isKnown = known.groups.some((g) => g.specs.some((s) => s.specDirName === specDirName));
+  log("open", { reason, specDirName: isKnown ? specDirName : undefined, artifact });
+}
+
 export async function createWorker(orca: OrcaLike, deps: WorkerDeps = {}): Promise<Worker> {
   const fs = deps.fs ?? new NodeFileSystem();
   const clock = deps.clock ?? realClock;
+  const log = (event: string, fields?: Record<string, unknown>): void => logSafe((message) => orca.log(message), event, fields);
   const host: HostPort = { call: (method, params) => orca.host.call(method, params ?? {}) };
 
+  let lastScan: string | undefined;
   const service = new SpecsService({
     host,
     fs,
@@ -79,6 +105,15 @@ export async function createWorker(orca: OrcaLike, deps: WorkerDeps = {}): Promi
     ...(deps.dirExists ? { dirExists: deps.dirExists } : {}),
     // A hint only (ADR-4): the panel fetches the data with `specs.list`.
     onChanged: ({ rev }) => orca.panels.post(SPECS_CHANGED, { rev }),
+    // Logs: codes and counts only, through `logSafe` (the service never sees a message or a path).
+    onError: ({ code }) => log("error", { code }),
+    // Only when the counts changed since the last line (a scan fallback rereads every 2 s).
+    onScan: (counts) => {
+      const key = `${counts.worktrees}/${counts.specs}/${counts.failed}`;
+      if (key === lastScan) return;
+      lastScan = key;
+      log("scan", { ...counts });
+    },
   });
 
   const handles: Disposable[] = [];
@@ -100,8 +135,8 @@ export async function createWorker(orca: OrcaLike, deps: WorkerDeps = {}): Promi
   );
 
   handles.push(
-    orca.panels.handle(ARTIFACT_OPEN, (input) =>
-      openArtifact(host, service.list(), input as ArtifactOpenRequest, {
+    orca.panels.handle(ARTIFACT_OPEN, async (input) => {
+      const response = await openArtifact(host, service.list(), input as ArtifactOpenRequest, {
         // The absolute path exists only here: never in a DTO, a host call or a log.
         exists: async (workspaceId, relPath) => {
           const base = service.pathOf(workspaceId);
@@ -109,8 +144,10 @@ export async function createWorker(orca: OrcaLike, deps: WorkerDeps = {}): Promi
           return withTimeout(fs.exists(join(base, ...relPath.split("/"))), EXISTS_TIMEOUT_MS, clock);
         },
         onStale: (workspaceId) => void service.refreshWorktree(workspaceId),
-      }),
-    ),
+      });
+      if (!response.opened) logOpenFailure(log, input, response.reason, service.list());
+      return response;
+    }),
   );
 
   for (const name of WORKSPACE_EVENTS) {
@@ -121,7 +158,7 @@ export async function createWorker(orca: OrcaLike, deps: WorkerDeps = {}): Promi
   try {
     await withTimeout(service.start(), START_TIMEOUT_MS, clock);
   } catch {
-    orca.log("spec explorer: initial scan did not finish"); // fixed text; T023 owns the log helper
+    log("start", { code: "start_timeout" });
   }
 
   let done = false;

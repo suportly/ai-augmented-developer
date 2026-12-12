@@ -79,7 +79,10 @@ function errorCode(err: unknown): string | undefined {
 class IsolatingFileSystem implements FileSystem {
   readonly failures = new Map<string, string>();
 
-  constructor(private readonly inner: FileSystem) {}
+  constructor(
+    private readonly inner: FileSystem,
+    private readonly onFailure?: (code: string) => void,
+  ) {}
 
   findFiles(folderFsPath: string, pattern: string): Promise<string[]> {
     return this.inner.findFiles(folderFsPath, pattern);
@@ -108,6 +111,11 @@ class IsolatingFileSystem implements FileSystem {
     if (this.failures.has(key)) return; // keep the first failure of the spec
     const code = errorCode(err);
     this.failures.set(key, `Could not ${verb} ${baseName(filePath)}${code ? ` (${code})` : ""}`);
+    try {
+      this.onFailure?.(code ?? `${verb}_failed`); // a code only: never the message or the path
+    } catch {
+      // contained: a failing observer must not reject the snapshot
+    }
   }
 }
 
@@ -146,13 +154,15 @@ async function findSpecFiles(fs: FileSystem, worktreeFsPath: string): Promise<st
  * Rows of one worktree, in the aggregator's order (spec id descending), already mapped by
  * `toSpecRow`. Never rejects on a filesystem error: a spec whose files cannot be read stays
  * listed with `status: 'unknown'` and a sanitized `parseError`; a worktree with no readable
- * `specs/` yields `[]`.
+ * `specs/` yields `[]`. `onFailure` hears the first failed read or check of each spec directory
+ * as a code only (errno token, else `read_failed` / `check_failed`).
  */
 export async function buildWorktreeSnapshot(
   fs: FileSystem,
   worktree: { name: string; fsPath: string },
+  onFailure?: (code: string) => void,
 ): Promise<SpecRow[]> {
-  const isolating = new IsolatingFileSystem(fs);
+  const isolating = new IsolatingFileSystem(fs, onFailure);
   const paths = await findSpecFiles(isolating, worktree.fsPath);
   // buildSpecModels runs the glob itself; hand it the located paths instead so the probe's
   // result is the one used (and the vendored aggregator stays untouched).
