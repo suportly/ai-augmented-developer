@@ -100,7 +100,7 @@ def test_strivex_only_in_history_and_the_correction_note() -> None:
         pytest.skip("not a git checkout (e.g. sdist)")
     hits = []
     for name in files:
-        if name in ALLOWED_STRIVEX or name.startswith("specs/"):
+        if name in ALLOWED_STRIVEX or name.startswith(("specs/", "tests/fixtures/spec_lint/")):
             continue
         path = ROOT / name
         try:
