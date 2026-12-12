@@ -19,7 +19,7 @@
 
 ### T001 — Motor honra role_supported do handler
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - modify: `src/aiadev/install_engine.py`

@@ -1312,3 +1312,92 @@ class TestSharedOwner:
         assert _manifest_file(dry).read_bytes() == manifest_before
         assert (dry / ".claude/rules/both.md").is_file()  # a dry run deletes nothing
         assert (real / ".claude/rules/beta-keeps.md").is_file()
+
+
+# ---------------------------------------------------------------------------
+# Optional handler function ``role_supported`` (spec 0038 ADR-2)
+# ---------------------------------------------------------------------------
+
+
+class _RecordingHandler:
+    """Delegates to the claude_code handler, recording ``resolve_target`` roles.
+
+    ``refused`` is the set of roles ``role_supported`` says no to; ``None``
+    means the handler does not define the function at all.
+    """
+
+    def __init__(self, refused: set[str] | None) -> None:
+        from aiadev.platforms import claude_code
+
+        self._inner = claude_code
+        self.resolved_roles: list[str] = []
+        if refused is not None:
+            self.role_supported = lambda role: role not in refused
+
+    def resolve_target(self, role, name, root, *, scope="project"):
+        self.resolved_roles.append(role)
+        return self._inner.resolve_target(role, name, root, scope=scope)
+
+    def __getattr__(self, attr):
+        return getattr(self._inner, attr)
+
+
+def _framework_with_command(tmp_path: pathlib.Path) -> pathlib.Path:
+    framework = tmp_path / "framework"
+    _make_skill(framework, "alpha")
+    _write(framework / "commands" / "plan.md", "# plan\n")
+    return framework
+
+
+class TestRoleSupported:
+    def test_refused_role_is_skipped_reported_and_never_resolved(
+        self, tmp_path: pathlib.Path, monkeypatch
+    ) -> None:
+        from aiadev import install_engine
+
+        handler = _RecordingHandler(refused={"command"})
+        monkeypatch.setitem(install_engine._PLATFORMS, "claude_code", handler)
+        framework = _framework_with_command(tmp_path)
+        project = tmp_path / "project"
+
+        report = install(
+            FIXTURES, project, VARIABLES, framework_root=framework, now=_NOW
+        )
+
+        assert "command" not in handler.resolved_roles
+        assert not (project / ".claude" / "commands").exists()
+        assert any("command" in line for line in report.skipped_unsupported)
+        # The other roles are untouched by the refusal.
+        assert (project / ".claude" / "skills" / "alpha" / "SKILL.md").is_file()
+
+    def test_managed_roots_skips_the_refused_role(self, tmp_path: pathlib.Path) -> None:
+        from aiadev.install_engine import _managed_roots
+
+        handler = _RecordingHandler(refused={"command"})
+
+        roots = _managed_roots(handler, tmp_path, "project")
+
+        assert "command" not in handler.resolved_roles
+        assert "skill" in handler.resolved_roles
+        assert not any(".claude/commands" in str(root) for root in roots)
+
+    def test_handler_without_the_function_installs_every_role(
+        self, tmp_path: pathlib.Path, monkeypatch
+    ) -> None:
+        from aiadev import install_engine
+        from aiadev.install_engine import _managed_roots
+
+        handler = _RecordingHandler(refused=None)
+        monkeypatch.setitem(install_engine._PLATFORMS, "claude_code", handler)
+        framework = _framework_with_command(tmp_path)
+        project = tmp_path / "project"
+
+        report = install(
+            FIXTURES, project, VARIABLES, framework_root=framework, now=_NOW
+        )
+        roots = _managed_roots(handler, tmp_path, "project")
+
+        assert any((project / ".claude" / "commands").rglob("plan.md"))
+        assert "command" in handler.resolved_roles
+        assert report.skipped_unsupported == []
+        assert any(".claude/commands" in str(root) for root in roots)
