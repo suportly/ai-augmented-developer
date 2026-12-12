@@ -122,6 +122,20 @@ export class WatchCoordinator {
     });
   }
 
+  /**
+   * Stops watching one worktree: closes its handle, cancels its scan and any pending debounce.
+   * Late events of the closed handle are ignored. A no-op for an unknown id.
+   */
+  unwatch(worktreeId: string): void {
+    const state = this.states.get(worktreeId);
+    if (!state) return;
+    this.release(state);
+    this.states.delete(worktreeId);
+    const timer = this.timers.get(worktreeId);
+    if (timer !== undefined) this.clock.clearTimeout(timer);
+    this.timers.delete(worktreeId);
+  }
+
   /** Scan fallback runs only while a panel is subscribed. */
   setSubscribed(subscribed: boolean): void {
     this.subscribed = subscribed;

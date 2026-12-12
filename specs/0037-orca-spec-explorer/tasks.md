@@ -313,7 +313,7 @@
 
 ### T019 — Serviço: worktrees criados e removidos
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T012, T013, T016, T035
 - **Files:**
   - create: `orca-plugin/src/specs/service.ts`
@@ -339,6 +339,7 @@
   - [ ] Minimum implementation makes the test pass: comparação do `projectId` antes de reconstruir.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T020 serviço acompanha a troca de foco`.
+- **Notes:** Herdado da revisão da T019: (1) `removed` do worktree em foco quando o foco já está em outro projeto (ou em nada): hoje `created`/`removed` ignoram projeto diferente e escopo irresolúvel mantém o estado, então o grupo fantasma e o watcher ficam abertos até o próximo `workspace.changed`; acrescentar cenário e implementação (poda dos grupos que não aparecem mais em `workspace.list`, sem exigir foco resolvível), com teste. (2) `reconcile` não aplica mudança de `path`/`remote` de um id estável: decidir (religar) ou documentar. (3) `name`/`branch` do grupo não têm teto de tamanho (só as linhas); truncar como `toSpecRow`. (4) A leitura inicial antes de abrir o watcher deixa uma janela mínima; aceitável, documentar. (5) Um `sync` que estoura `HOST_TIMEOUT_MS` perde o evento sem nova tentativa; o grupo só aparece no próximo evento: documentar ou repetir uma vez. (6) Teste de `unwatch` do coordenador: `unwatch`, depois `setSubscribed(true)`, `clock.pending() === 0` (mutantes de `states.delete`/`stopScan` sobreviveram na T019).
 
 ### T021 — Serviço: `rev` monotônico e `specs.changed`
 
@@ -353,6 +354,7 @@
   - [ ] Minimum implementation makes the test pass: comparação estrutural do snapshot e contador.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T021 rev monotônico e aviso specs.changed`.
+- **Notes:** Herdado da revisão da T019: `changed()` e `onChanged` chamados em `read()`/`reconcile` precisam de try/catch (um `onChanged` que lança hoje geraria rejeições não tratadas), e `settled()` deve tolerar uma leitura que rejeita (hoje a entrada de `reads` nunca sai e vira laço de microtasks); `onChanged` entra em `SpecsServiceDeps`.
 
 ### T022 — Cola do worker: `activate`
 
@@ -367,6 +369,8 @@
   - [ ] Minimum implementation makes the test pass: `export default async function activate(orca)` fino, que só liga as peças já testadas; sem `export function activate` nomeado.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T022 worker liga serviço, handlers e eventos`.
+- **Notes (serviço):** a T019 expõe `pathOf(workspaceId)` (caminho absoluto, só dentro do worker, nunca em DTO), `refreshWorktree(workspaceId)` (para `onStale`) e `withTimeout`; o `exists` do `artifact.open` usa `pathOf` + `FileSystem.exists` com `withTimeout` de 2 s. `start()` resolve quando o escopo está aplicado (as leituras iniciais seguem em voo; `settled()` só para testes). A T022 modifica `orca-plugin/src/specs/service.ts` apenas se faltar algo; se modificar, listar o arquivo em Files.
+  Primeira listagem: `start()` resolve antes das leituras iniciais, então `service.list()` logo após a ativação pode vir com `specs: []`; o handler `specs.list` deve esperar as leituras em voo com tempo-limite curto, por uma API não de teste (`settled()` hoje é só de teste), e a T022 ou a T028 ganha o cenário "primeira listagem após a ativação traz as linhas".
 - **Notes:** Herdado da revisão da T015: (1) `artifact.open` deve chamar `openArtifact` com `deps.exists` ligado ao `FileSystem` do worktree (id do grupo + caminho relativo `specs/<dir>/<artifact>.md` → caminho absoluto só dentro do worker) e `deps.onStale` disparando a releitura do worktree; sem `exists`, um `spec.md` apagado depois da listagem "abre" (o host não sinaliza arquivo ausente). Teste: `artifact.open` de um `spec.md` apagado devolve `missing` e dispara a releitura. (2) `exists` precisa de tempo-limite curto (p.ex. 2 s): uma promessa pendurada (montagem de rede) deixaria o clique sem resposta; estourar o tempo devolve `reason: 'host'` sem `onStale`. (3) O `exists` do `NodeFileSystem` propaga erro de permissão, que vira `reason: 'host'`. (4) Um `plan.md` criado depois da listagem (`hasPlan: false`) devolve `missing` sem releitura; quem corrige é o watcher (T018).
 
 ### T023 — Logs sem conteúdo de spec
