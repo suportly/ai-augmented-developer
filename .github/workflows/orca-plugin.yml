@@ -121,14 +121,11 @@ jobs:
         working-directory: orca
         run: pnpm run validate:plugin "$GITHUB_WORKSPACE/repo/orca-plugin"
 
-      # Informational on purpose, not a gate: orca-catalog.json has no `releases` yet (a pinned release
-      # needs a commit that is already on main), so the validator exits non-zero with
-      # "plugins[0]: releases: is required". Adding the release entry is a manual step after the merge
-      # (docs/RELEASING.md, "Releasing the Orca plugin"), so no CI step produces it. Once the entry is on
-      # main, drop `continue-on-error` and this step gates the catalog FORMAT. It does not check that the
-      # entry is up to date with the content of orca-plugin/ (plan ADR-9), and no merge to main should
-      # leave the public catalog invalid for longer than needed.
-      - name: Validate the catalog root (expected to fail until the release entry is added, see docs/RELEASING.md)
-        continue-on-error: true
+      # Blocking gate: orca-catalog.json has its pinned release entry (0.1.0, recorded in d154a6f), so the
+      # validator exits 0 on the repository root and a PR that leaves the catalog invalid fails here.
+      # It gates the catalog FORMAT only: it does not check that the entry is up to date with the content
+      # of orca-plugin/ (plan ADR-9). Adding or updating the entry stays a manual step after the merge
+      # (docs/RELEASING.md, "Releasing the Orca plugin"); validate it on the PR branch before merging.
+      - name: Validate the catalog root
         working-directory: orca
         run: pnpm run validate:plugin "$GITHUB_WORKSPACE/repo"

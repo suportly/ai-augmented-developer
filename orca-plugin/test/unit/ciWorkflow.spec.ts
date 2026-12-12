@@ -181,14 +181,22 @@ describe("orca-plugin CI workflow", () => {
     expect(step?.["continue-on-error"], "continue-on-error do plugin").to.not.equal(true);
   });
 
-  it("valida a raiz do catálogo (repo/) com validate:plugin, sem bloquear enquanto a entrada de release é o passo manual pós-merge", () => {
+  it("valida a raiz do catálogo (repo/) com validate:plugin e esse passo também é bloqueante", () => {
     const step = validateJob().steps.find((s) => s.run === CATALOG_RUN);
     expect(step, "passo validate:plugin sobre a raiz do catálogo").to.not.equal(undefined);
-    // Root validation exits non-zero ("plugins[0]: releases: is required") until the release entry is
-    // added by hand after the merge (docs/RELEASING.md). The assertions below read the step itself (its
-    // flag and its name), not the comments around it.
-    expect(step?.["continue-on-error"], "continue-on-error do catálogo").to.equal(true);
-    expect(step?.name ?? "", "nome do passo do catálogo").to.include("docs/RELEASING.md");
+    // The catalog has its 0.1.0 release entry since d154a6f, so the root validation exits 0 and gates
+    // the PR. The assertions below read the step itself (its flag and its name), not the comments.
+    expect(step?.["continue-on-error"], "continue-on-error do catálogo").to.not.equal(true);
+    expect(step?.name ?? "", "nome do passo do catálogo").to.equal("Validate the catalog root");
+    // No step of the job may be non-blocking, and the file may not carry the flag in any form.
+    for (const s of validateJob().steps) {
+      expect(s["continue-on-error"], `continue-on-error em "${s.name ?? s.uses ?? s.run}"`).to.equal(undefined);
+    }
+    expect(raw).to.not.match(/^\s*continue-on-error:/m);
+    // The old wording about an informational step waiting for the release entry is gone.
+    expect(raw).to.not.match(/informational/i);
+    expect(raw).to.not.match(/expected to fail/i);
+    expect(raw).to.not.match(/until the release entry/i);
     // validate:plugin exits 1; exit 2 belongs to the `orca plugin validate` CLI.
     expect(raw).to.not.match(/exits 2/);
   });
