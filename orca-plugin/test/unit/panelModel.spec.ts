@@ -1,6 +1,7 @@
 import { expect } from "chai";
-import { MAX_TREE_ITEMS, buildActions, buildTree, type TreeNode } from "../../src/panelModel";
+import { INITIAL_UI, MAX_TREE_BYTES, MAX_TREE_ITEMS, buildActions, buildTree, shownExpanded, type TreeNode } from "../../src/panelModel";
 import type { SpecRow, SpecsListResponse, WorktreeGroup } from "../../src/protocol";
+import { ORCA_LANE_MAX_BYTES, ORCA_MAX_TREE_BYTES, laneBytes, parserBytes, utf8, wellFormed } from "./orcaMeter";
 
 // Synthetic data only. The view model is pure: no `orca` import, no I/O.
 
@@ -583,5 +584,183 @@ describe("buildActions", () => {
     expect([...actions.keys()].sort()).to.deep.equal(flatten(tree).map((n) => n.key).sort());
     const target = actions.get(find(tree, "a%2Fb/0001-x/tasks").key);
     expect(target).to.deep.equal({ kind: "artifact", workspaceId: "a/b", specDirName: "0001-x", artifact: "tasks" });
+  });
+});
+
+describe("buildTree: byte budget (Orca refuses a tree of ~512 KiB, not only 2000 items)", () => {
+  /** `rows` collapsed rows of one group, each title `titleLen` characters long (the whole label is a bit longer). */
+  function longTitles(rows: number, titleLen: number, groups = 1, fill = "x"): SpecsListResponse {
+    return snapshot(
+      Array.from({ length: groups }, (_, g) =>
+        group({
+          workspaceId: `ws-${g}`,
+          name: `wt-${g}`,
+          current: g === 0,
+          specs: Array.from({ length: rows }, (_, i) => {
+            const n = String(i).padStart(4, "0");
+            return row({ specDirName: `${n}-thing`, specId: n, title: [...`${n} ${fill.repeat(titleLen)}`].slice(0, Math.max(titleLen, 5)).join("") });
+          }),
+        }),
+      ),
+    );
+  }
+  const jsonBytes = (value: unknown) => utf8(JSON.stringify(value));
+
+  function expectWithinOrca(snap: SpecsListResponse, open: ReadonlySet<string> = new Set()) {
+    const tree = buildTree(snap, open);
+    const expanded = shownExpanded(INITIAL_UI, tree);
+    expect(jsonBytes(tree.items) + jsonBytes(expanded), "own budget").to.be.at.most(MAX_TREE_BYTES);
+    expect(parserBytes(tree.items, expanded), "Orca parser").to.be.below(ORCA_MAX_TREE_BYTES);
+    expect(laneBytes({ items: tree.items, expanded }), "Orca render lane").to.be.below(ORCA_LANE_MAX_BYTES);
+    expect(flatten(tree.items).length).to.be.at.most(MAX_TREE_ITEMS);
+    return tree;
+  }
+
+  it("keeps the budget under Orca's 512 KiB, with room for the rest of the panel", () => {
+    expect(MAX_TREE_BYTES).to.be.at.most(ORCA_MAX_TREE_BYTES - 64 * 1024);
+    expect(MAX_TREE_BYTES).to.be.at.least(300 * 1024);
+  });
+
+  for (const titleLen of [20, 60, 120, 200]) {
+    it(`1900 collapsed rows with ${titleLen}-character titles stay inside what Orca takes`, () => {
+      const tree = expectWithinOrca(longTitles(MAX_TREE_ITEMS, titleLen));
+      if (titleLen >= 60) {
+        expect(tree.clipped).to.equal(true);
+        expect(tree.hiddenSpecs).to.be.greaterThan(0);
+      }
+    });
+  }
+
+  it("a cut by bytes is the normal cut: hiddenSpecs, a disabled `more` note, the head of the list in order", () => {
+    const snap = longTitles(1800, 200);
+    const { items, clipped, hiddenSpecs } = expectWithinOrca(snap);
+    const kids = items[0].children!;
+    const note = kids[kids.length - 1];
+    expect(clipped).to.equal(true);
+    expect(note.disabled).to.equal(true);
+    expect(note.key).to.equal(`${items[0].key}/%more`);
+    const shown = kids.length - 1;
+    expect(hiddenSpecs).to.equal(1800 - shown);
+    expect(note.label).to.equal(`… ${1800 - shown} more specs not shown`);
+    expect(kids[0].key).to.equal("ws-0/0000-thing");
+    expect(kids[shown - 1].key).to.equal(`ws-0/${String(shown - 1).padStart(4, "0")}-thing`);
+    // 200-character titles: far fewer rows than the item ceiling would allow.
+    expect(shown).to.be.lessThan(1500);
+  });
+
+  it("spends the budget instead of wasting it: one more row would not fit", () => {
+    const { items } = expectWithinOrca(longTitles(1800, 200));
+    const used = jsonBytes(items) + jsonBytes([items[0].key]);
+    expect(used).to.be.greaterThan(MAX_TREE_BYTES * 0.97);
+  });
+
+  it("does not cut anything that fits: short titles, 1899 rows, same as before", () => {
+    const edge = buildTree(longTitles(MAX_TREE_ITEMS - 1, 10));
+    expect(edge.clipped).to.equal(false);
+    expect(flatten(edge.items)).to.have.length(MAX_TREE_ITEMS);
+  });
+
+  it("splits the byte cut fairly between groups", () => {
+    const tree = expectWithinOrca(longTitles(800, 200, 3));
+    const counts = tree.items.map((g) => g.children!.length - 1);
+    expect(tree.clipped).to.equal(true);
+    expect(Math.max(...counts) - Math.min(...counts)).to.be.at.most(1);
+    for (const g of tree.items) expect(g.children![g.children!.length - 1].disabled).to.equal(true);
+  });
+
+  it("a small group keeps all its specs while the big ones are cut by bytes", () => {
+    const snap = snapshot([...longTitles(1500, 200, 2).groups, group({ workspaceId: "tiny", specs: [row(), row({ specDirName: "0003-b" })] })]);
+    const tree = expectWithinOrca(snap);
+    expect(tree.items[2].children).to.have.length(2);
+    expect(tree.items[0].children!.length).to.be.greaterThan(1);
+  });
+
+  it("open specs count too: the artifacts of long rows are cut by bytes, never half-open", () => {
+    const snap = longTitles(900, 200);
+    const everything = new Set(flatKeys(snap));
+    const tree = expectWithinOrca(snap, everything);
+    expect(tree.clipped).to.equal(true);
+    const specs = tree.items[0].children!.slice(0, -1);
+    // Every spec drawn open has its artifacts and is reported open; every collapsed one is lazy.
+    for (const s of specs) {
+      if (s.children) expect(tree.open.has(s.key)).to.equal(true);
+      else {
+        expect(s.hasChildren).to.equal(true);
+        expect(tree.open.has(s.key)).to.equal(false);
+      }
+    }
+    expect(specs.filter((s) => s.children).length).to.be.greaterThan(0);
+    // Only the tail collapses.
+    const firstCollapsed = specs.findIndex((s) => !s.children);
+    if (firstCollapsed >= 0) expect(specs.slice(firstCollapsed).every((s) => !s.children || s.children.length > 0)).to.equal(true);
+    expect(buildActions(snap).has(tree.items[0].children![0].key)).to.equal(true);
+  });
+
+  it("is deterministic and the keys stay unique after a byte cut", () => {
+    const snap = longTitles(1800, 200, 2);
+    expect(buildTree(snap)).to.deep.equal(buildTree(snap));
+    const keys = flatten(buildTree(snap).items).map((n) => n.key);
+    expect(new Set(keys).size).to.equal(keys.length);
+  });
+
+  it("measures non-ASCII text in bytes: CJK and emoji titles, 1900 rows", () => {
+    for (const fill of ["字", "😀", "é"]) {
+      const tree = expectWithinOrca(longTitles(MAX_TREE_ITEMS, 100, 1, fill));
+      expect(tree.clipped, fill).to.equal(true);
+      for (const n of flatten(tree.items)) expect(wellFormed(n.label), fill).to.equal(true);
+    }
+  });
+
+  it("quotes and backslashes in titles (JSON escapes them) still fit", () => {
+    const tree = expectWithinOrca(longTitles(MAX_TREE_ITEMS, 200, 1, '"\\'));
+    expect(tree.clipped).to.equal(true);
+  });
+});
+
+describe("buildTree: label and key units (UTF-16 code units, as Orca counts them)", () => {
+  const emoji = "\u{1F600}";
+
+  it("never cuts a label through a surrogate pair, whatever the offset of the cut", () => {
+    for (let pad = 0; pad < 4; pad++) {
+      const title = "x".repeat(pad) + emoji.repeat(400);
+      const { items } = buildTree(snapshot([group({ name: title, branch: title, specs: [row({ title })] })]));
+      for (const n of flatten(items)) {
+        expect(wellFormed(n.label), `pad ${pad}: ${n.key}`).to.equal(true);
+        expect(n.label.length).to.be.within(1, 1024);
+      }
+    }
+  });
+
+  it("never cuts a key through a surrogate pair, and the shortened key is stable and unique", () => {
+    for (let pad = 0; pad < 4; pad++) {
+      const name = "a".repeat(pad) + emoji.repeat(400);
+      const snap = snapshot([
+        group({ workspaceId: name + "1", specs: [row({ specDirName: name + "x" }), row({ specDirName: name + "y" })] }),
+        group({ workspaceId: name + "2", specs: [row({ specDirName: name + "x" })] }),
+      ]);
+      const all = flatten(openTree(snap));
+      for (const n of all) {
+        expect(wellFormed(n.key), `pad ${pad}`).to.equal(true);
+        expect(n.key.length).to.be.within(1, 1024);
+        // What Orca hands back in onToggle/onAction is the key it was given: it must survive UTF-8.
+        expect(Buffer.from(n.key, "utf8").toString("utf8")).to.equal(n.key);
+      }
+      expect(new Set(all.map((n) => n.key)).size).to.equal(all.length);
+      expect(buildActions(snap).size).to.equal(all.length);
+      for (const n of all) expect(buildActions(snap).has(n.key)).to.equal(true);
+    }
+  });
+
+  it("counts units, not bytes: a 250-character CJK id keeps its whole key", () => {
+    const id = "字".repeat(250);
+    const { items } = buildTree(snapshot([group({ workspaceId: id, specs: [row({ specDirName: id })] })]));
+    expect(items[0].key).to.equal(id);
+    expect(items[0].children![0].key).to.equal(`${id}/${id}`);
+    expect(items[0].children![0].key.length).to.be.at.most(1024);
+  });
+
+  it("an ASCII id past the cap is still cut to the cap and ends in a fingerprint", () => {
+    const { items } = buildTree(snapshot([group({ workspaceId: "k".repeat(2000) })]));
+    expect(items[0].key).to.match(/^k{291}~[0-9a-f]{8}$/);
   });
 });

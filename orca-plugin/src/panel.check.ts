@@ -9,7 +9,7 @@
 // expressed here: an Orca event after the first draw leaves the list as it was, and the first answer of
 // a restarted worker (`rev` back at 0, another `epoch`) is drawn like any other.
 import { defineCheck, hostError } from 'orca/testing'
-import { empty, huge, list, remote, remoteOutOfFocus, restarted, truncated } from './panelFixtures'
+import { empty, huge, hugeLongTitles, list, remote, remoteOutOfFocus, restarted, truncated } from './panelFixtures'
 
 export default defineCheck({
   list: { requests: { 'specs.list': list } },
@@ -23,6 +23,7 @@ export default defineCheck({
   },
   'restarted worker': { requests: { 'specs.list': restarted } },
   huge: { requests: { 'specs.list': huge } },
+  'huge long titles': { requests: { 'specs.list': hugeLongTitles } },
   unavailable: {
     requests: {
       'specs.list': () => {

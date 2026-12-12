@@ -51,11 +51,24 @@ export interface TreeResult {
  */
 export const MAX_TREE_ITEMS = 1900;
 
+/**
+ * Orca also refuses a whole render beyond ~512 KiB of data (`maxTreeBytes`: per node, 32 + the
+ * `JSON.stringify` length of its props, in UTF-16 units; the host's render lane meters the same data in
+ * UTF-8 bytes against 640 KiB). A long title is cheap in items and dear in bytes: 1900 rows with 200
+ * character titles are ~740 KiB. The budget is the UTF-8 length of the JSON of the items plus the
+ * `expanded` keys: never smaller than the UTF-16 measure, so it covers both meters. 400 KiB leaves the
+ * rest of the panel (banners, the Tree's own props) well inside the 512 KiB.
+ */
+export const MAX_TREE_BYTES = 400 * 1024;
+
 const CURRENT_MARK = "●";
 const PARSE_ERROR_LIMIT = 120;
-/** Orca: `label` and `key` are 1..1024 and a label prop is 1 KiB; 256 chars stay under 1 KiB in bytes. */
+/**
+ * Orca: `label` and `key` are 1..1024 UTF-16 code units (`string.length`, as zod and the tree parser
+ * count them, not UTF-8 bytes). 256 units leave a wide margin for a row that is read in a 258 px panel.
+ */
 const LABEL_LIMIT = 256;
-/** Each key segment is capped, so a three-segment key stays well under 1024. */
+/** Each key segment is capped (in code units), so a three-segment key stays well under 1024. */
 const KEY_PART_LIMIT = 300;
 /** Description of a remote worktree that is not in focus: its specs were not read. */
 export const REMOTE_GROUP_NOTE = "remote workspace, not read";
@@ -66,6 +79,32 @@ const ARTIFACTS: readonly { artifact: ArtifactKind; file: string; present: (r: S
   { artifact: "plan", file: "plan.md", present: (r) => r.hasPlan },
   { artifact: "tasks", file: "tasks.md", present: (r) => r.hasTasks },
 ];
+
+/**
+ * `value` cut to at most `limit` UTF-16 units, never between the two halves of a surrogate pair: a lone
+ * surrogate is drawn as U+FFFD and does not survive UTF-8, so a cut key would not match the key Orca
+ * hands back in `onToggle` / `onAction`.
+ */
+function cut(value: string, limit: number): string {
+  if (value.length <= limit) return value;
+  const high = value.charCodeAt(limit - 1);
+  return value.slice(0, high >= 0xd800 && high <= 0xdbff ? limit - 1 : limit);
+}
+
+/** UTF-8 length of `text` without `TextEncoder` or `Buffer` (the panel runs in a sandbox): a lone surrogate counts as U+FFFD. */
+function utf8Length(text: string): number {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) bytes += 1;
+    else if (c < 0x800) bytes += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length && (text.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
+      bytes += 4;
+      i++;
+    } else bytes += 3;
+  }
+  return bytes;
+}
 
 /** FNV-1a, 32 bits: a short stable fingerprint to keep a shortened key unique. */
 function fingerprint(value: string): string {
@@ -86,7 +125,7 @@ function part(value: string): string {
   if (value === "") return "%00";
   const escaped = value.replace(/%/g, "%25").replace(/\//g, "%2F");
   if (escaped.length <= KEY_PART_LIMIT) return escaped;
-  return `${escaped.slice(0, KEY_PART_LIMIT - 9)}~${fingerprint(value)}`;
+  return `${cut(escaped, KEY_PART_LIMIT - 9)}~${fingerprint(value)}`;
 }
 
 /**
@@ -107,7 +146,7 @@ function distinct(keys: readonly string[]): string[] {
 }
 
 function clampLabel(label: string): string {
-  return label.length > LABEL_LIMIT ? `${label.slice(0, LABEL_LIMIT - 1)}…` : label;
+  return label.length > LABEL_LIMIT ? `${cut(label, LABEL_LIMIT - 1)}…` : label;
 }
 
 function mark(label: string, current: boolean | undefined): string {
@@ -164,6 +203,12 @@ interface Built {
   items: TreeNode[];
   hiddenSpecs: number;
   open: Set<string>;
+}
+
+/** What the Tree is given and Orca measures: the items and the `expanded` keys (every group, plus the open specs), in UTF-8 bytes of JSON. */
+function treeBytes(built: Built): number {
+  const expanded = [...built.items.map((group) => group.key), ...built.open];
+  return utf8Length(JSON.stringify(built.items)) + utf8Length(JSON.stringify(expanded));
 }
 
 /** Items a spec costs against the budget: itself, plus its artifacts when expanded. */
@@ -259,8 +304,28 @@ function build(
  * group ends in a disabled `… N more specs not shown` note; `clipped` and `hiddenSpecs` say so.
  */
 export function buildTree(snapshot: SpecsListResponse, expanded: ReadonlySet<string> = new Set()): TreeResult {
-  const { items, hiddenSpecs, open } = build(snapshot, (key) => expanded.has(key), MAX_TREE_ITEMS, () => undefined);
-  return { items, clipped: hiddenSpecs > 0, hiddenSpecs, open };
+  const isOpen = (key: string) => expanded.has(key);
+  const draw = (limit: number) => build(snapshot, isOpen, limit, () => undefined);
+  let built = draw(MAX_TREE_ITEMS);
+  if (treeBytes(built) > MAX_TREE_BYTES) {
+    // Too many bytes for the item count: look for the largest item limit whose tree fits. A bigger
+    // limit never draws less, so the size only grows with it; the cut is still the fair, tail-first
+    // one (each group keeps the head of its list; an open spec that no longer fits closes first).
+    let fits: Built | undefined;
+    let lo = 0;
+    let hi = MAX_TREE_ITEMS - 1;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      const attempt = draw(mid);
+      if (treeBytes(attempt) <= MAX_TREE_BYTES) {
+        lo = mid;
+        fits = attempt;
+      } else hi = mid - 1;
+    }
+    // `lo` is 0 when nothing but the group rows fits: that is as small as the tree gets.
+    built = lo === 0 ? draw(0) : fits!;
+  }
+  return { items: built.items, clipped: built.hiddenSpecs > 0, hiddenSpecs: built.hiddenSpecs, open: built.open };
 }
 
 /**

@@ -49,7 +49,12 @@ describe("panel.check.ts scenarios, as Orca draws them", () => {
   before(function () {
     this.timeout(120000);
     if (!fs.existsSync(ORCA_CLI)) this.skip();
-    const r = spawnSync(ORCA_CLI, ["plugin", "check", pluginRoot, "--json"], { encoding: "utf8", timeout: 100000 });
+    const r = spawnSync(ORCA_CLI, ["plugin", "check", pluginRoot, "--json"], {
+      encoding: "utf8",
+      timeout: 100000,
+      // The report carries every scenario's whole tree (the two huge ones are ~0.5 MiB each); the 1 MiB default cuts it.
+      maxBuffer: 64 * 1024 * 1024,
+    });
     status = r.status;
     const parsed = JSON.parse(r.stdout) as { result: { panels: PanelResult[] } };
     byScenario = new Map(parsed.result.panels.map((p) => [p.scenario ?? "", p]));
@@ -76,7 +81,7 @@ describe("panel.check.ts scenarios, as Orca draws them", () => {
 
   it("reports exactly the scenarios the file defines, all clean", () => {
     expect([...byScenario.keys()].sort()).to.deep.equal(
-      ["empty", "huge", "list", "list after an Orca event", "remote", "remote out of focus", "restarted worker", "truncated", "unavailable"],
+      ["empty", "huge", "huge long titles", "list", "list after an Orca event", "remote", "remote out of focus", "restarted worker", "truncated", "unavailable"],
     );
     for (const [name, result] of byScenario) {
       expect(result.issues, `${name}: issues`).to.deep.equal([]);
@@ -131,6 +136,21 @@ describe("panel.check.ts scenarios, as Orca draws them", () => {
     const items = treeOf("huge");
     expect(countItems(items)).to.be.at.most(2000);
     expect(texts("huge")).to.include(CLIPPED_NOTICE);
+  });
+
+  it("huge long titles: under the item cap's reach but over Orca's byte cap, it is cut by size and drawn", () => {
+    // 3 x 800 specs with 200-character titles are ~1 MiB of data; the real parser refuses a tree over 512 KiB.
+    const items = treeOf("huge long titles");
+    expect(countItems(items)).to.be.at.most(2000);
+    expect(countItems(items)).to.be.greaterThan(500);
+    expect(Buffer.byteLength(JSON.stringify(items), "utf8")).to.be.below(512 * 1024);
+    expect(texts("huge long titles")).to.include(CLIPPED_NOTICE);
+    for (const g of items) {
+      const kids = g.children ?? [];
+      expect(kids.length).to.be.greaterThan(1);
+      expect(kids[kids.length - 1].label).to.match(/^… \d+ more specs not shown$/);
+    }
+    expect(get("huge long titles").summary.join("\n")).to.not.contain("Loading specs");
   });
 
   it("unavailable: the load failure is a message with a way to retry, not a spinner", () => {

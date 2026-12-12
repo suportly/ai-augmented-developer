@@ -1,6 +1,7 @@
 import { expect } from "chai";
 import {
   CLIPPED_NOTICE,
+  MAX_TREE_BYTES,
   MAX_TREE_ITEMS,
   TRUNCATED_NOTICE,
   buildTree,
@@ -8,6 +9,7 @@ import {
   type ViewState,
 } from "../../src/panelModel";
 import type { SpecRow, SpecsListResponse, WorktreeGroup } from "../../src/protocol";
+import { ORCA_MAX_TREE_BYTES, parserBytes, utf8 } from "./orcaMeter";
 
 // Synthetic data only. `viewState` is pure: no `orca` import, no I/O, input never mutated.
 
@@ -255,6 +257,25 @@ describe("viewState: tree and clipped", () => {
     const count = (items: readonly { children?: readonly unknown[] }[]): number =>
       items.reduce((n, it) => n + 1 + count((it.children ?? []) as never), 0);
     expect(count(state.tree.items)).to.be.at.most(MAX_TREE_ITEMS);
+  });
+
+  it("1900 rows with 200-character titles (under the item cap, over the byte cap) -> tree with the clipped warning", () => {
+    const wide = snapshot([
+      group({
+        specs: Array.from({ length: MAX_TREE_ITEMS }, (_, i) => {
+          const n = String(i).padStart(4, "0");
+          return row({ specDirName: `${n}-s`, specId: n, title: `${n} ${"x".repeat(195)}` });
+        }),
+      }),
+    ]);
+    const state = viewState(wide, undefined);
+    if (state.kind !== "tree") throw new Error(`expected tree, got ${state.kind}`);
+    expect(state.tree.clipped).to.equal(true);
+    expect(state.tree.hiddenSpecs).to.be.greaterThan(0);
+    expect(state.notices).to.deep.equal([CLIPPED_NOTICE]);
+    const expanded = state.tree.items.map((g) => g.key);
+    expect(utf8(JSON.stringify(state.tree.items)) + utf8(JSON.stringify(expanded))).to.be.at.most(MAX_TREE_BYTES);
+    expect(parserBytes(state.tree.items, expanded)).to.be.below(ORCA_MAX_TREE_BYTES);
   });
 
   it("3 x 360 specs, none open, fit the panel: tree without a warning", () => {

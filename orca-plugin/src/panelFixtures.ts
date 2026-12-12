@@ -89,5 +89,27 @@ export const huge: SpecsListResponse = {
   )
 }
 
+/**
+ * 3 worktrees x 800 specs with 200-character titles: 2403 items again, but here the BYTES are what
+ * Orca would refuse (~1 MiB against its 512 KiB), so the panel must cut by size and still draw.
+ */
+export const hugeLongTitles: SpecsListResponse = {
+  epoch: 'fixture-run',
+  rev: 1,
+  truncated: false,
+  groups: ['a', 'b', 'c'].map((id, gi) =>
+    group({
+      workspaceId: `ws-${id}`,
+      name: `demo-${id}`,
+      branch: `branch-${id}`,
+      current: gi === 0,
+      specs: Array.from({ length: 800 }, (_, i) => {
+        const n = String(i + 1).padStart(4, '0')
+        return row({ specDirName: `${n}-thing`, specId: n, title: `Thing ${n} ${'long title '.repeat(20)}`.slice(0, 200) })
+      })
+    })
+  )
+}
+
 /** The first answer of a worker that was just (re)started: its `rev` is back at 0 under a new epoch. */
 export const restarted: SpecsListResponse = { ...list, epoch: 'fixture-run-2', rev: 0 }
