@@ -32,7 +32,7 @@ export const list: SpecsListResponse = {
       workspaceId: 'ws-main',
       specs: [
         row({ specDirName: '0002-gadget', specId: '0002', title: 'Gadget', pipelineState: 'implementing', tasksDone: 3, tasksTotal: 5, openClarifications: 2 }),
-        row({ specDirName: '0001-widget', specId: '0001', title: 'Widget', pipelineState: 'complete', tasksDone: 4, tasksTotal: 4 })
+        row({ specDirName: '0001-widget', specId: '0001', title: 'Widget', status: 'implemented', pipelineState: 'complete', tasksDone: 4, tasksTotal: 4 })
       ]
     }),
     group({
@@ -41,7 +41,7 @@ export const list: SpecsListResponse = {
       branch: 'feature/0003-sprocket',
       current: true,
       specs: [
-        row({ specDirName: '0003-sprocket', specId: '0003', title: 'Sprocket', pipelineState: 'spec', hasPlan: false, hasTasks: false, current: true })
+        row({ specDirName: '0003-sprocket', specId: '0003', title: 'Sprocket', status: 'draft', pipelineState: 'spec', hasPlan: false, hasTasks: false, current: true })
       ]
     })
   ]

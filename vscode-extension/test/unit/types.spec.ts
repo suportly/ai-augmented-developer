@@ -46,6 +46,8 @@ function describeSpecStatus(s: SpecStatus): string {
       return 'I';
     case 'pr open':
       return 'P';
+    case 'merged':
+      return 'M';
     case 'unknown':
       return 'U';
     default:
@@ -103,6 +105,9 @@ describe('parser/types — SpecStatus exhaustiveness', () => {
   });
   it('maps "pr open"', () => {
     expect(describeSpecStatus('pr open')).to.equal('P');
+  });
+  it('maps "merged"', () => {
+    expect(describeSpecStatus('merged')).to.equal('M');
   });
   it('maps "unknown"', () => {
     expect(describeSpecStatus('unknown')).to.equal('U');

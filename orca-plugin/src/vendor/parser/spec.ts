@@ -30,7 +30,8 @@ export interface SpecHeaderFields {
 }
 
 const TITLE_PREFIX = '# Feature specification:';
-const BOLD_KEY_RE = /^\*\*([^*]+):\*\*\s*(.+?)\s*$/i;
+// The value is trimmed by the caller: `(.+?)\s*$` made two overlapping quantifiers, quadratic on long runs of spaces.
+const BOLD_KEY_RE = /^\*\*([^*]+):\*\*\s*(.+)$/i;
 const UTF8_BOM = '﻿';
 
 const STATUS_MAP: Record<string, SpecStatus> = {
@@ -39,7 +40,37 @@ const STATUS_MAP: Record<string, SpecStatus> = {
   approved: 'approved',
   implemented: 'implemented',
   'pr open': 'pr open',
+  merged: 'merged',
 };
+
+// A known value may be followed by a free-text suffix, but only when it is
+// set apart by ` — `, ` - ` or ` (`: `PR Open — #34`, `Merged — \`abc\` (v1)`.
+// Anything else after the value (`Approved by legal`, `Drafting`) is not a
+// status and stays `unknown`.
+// The value is already lowercased when this runs.
+const STATUS_SUFFIX_RE = new RegExp(
+  `^(${Object.keys(STATUS_MAP).join('|')})(?:\\s+[—-]\\s|\\s+\\()`,
+);
+
+// HTML comments the template leaves after the value (`Draft <!-- Draft | ... -->`).
+// A comment that is never closed drops the rest of the line. Two `indexOf` scans
+// keep it linear: a regex with a lazy `.*?` is quadratic on many `<!--` without `-->`.
+function stripHtmlComments(value: string): string {
+  let out = '';
+  let from = 0;
+  for (;;) {
+    const open = value.indexOf('<!--', from);
+    if (open === -1) {
+      return out + value.slice(from);
+    }
+    out += value.slice(from, open);
+    const close = value.indexOf('-->', open + 4);
+    if (close === -1) {
+      return out;
+    }
+    from = close + 3;
+  }
+}
 
 function stripBackticks(value: string): string {
   if (value.length >= 2 && value.startsWith('`') && value.endsWith('`')) {
@@ -52,10 +83,14 @@ function normaliseStatus(raw: string): {
   status: SpecStatus;
   parseError?: string;
 } {
-  const key = raw.trim().toLowerCase();
+  const key = stripBackticks(stripHtmlComments(raw).trim()).trim().toLowerCase();
   const mapped = STATUS_MAP[key];
   if (mapped !== undefined) {
     return { status: mapped };
+  }
+  const suffixed = STATUS_SUFFIX_RE.exec(key);
+  if (suffixed !== null) {
+    return { status: STATUS_MAP[suffixed[1]] };
   }
   return {
     status: 'unknown',

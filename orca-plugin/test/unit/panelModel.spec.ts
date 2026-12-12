@@ -125,19 +125,19 @@ describe("buildTree", () => {
     ]);
   });
 
-  it("describes a spec as `<pipeline> · <done>/<total> tasks · <n> open`", () => {
+  it("describes a spec as `<pipeline> · <done>/<total> tasks · <n> open · <status>`", () => {
     const tree = openTree(twoWorktrees());
     // Story 1 scenario 1 (state + "3/5") and scenario 2 (open clarifications).
-    expect(find(tree, "ws-main/0013-gadget").description).to.equal("implementing · 3/5 tasks · 2 open");
-    // No tasks yet: no counter. No open clarifications: no "open".
-    expect(find(tree, "ws-main/0012-sprocket").description).to.equal("spec");
+    expect(find(tree, "ws-main/0013-gadget").description).to.equal("implementing · 3/5 tasks · 2 open · approved");
+    // No tasks yet: no counter. No open clarifications: no "open". The status always closes the line.
+    expect(find(tree, "ws-main/0012-sprocket").description).to.equal("spec · draft");
   });
 
   it("omits `open` when there are no open clarifications and keeps the counter", () => {
     const tree = openTree(
       snapshot([group({ specs: [row({ tasksDone: 1, tasksTotal: 4, pipelineState: "implementing" })] })]),
     );
-    expect(find(tree, "ws-main/0002-widget").description).to.equal("implementing · 1/4 tasks");
+    expect(find(tree, "ws-main/0002-widget").description).to.equal("implementing · 1/4 tasks · approved");
   });
 
   it("shows `open` without a counter when there are clarifications but no tasks", () => {
@@ -148,7 +148,7 @@ describe("buildTree", () => {
         }),
       ]),
     );
-    expect(find(tree, "ws-main/0002-widget").description).to.equal("spec · 1 open");
+    expect(find(tree, "ws-main/0002-widget").description).to.equal("spec · 1 open · approved");
   });
 
   it("always lists spec.md, and plan.md / tasks.md only when they exist", () => {
@@ -204,6 +204,42 @@ describe("buildTree", () => {
       // The only raw `/` left are the separators: group, spec, artifact.
       expect(key.split("/").length).to.be.at.most(3);
     }
+  });
+
+  it("shows every known status after the pipeline state, the progress and the open count", () => {
+    for (const status of ["draft", "in review", "approved", "implemented", "pr open", "merged"] as const) {
+      const tree = openTree(
+        snapshot([group({ specs: [row({ status, pipelineState: "implementing", tasksDone: 2, tasksTotal: 6, openClarifications: 1 })] })]),
+      );
+      expect(find(tree, "ws-main/0002-widget").description, status).to.equal(`implementing · 2/6 tasks · 1 open · ${status}`);
+    }
+  });
+
+  it("shows the status alone after the pipeline state when there is no progress and nothing open", () => {
+    const tree = openTree(snapshot([group({ specs: [row({ status: "pr open", pipelineState: "complete", tasksTotal: 0 })] })]));
+    expect(find(tree, "ws-main/0002-widget").description).to.equal("complete · pr open");
+  });
+
+  it("does not repeat `unknown` for an unreadable status, and never names a known one as unknown", () => {
+    const tree = openTree(
+      snapshot([
+        group({
+          specs: [
+            row({ specDirName: "0003-a", status: "unknown", pipelineState: "spec", tasksTotal: 0, parseError: "bad" }),
+            row({ specDirName: "0004-b", status: "draft", pipelineState: "spec", tasksTotal: 0 }),
+          ],
+        }),
+      ]),
+    );
+    expect(find(tree, "ws-main/0003-a").description).to.equal("spec · unknown status (bad)");
+    expect(find(tree, "ws-main/0004-b").description).to.not.contain("unknown");
+  });
+
+  it("keeps labels and keys free of the status", () => {
+    const tree = openTree(snapshot([group({ specs: [row({ status: "implemented" })] })]));
+    const spec = find(tree, "ws-main/0002-widget");
+    expect(spec.label).to.equal("0002 — Widget");
+    expect(spec.key).to.equal("ws-main/0002-widget");
   });
 
   it("shows a short parseError as the description of an unknown spec", () => {

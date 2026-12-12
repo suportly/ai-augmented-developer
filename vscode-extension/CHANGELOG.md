@@ -4,6 +4,12 @@ All notable changes to the **aiadev Spec Explorer** extension are documented in 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- `parser/spec.ts` now reads the `**Status:**` value the way the repository's own specs write it: an HTML comment after the value (`Draft <!-- Draft | In review | ... -->`, the default of `templates/spec-template.md`) is ignored, and a known value may be followed by a suffix set apart by ` — `, ` - ` or ` (` (`PR Open — #34`, `Merged — \`ed0554f\` (v0.19.0)`). Free text that does not start with a known value stays `unknown`. `Merged` is now a known `SpecStatus` (shown as `Merged`). Before, 24 of the 36 specs of this repository showed `Unknown`. Values that already parsed are unchanged.
+
 ## [0.0.12] - 2026-07-08
 
 ### Fixed

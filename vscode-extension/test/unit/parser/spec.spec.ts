@@ -189,4 +189,150 @@ describe('parseSpec', () => {
     expect(prOpen.status).to.equal('pr open');
     expect(prOpen.parseError).to.equal(undefined);
   });
+  describe('tolerant Status value (comment and suffix)', () => {
+    const withStatus = (line: string): string =>
+      ['# Feature specification: Tolerant', '', line, '**Spec ID:** 0001', '', '---'].join('\n');
+
+    it('parses the real **Status:** line of templates/spec-template.md as draft', () => {
+      const template = readFileSync(
+        join(__dirname, '..', '..', '..', '..', 'templates', 'spec-template.md'),
+        'utf8',
+      );
+      const result = parseSpec(template);
+
+      expect(result.status).to.equal('draft');
+      expect(result.parseError).to.equal(undefined);
+    });
+
+    const accepted: Array<[string, string, string]> = [
+      ['template comment', '**Status:** Draft <!-- Draft | In review | Approved | Implemented -->', 'draft'],
+      ['comment, no space before it', '**Status:** Draft<!-- x -->', 'draft'],
+      ['comment with extra spaces', '**Status:**   Approved   <!-- a | b -->   ', 'approved'],
+      ['comment on a multi-word value', '**Status:** In review <!-- Draft | In review -->', 'in review'],
+      ['backticked value then comment', '**Status:** `Implemented` <!-- Draft | Implemented -->', 'implemented'],
+      ['a comment body that starts with the closing arrow', '**Status:** Draft <!--> -->', 'draft'],
+      ['unterminated comment', '**Status:** Draft <!-- Draft | In review', 'draft'],
+      ['suffix after an em dash', '**Status:** PR Open — #34', 'pr open'],
+      ['suffix after a hyphen', '**Status:** Approved - waiting on review', 'approved'],
+      ['suffix after a parenthesis', '**Status:** Implemented (v0.19.0)', 'implemented'],
+      ['real 0014 line: Merged, dash suffix and comment', '**Status:** Merged — `ed0554f` (v0.19.0) <!-- Draft | In review | Approved | Implemented | PR Open | Merged -->', 'merged'],
+      ['real 0023 line: Merged, PR suffix and comment', '**Status:** Merged — `8571f69` (PR #56) <!-- Draft | In review | Approved | Implemented | Merged -->', 'merged'],
+      ['real 0013 line: PR Open suffix', '**Status:** PR Open — #34', 'pr open'],
+      ['real 0030 line: Approved and comment', '**Status:** Approved <!-- Draft | In review | Approved | Implemented -->', 'approved'],
+      ['suffix and comment together', '**Status:** In review — round 2 <!-- note -->', 'in review'],
+      ['upper case value with suffix', '**Status:** DRAFT — rascunho', 'draft'],
+      ['plain Merged', '**Status:** Merged', 'merged'],
+    ];
+
+    for (const [label, line, expected] of accepted) {
+      it(`reads ${label} as ${expected}`, () => {
+        const result = parseSpec(withStatus(line));
+
+        expect(result.status).to.equal(expected);
+        expect(result.parseError).to.equal(undefined);
+      });
+    }
+
+    const rejected: Array<[string, string]> = [
+      ['free text without a known value at the start', '**Status:** waiting for Approved from legal'],
+      ['a known word glued to other letters', '**Status:** Drafting'],
+      ['a known word followed by plain words', '**Status:** Approved by the team'],
+      ['a dash without the spaces', '**Status:** Draft-ish'],
+      ['a known value only inside the comment', '**Status:** <!-- Draft -->'],
+      ['text between two comments, which is not a valid suffix', '**Status:** Draft <!-- a --> texto <!-- b -->'],
+      ['a hyphen glued to the next word', '**Status:** Approved -x'],
+      ['an em dash glued to the next word', '**Status:** Approved —x'],
+      ['a known value in the middle of the text, followed by a dash', '**Status:** waiting on Approved — legal'],
+      ['a known value only inside the suffix', '**Status:** Bogus — Draft'],
+      ['an empty value after the comment is removed', '**Status:**    <!-- Draft | In review -->'],
+    ];
+
+    for (const [label, line] of rejected) {
+      it(`keeps unknown for ${label}`, () => {
+        const result = parseSpec(withStatus(line));
+
+        expect(result.status).to.equal('unknown');
+        expect(result.parseError).to.match(/^Unrecognised Status value: "/);
+      });
+    }
+
+    it('keeps the original text of the value in the parseError', () => {
+      const result = parseSpec(withStatus('**Status:** Bogus <!-- Draft -->'));
+
+      expect(result.status).to.equal('unknown');
+      expect(result.parseError).to.match(/Bogus/);
+    });
+
+    it('does not touch the other header values', () => {
+      const result = parseSpec(
+        [
+          '# Feature specification: Others',
+          '',
+          '**Branch:** `feature/x`',
+          '**Status:** Draft <!-- Draft | In review -->',
+          '**Spec ID:** 0007',
+          '**Language:** pt-BR',
+          '',
+          '---',
+        ].join('\n'),
+      );
+
+      expect(result.status).to.equal('draft');
+      expect(result.branch).to.equal('feature/x');
+      expect(result.specId).to.equal('0007');
+      expect(result.language).to.equal('pt-BR');
+    });
+  });
+  describe('hostile Status lines stay linear', () => {
+    const BUDGET_MS = 200;
+    const timed = (line: string): { ms: number; status: string } => {
+      const source = ['# Feature specification: Perf', '', line, '', '---'].join('\n');
+      const start = process.hrtime.bigint();
+      const result = parseSpec(source);
+      return { ms: Number(process.hrtime.bigint() - start) / 1e6, status: result.status };
+    };
+
+    it('250 thousand unclosed comment openers (1 MB) parse in well under a second', () => {
+      const { ms, status } = timed('**Status:** ' + '<!--'.repeat(250_000));
+      expect(status).to.equal('unknown');
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a known value followed by one unclosed 1 MB comment is still that value', () => {
+      const { ms, status } = timed('**Status:** Draft <!-- ' + 'a'.repeat(1_000_000));
+      expect(status).to.equal('draft');
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a known value followed by 250 thousand unclosed openers is still that value', () => {
+      const { ms, status } = timed('**Status:** Draft ' + '<!--'.repeat(250_000));
+      expect(status).to.equal('draft');
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a 1 MB run of closed comments parses in well under a second', () => {
+      const { ms, status } = timed('**Status:** Draft ' + '<!-- a -->'.repeat(100_000));
+      expect(status).to.equal('draft');
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a long run of spaces between the value and a stray character parses in well under a second', () => {
+      const { ms, status } = timed('**Status:** Approved' + ' '.repeat(100_000) + 'x');
+      expect(status).to.equal('unknown');
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('a long run of spaces after the colon parses in well under a second', () => {
+      const { ms, status } = timed('**Status:**' + ' '.repeat(1_000_000));
+      expect(status).to.equal('unknown');
+      expect(ms).to.be.lessThan(BUDGET_MS);
+    });
+
+    it('removes every closed comment, in order, and keeps the text between them', () => {
+      const result = parseSpec(
+        ['# Feature specification: Loop', '', '**Status:** <!-- a --> Draft <!-- b --> — nota <!-- c -->', '', '---'].join('\n'),
+      );
+      expect(result.status).to.equal('draft');
+    });
+  });
 });

@@ -133,9 +133,11 @@ function shortError(message: string): string {
 }
 
 /**
- * `implementing · 3/5 tasks · 2 open`: counter only with tasks, `open` only when > 0. A spec whose
- * header could not be read keeps its pipeline state and progress and ends in
- * `unknown status (<short reason>)`.
+ * `implementing · 3/5 tasks · 2 open · approved`: counter only with tasks, `open` only when > 0, and
+ * the status always last. The panel is about 258 px wide and Orca cuts the description at its tail, so
+ * the pipeline state, the progress and the open count (what the person acts on) come first and the
+ * status, the least volatile part, takes the cut. A spec whose header could not be read keeps its
+ * pipeline state and progress and ends in `unknown status (<short reason>)`.
  */
 function specDescription(row: SpecRow): string {
   const parts: string[] = [row.pipelineState];
@@ -144,6 +146,8 @@ function specDescription(row: SpecRow): string {
   if (row.status === "unknown") {
     const reason = row.parseError ? shortError(row.parseError) : "";
     parts.push(reason ? `unknown status (${reason})` : "unknown status");
+  } else {
+    parts.push(row.status);
   }
   return parts.join(" · ");
 }

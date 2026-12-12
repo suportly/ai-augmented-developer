@@ -19,6 +19,7 @@ export type SpecStatus =
   | 'approved'
   | 'implemented'
   | 'pr open'
+  | 'merged'
   | 'unknown';
 
 export interface Task {

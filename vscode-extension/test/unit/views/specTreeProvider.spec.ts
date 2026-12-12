@@ -160,6 +160,7 @@ describe('SpecTreeProvider — SpecNode rendering (T015)', () => {
       ['approved', 'Approved'],
       ['implemented', 'Implemented'],
       ['pr open', 'PR Open'],
+      ['merged', 'Merged'],
       ['unknown', 'Unknown'],
     ];
 
@@ -796,6 +797,7 @@ describe('SpecTreeProvider — Pipeline-state badge on SpecNode (T022)', () => {
       ['approved', 'Approved'],
       ['implemented', 'Implemented'],
       ['pr open', 'PR Open'],
+      ['merged', 'Merged'],
       ['unknown', 'Unknown'],
     ];
 

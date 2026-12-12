@@ -91,7 +91,9 @@ describe("panel.check.ts scenarios, as Orca draws them", () => {
     expect(items.map((g) => g.label)).to.deep.equal(["demo · main", "● demo-feature · feature/0003-sprocket"]);
     expect(items.map((g) => (g.children ?? []).length)).to.deep.equal([2, 1]);
     expect(items[1].children![0].label).to.equal("● 0003 — Sprocket");
-    expect(items[0].children![0].description).to.equal("implementing · 3/5 tasks · 2 open");
+    expect(items[0].children![0].description).to.equal("implementing · 3/5 tasks · 2 open · approved");
+    expect(items[0].children![1].description).to.equal("complete · 4/4 tasks · implemented");
+    expect(items[1].children![0].description).to.equal("spec · draft");
     expect(get("list").summary.join("\n")).to.not.contain("Loading specs");
   });
 
