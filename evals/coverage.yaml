@@ -1,0 +1,38 @@
+# Coverage map of the behaviour evals (spec 0038, Story 3; ADR-13, ADR-14).
+#
+# This file is ours, not part of the `claude plugin eval` case format: the
+# agent ignores it. `scripts/evals_check.py` (T018) reads it to bind each case
+# to the files whose text it exercises.
+#
+# Shape:
+#   cases:
+#     <case-dir-name>:        # must match a directory under evals/ (and vice versa)
+#       covers: [<repo-relative path>, ...]   # files that exist; editing any of
+#                                             # them invalidates the recorded run
+#       min_k: <int>          # minimum passing runs the recorded result must show
+#
+# `covers` stays minimal: the one SKILL.md or agent file the case exercises,
+# plus a shared reference only when the behaviour really depends on it. The
+# hash in evals/record.json is computed over these files plus the case files.
+#
+# `min_k` starts at 3 and is recalibrated after the first recorded run
+# (ADR-15: observed k minus 1, never below 3 of 5).
+cases:
+  trigger-specify:
+    covers: [skills/specify/SKILL.md]
+    min_k: 3
+  trigger-plan:
+    covers: [skills/plan/SKILL.md]
+    min_k: 3
+  trigger-tasks:
+    covers: [skills/tasks/SKILL.md]
+    min_k: 3
+  trigger-implement:
+    covers: [skills/implement/SKILL.md]
+    min_k: 3
+  defect-spec-contradiction:
+    covers: [agents/spec-document-reviewer.md]
+    min_k: 3
+  defect-weakened-test:
+    covers: [agents/code-reviewer.md]
+    min_k: 3

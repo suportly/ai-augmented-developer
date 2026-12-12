@@ -37,3 +37,6 @@ vscode-extension/.vscode-test/
 orca-plugin/node_modules/
 orca-plugin/.orca/
 *.vsix
+
+# Eval run output (claude plugin eval writes here); the versioned record is evals/record.json
+evals/results/

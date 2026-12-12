@@ -299,7 +299,7 @@
 
 ### T017 — Casos de eval e mapa de cobertura
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - create: `evals/coverage.yaml`
