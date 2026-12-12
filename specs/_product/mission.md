@@ -12,7 +12,7 @@ O AI-Augmented Developer existe para dar aos agentes de código um fluxo complet
 <!-- section: For whom -->
 ## For whom
 
-- Desenvolvedores que usam agentes de código em Claude Code, Cursor, Codex, OpenCode ou Gemini CLI (README.md:3, README.md:36-37; público "Developers" em pyproject.toml:16).
+- Desenvolvedores que usam agentes de código em Claude Code, Cursor, Codex, OpenCode, Gemini CLI ou Antigravity CLI (README.md:3, README.md:36-37; público "Developers" em pyproject.toml:16).
 - Tech leads que acompanham a saúde das features pelo rastro de auditoria (`aiadev metrics`, "the indicators a tech lead actually needs", README.md:164-165).
 - Agentes LLM que invocam as skills do pipeline programaticamente, pela biblioteca Python ou pelo servidor MCP (README.md:234, README.md:276).
 - Autores de presets de terceiros, distribuídos como extensões (README.md:88-90).

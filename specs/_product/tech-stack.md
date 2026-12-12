@@ -44,7 +44,7 @@ Não há `AGENTS.md` com bloco `aiadev:auto-stack` na raiz; a lista abaixo vem d
 ### `AGENTS.md` como arquivo de agente canônico
 
 - **Choice:** `aiadev sync` gera um único `AGENTS.md` na raiz; `CLAUDE.md`/`GEMINI.md` viram ponteiros de ~3 linhas (README.md:148-152).
-- **Why:** para que as cinco plataformas não possam mais divergir silenciosamente (README.md:152-153).
+- **Why:** para que as seis plataformas não possam mais divergir silenciosamente (README.md:169-170; o sexto alvo, Antigravity CLI, entrou pela spec 0038).
 - **Rejected alternatives:** duplicar o conteúdo gerado em cada arquivo de plataforma (README.md:151-152).
 
 ### Manifestos de plugin gerados, não editados à mão
