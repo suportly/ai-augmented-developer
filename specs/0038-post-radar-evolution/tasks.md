@@ -338,13 +338,13 @@
 - **Spec scenarios:** Story 3 scenario 1, scenario 5
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason (arquivo novo), com o comando do agente substituído por um executável falso: saída JSON completa gera `evals/record.json` com, por caso, k, n, mínimo, data, versão do agente e hash; `--runs` menor que 5 é recusado; comando ausente, versão sem `plugin eval`, saída diferente de 0 ou saída 2 (teto de custo) encerram com erro, dizem o que falta e deixam o registro anterior intacto; a linha de comando montada contém `--runs`, `--ablation none`, `--trust-plugin`, `--allow-tools`, `--max-cost-usd` e `--json`.
-  - [ ] Minimum implementation makes the test pass (ADR-14): escrita atômica do registro; os nomes dos campos lidos do JSON do agente são conferidos contra uma amostra real guardada em `tests/fixtures/`.
+  - [ ] Minimum implementation makes the test pass (ADR-14): escrita atômica do registro; os nomes dos campos lidos do JSON do agente são conferidos contra uma amostra guardada em `tests/fixtures/`, montada a partir da documentação oficial do formato e marcada como tal; a amostra real só existe depois de uma execução paga e substitui esta em T023.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(evals): T019 evals_record sem registro parcial`.
 
 ### T020 — Job de CI para o registro de evals
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T018
 - **Files:**
   - modify: `.github/workflows/validate.yml`
@@ -402,6 +402,7 @@
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason: `python scripts/evals_check.py --check` sai com 0 no repositório real (hoje falha porque não há registro).
   - [ ] Minimum implementation makes the test pass: `python scripts/evals_record.py` com n = 5; o `min_k` de cada caso passa a ser o k observado menos 1, nunca abaixo de 3; caso que observar 2 de 5 ou menos é corrigido e regravado, ou retirado junto com a sua entrada, antes do commit (ADR-15).
+  - [ ] A saída JSON real da primeira gravação substitui a amostra montada da documentação em `tests/fixtures/` (T019), e os nomes de campo lidos por `evals_record.py` são corrigidos se diferirem.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(evals): T023 primeira gravação do registro`.
 - **Notes:** consome uso pago do agente na máquina do mantenedor. O `implement` informa o teto de custo configurado e só roda depois do aceite explícito do mantenedor.

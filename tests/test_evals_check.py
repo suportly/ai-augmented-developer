@@ -7,6 +7,7 @@ vice-versa), que cada entrada declara ``covers`` (caminhos existentes) e um
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import yaml
@@ -479,3 +480,137 @@ def test_boolean_count_in_record_is_rejected(ec, repo, capsys, field) -> None:
     assert '"%s": true' % field in (repo / "evals/record.json").read_text(encoding="utf-8")
     code, out = _run(ec, repo, capsys)
     assert code == 1 and out.startswith("FAIL record:") and "case-a" in out, out
+
+
+# --- CI wiring: .github/workflows/validate.yml (T020) -------------------------
+
+WORKFLOW = ROOT / ".github" / "workflows" / "validate.yml"
+
+# A `run:` line is flagged when it holds the standalone word `claude` (not part
+# of a path such as `.claude/`, `skills/claude-x` or a longer word), any
+# `claude-code`, or any `@anthropic-ai/` package. Whole-line `#` comments are
+# dropped before matching (see `_run_commands`).
+_CLAUDE_RUN = re.compile(r"(?<![\w./-])claude(?![\w-])|claude-code|@anthropic-ai/")
+# A `uses:` value is flagged when it names claude or anthropic anywhere.
+_CLAUDE_USES = re.compile(r"claude|anthropic", re.IGNORECASE)
+
+
+def _workflow() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def _steps(job: dict) -> list[dict]:
+    return job.get("steps", [])
+
+
+def _run_commands(workflow: dict) -> list[str]:
+    """Every shell command line of every `run:` in the workflow."""
+    lines: list[str] = []
+    for job in workflow["jobs"].values():
+        for step in _steps(job):
+            for raw in str(step.get("run", "")).splitlines():
+                line = raw.strip()
+                if line and not line.startswith("#"):
+                    lines.append(line)
+    return lines
+
+
+def test_workflow_has_evals_record_check_job_running_the_check() -> None:
+    jobs = _workflow()["jobs"]
+    assert "evals-record-check" in jobs, "validate.yml needs an evals-record-check job"
+    runs = [str(s.get("run", "")).strip() for s in _steps(jobs["evals-record-check"])]
+    assert "python scripts/evals_check.py --check" in runs, runs
+    uses = [s.get("uses", "") for s in _steps(jobs["evals-record-check"])]
+    assert any(u.startswith("actions/checkout@") for u in uses), uses
+
+
+def test_evals_job_installs_pyyaml_and_does_not_hide_a_missing_record() -> None:
+    job = _workflow()["jobs"]["evals-record-check"]
+    assert any("pyyaml" in str(s.get("run", "")).lower() for s in _steps(job)), (
+        "the job must install pyyaml, the script's only dependency"
+    )
+    assert "continue-on-error" not in job and "if" not in job
+    for step in _steps(job):
+        assert "continue-on-error" not in step and "if" not in step, step
+
+
+def _flags_run_line(line: str) -> bool:
+    return bool(_CLAUDE_RUN.search(line))
+
+
+def _flags_uses(uses: str) -> bool:
+    return bool(_CLAUDE_USES.search(uses))
+
+
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_no_workflow_step_invokes_claude(path) -> None:
+    """Rule: no `run:` line mentions the claude CLI / claude-code / @anthropic-ai; no `uses:` is a claude/anthropic action."""
+    wf = yaml.safe_load(path.read_text(encoding="utf-8"))
+    offenders = [ln for ln in _run_commands(wf) if _flags_run_line(ln)]
+    assert not offenders, offenders
+    for job in wf["jobs"].values():
+        for step in _steps(job):
+            assert not _flags_uses(str(step.get("uses", ""))), step
+
+
+def test_workflow_glob_finds_the_known_workflows() -> None:
+    assert "validate.yml" in {p.name for p in WORKFLOWS}
+
+
+@pytest.mark.parametrize(
+    "line, expected",
+    [
+        ("claude plugin eval .", True),
+        ("pip install x && claude -p hi", True),
+        ("echo ok; claude --version", True),
+        ("cat f | claude", True),
+        ("npx @anthropic-ai/claude-code -p hi", True),
+        ("npm i -g @anthropic-ai/sdk", True),
+        ("npx claude -p x", True),
+        ("sudo claude", True),
+        ("time claude", True),
+        ("xargs claude", True),
+        ("bash -c 'claude -p x'", True),
+        ("if true; then claude -p x; fi", True),
+        ("pip install claude-code", True),
+        ("python scripts/evals_check.py --check", False),
+        ("ls .claude-plugin/plugin.json", False),
+        ("lychee --exclude-path .claude .", False),
+        ("cat .claude/settings.json", False),
+        ("ls skills/claude-notes", False),
+        ("cat skills/claude/SKILL.md", False),
+    ],
+)
+def test_claude_run_matcher_distinguishes_invocations_from_paths(line, expected) -> None:
+    assert _flags_run_line(line) is expected
+
+
+@pytest.mark.parametrize(
+    "uses, expected",
+    [
+        ("anthropics/claude-code-base-action@v1", True),
+        ("anthropics/claude-code-security-review@main", True),
+        ("anthropics/claude-code-action@v1", True),
+        ("Anthropics/Whatever@v1", True),
+        ("actions/checkout@v4", False),
+        ("lycheeverse/lychee-action@v2", False),
+    ],
+)
+def test_claude_uses_matcher(uses, expected) -> None:
+    assert _flags_uses(uses) is expected
+
+
+def test_comment_lines_in_run_blocks_are_ignored() -> None:
+    wf = {"jobs": {"j": {"steps": [{"run": "# claude -p x\necho ok\n  # npx claude\n"}]}}}
+    assert _run_commands(wf) == ["echo ok"]
+
+
+def test_link_job_excludes_the_frozen_spec_fixtures() -> None:
+    steps = _steps(_workflow()["jobs"]["links"])
+    args = " ".join(
+        str(s.get("with", {}).get("args", "")) for s in steps if "lychee" in s.get("uses", "")
+    )
+    assert "--exclude-path tests/fixtures/spec_lint" in args, args
