@@ -95,12 +95,32 @@ describe("orca-plugin README", () => {
     expect(flat).to.match(/`\*\*Status:\*\*`[^.]*`unknown`/);
   });
 
-  it("describes the focus side effect as expected, not as observed fact", () => {
+  it("describes the focus side effect as observed on a real Orca, with what the evidence does not show", () => {
     expect(flat).to.match(/not the focused (one|worktree)/i);
     expect(flat).to.match(/asks Orca to show that worktree/i);
-    expect(flat).to.match(/expected to move (Orca's|the Orca) focus/i);
-    expect(flat).to.match(/to be confirmed/i);
-    expect(flat).to.not.match(/\bmoves (Orca's|the Orca) focus\b/i);
+    // Confirmed in T034 (evidence/commands.txt, open-nonfocused): say so, name the Orca version, and
+    // do not claim more than was captured (the editor tab was not captured).
+    expect(flat).to.match(/was observed on Orca 1\.4\.305/i);
+    expect(flat).to.match(/the focus moved to that worktree/i);
+    expect(flat).to.match(/editor tab itself/i);
+    expect(flat).to.not.match(/to be confirmed/i);
+    expect(flat).to.not.match(/expected to move/i);
+  });
+
+  it("quotes what Orca's approval prompt says about workspace:write and says what the plugin actually calls", () => {
+    // The wording the person sees in `orca plugin validate` (evidence/commands.txt). The prompt is much
+    // wider than the use of the capability, so the README must not describe it as narrower than it is.
+    expect(flat).to.include(
+      "Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands",
+    );
+    expect(explanationFor("workspace:write")).to.match(/open-workspace and open-file-in-editor/i);
+    expect(explanationFor("workspace:write")).to.match(/does not rename or hide anything/i);
+  });
+
+  it("says the catalog install was not exercised and that the release entry is a manual step after the merge", () => {
+    expect(flat).to.match(/installing from the catalog has not been exercised/i);
+    expect(flat).to.include("docs/RELEASING.md");
+    expect(flat).to.match(/orca plugin dev load orca-plugin/);
   });
 
   it("states that the plugin uses no network and never writes to the repository", () => {

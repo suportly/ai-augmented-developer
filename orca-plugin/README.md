@@ -13,7 +13,7 @@ A panel for [Orca](https://github.com/stablyai/orca) that shows the state of the
 
 There is no release yet: the manifest version is `0.0.0` (Unreleased), and the catalog entry in this repository has no pinned release. Installing from the catalog becomes available once the first release is published.
 
-Until then, load the plugin for local development from a clone of the repository with `orca plugin dev load orca-plugin`. Orca shows the requested capabilities and you approve them (see Access below).
+Until then, load the plugin for local development from a clone of the repository with `orca plugin dev load orca-plugin`. Orca shows the requested capabilities and you approve them (see Access below). This is the route the panel was verified with (together with `orca plugin validate`, `check`, `test` and `shot`); installing from the catalog has not been exercised, and the release entry the catalog needs is added by hand after the merge (`docs/RELEASING.md`, "Releasing the Orca plugin").
 
 Once a release exists, the catalog route is Settings > Plugins > Add plugin > Catalog sources, with Git URL `https://github.com/suportly/ai-augmented-developer` and Git ref `main` (per the Orca UI strings, not yet exercised end to end).
 
@@ -24,7 +24,7 @@ The plugin lives in the `orca-plugin` folder of that repository. It needs Orca 1
 The plugin runs as a trusted worker: a Node process that runs as your user and reads files on your disk, so Orca asks for full-access approval at install time. It requests exactly these capabilities:
 
 - `workspace:read`: to list the worktrees of the focused project and read which one is in focus (the workspace context).
-- `workspace:write`: because Orca requires it for opening a file in the editor and for showing the worktree you clicked.
+- `workspace:write`: because Orca requires it for opening a file in the editor and for showing the worktree you clicked. Orca's approval prompt describes this access much more broadly, as "Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands". The plugin only calls Orca's open-workspace and open-file-in-editor methods; it does not rename or hide anything, focus a terminal or run a command, but the permission itself would allow it.
 
 It uses no network and never writes to your repository. It does not send anything to a terminal or launch agents. It does not log the content of your specs.
 
@@ -34,11 +34,11 @@ It uses no network and never writes to your repository. It does not send anythin
 - Read-only: the panel does not edit specs or run skills.
 - Opening a file does not jump to a line: Orca's editor API takes only a path.
 - Windows is not tested; it was developed and measured on macOS. Path handling on Windows and file watching on Linux are unverified.
-- A spec whose `**Status:**` value is outside the known vocabulary (`draft`, `in review`, `approved`, `implemented`, `pr open`) is shown with the status `unknown`. This follows the VS Code extension on purpose, so both clients agree.
+- A spec whose `**Status:**` value is outside the known vocabulary (`draft`, `in review`, `approved`, `implemented`, `pr open`, `merged`) is shown with the status `unknown`. A known value followed by an HTML comment or by a suffix after ` — `, ` - ` or ` (` (for example `PR Open — #34`) counts as that value. This follows the VS Code extension on purpose, so both clients agree.
 
 ## Side effect to know about
 
-When you open an artifact of a worktree that is not the focused one, the plugin asks Orca to show that worktree before opening the file. This is expected to move Orca's focus to that worktree, as if you had clicked it in the sidebar (to be confirmed on a real second worktree). Opening an artifact of the focused worktree only opens the editor tab.
+When you open an artifact of a worktree that is not the focused one, the plugin asks Orca to show that worktree before opening the file. This was observed on Orca 1.4.305 with a second worktree of the same project: the focus moved to that worktree, as if you had clicked it in the sidebar, and the list neither reordered nor lost any group. What was not captured is the editor tab itself; the evidence is Orca's answer to the open request and the change of the "current" mark (`specs/0037-orca-spec-explorer/evidence/commands.txt`). Opening an artifact of the focused worktree only opens the editor tab.
 
 ## Development
 

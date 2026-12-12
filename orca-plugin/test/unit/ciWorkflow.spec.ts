@@ -181,13 +181,14 @@ describe("orca-plugin CI workflow", () => {
     expect(step?.["continue-on-error"], "continue-on-error do plugin").to.not.equal(true);
   });
 
-  it("valida a raiz do catálogo (repo/) com validate:plugin, sem bloquear até a T032 (documentado)", () => {
+  it("valida a raiz do catálogo (repo/) com validate:plugin, sem bloquear enquanto a entrada de release é o passo manual pós-merge", () => {
     const step = validateJob().steps.find((s) => s.run === CATALOG_RUN);
     expect(step, "passo validate:plugin sobre a raiz do catálogo").to.not.equal(undefined);
-    // Root validation exits non-zero ("plugins[0]: releases: is required") until T032 adds the release.
+    // Root validation exits non-zero ("plugins[0]: releases: is required") until the release entry is
+    // added by hand after the merge (docs/RELEASING.md). The assertions below read the step itself (its
+    // flag and its name), not the comments around it.
     expect(step?.["continue-on-error"], "continue-on-error do catálogo").to.equal(true);
-    expect(raw).to.match(/T032/);
-    expect(raw).to.match(/releases: is required/);
+    expect(step?.name ?? "", "nome do passo do catálogo").to.include("docs/RELEASING.md");
     // validate:plugin exits 1; exit 2 belongs to the `orca plugin validate` CLI.
     expect(raw).to.not.match(/exits 2/);
   });
