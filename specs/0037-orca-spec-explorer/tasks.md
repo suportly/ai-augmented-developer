@@ -298,7 +298,7 @@
 
 ### T035 — Endurecer o `WatchCoordinator` (itens herdados da T016–T018)
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T018
 - **Files:**
   - modify: `orca-plugin/src/specs/watch.ts`
@@ -324,6 +324,7 @@
   - [ ] Minimum implementation makes the test pass: `SpecsService` que reconstrói o conjunto de worktrees a partir de `resolveScope` a cada evento.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T019 serviço sincroniza worktrees por evento`.
+- **Notes:** Herdado das revisões da T035/T013: (1) passar `dirExists` ao `WatchCoordinator`; sem ele a volta para a raiz quando `specs` é apagado fica desligada; (2) `dirExists` precisa de tempo-limite curto: uma sonda que nunca resolve deixa `reopening` preso (retomada para) e acumula sondas; (3) `onReread` pode se sobrepor ao anterior se demorar mais de ~12 s (releitura forçada após 5 ticks pulados): o serviço tolera releituras concorrentes do mesmo worktree (a última a terminar não pode sobrescrever uma mais nova: usar contador por worktree); (4) `capResponse(response, maxBytes)` (T013) existe mas ninguém a chama: a montagem de `SpecsListResponse` no serviço deve usá-la com teto ~900 KiB.
 
 ### T020 — Serviço: troca de foco e de projeto
 
