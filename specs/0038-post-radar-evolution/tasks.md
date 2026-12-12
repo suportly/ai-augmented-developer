@@ -280,15 +280,18 @@
 
 ### T016 — Lint ligado ao preflight, com regressão sobre as fixtures
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T014, T015
 - **Files:**
   - modify: `src/aiadev/preflight.py`
+  - modify: `src/aiadev/spec_lint.py`
+  - test: `tests/test_plan_lint.py`
   - test: `tests/test_preflight_spec_lint.py`
 - **Spec scenarios:** Story 2 scenario 1, scenario 2, scenario 3, scenario 4, scenario 7, scenario 8
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason (arquivo novo): `check("plan", ...)` devolve os aborts e avisos do lint da spec; `check("tasks", ...)` devolve os do plano; com `AIADEV_PREFLIGHT=warn` todo abort do lint vira aviso; as seis specs e os seis planos de `tests/fixtures/spec_lint/` produzem zero abort; `aiadev preflight plan --format json` traz os itens novos nas chaves já existentes (`message`, `would_abort`).
   - [ ] Minimum implementation makes the test pass: poucas linhas de chamada em `check`, sem lógica de lint dentro de `preflight.py`.
+  - [ ] Pendências das revisões de T014 e T015 fechadas aqui, com teste: um `team.toml` malformado vira item visível do preflight, não traceback; um Constitution Check sem nenhuma linha com Status gera abort (Story 2, cenário 4).
   - [ ] No other existing test regresses (`pytest tests/test_preflight*.py`); `aiadev preflight plan --feature 0038-post-radar-evolution` e `aiadev preflight tasks --feature 0038-post-radar-evolution` continuam saindo com 0.
   - [ ] Commit message: `feat(preflight): T016 lint de spec e de plano no preflight`.
 

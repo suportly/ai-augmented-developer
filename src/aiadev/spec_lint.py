@@ -630,12 +630,23 @@ def check_constitution_check(plan_text: str) -> list[PreflightIssue]:
 
     The Status and Article columns are found by their headers, not by position. A cell that is
     empty or still the template's ``PASS / FAIL / N/A`` is an abort naming the
-    article; any other text (``PASS (com task)``) passes. A missing section or a
-    table with no Status column is not reported here.
+    article; any other text (``PASS (com task)``) passes. A section with no
+    table row that has a Status cell is one abort (no article is marked). A
+    missing or empty section is not reported here (``check_plan_sections`` does).
     """
     body = _plan_section_bodies(plan_text).get(_CONSTITUTION_SECTION)
+    if body is None or not _normalise(body):  # an empty section is reported as such
+        return []
+    rows = _constitution_rows(body)
+    if not rows:
+        return [
+            PreflightIssue(
+                "pre-flight: plan.md Constitution check: no article is marked "
+                "(no table row with a Status cell); mark or justify each article"
+            )
+        ]
     issues: list[PreflightIssue] = []
-    for article, status in _constitution_rows(body or ""):
+    for article, status in rows:
         if not status:
             reason = "has an empty Status"
         elif status.replace(" ", "").casefold() == _TEMPLATE_STATUS:
@@ -677,3 +688,40 @@ def lint_spec(
         *check_stories_and_scenarios(spec_text),
         *check_vague_qualifiers(spec_text, vague_qualifiers),
     ]
+
+
+# --- preflight entry points (T016) -----------------------------------------
+
+
+def _template_text(name: str) -> str | None:
+    """Text of ``templates/<name>``, or ``None`` when it cannot be read."""
+    try:
+        return (paths.templates_dir() / name).read_text(encoding="utf-8")
+    except (paths.FrameworkNotFound, OSError, ValueError):
+        return None
+
+
+def preflight_spec_items(
+    spec_text: str, project_dir: Path | None = None
+) -> list[PreflightIssue]:
+    """Spec lint as ``preflight plan`` runs it: real template, project qualifiers.
+
+    A malformed ``team.toml`` or ``user.toml`` does not raise: it becomes one
+    non-abort item carrying the ``file:line`` message and saying the
+    vague-qualifier check was skipped; the other rules still run.
+    """
+    template = _template_text("spec-template.md")
+    try:
+        qualifiers = load_vague_qualifiers(project_dir)
+    except (ValueError, OSError) as exc:
+        return [
+            *check_required_sections(spec_text, template),
+            *check_stories_and_scenarios(spec_text),
+            _skipped(f"cannot read the project's lint configuration: {exc}"),
+        ]
+    return lint_spec(spec_text, template, qualifiers)
+
+
+def preflight_plan_items(plan_text: str) -> list[PreflightIssue]:
+    """Plan lint as ``preflight tasks`` runs it: against the real plan template."""
+    return lint_plan(plan_text, _template_text("plan-template.md"))

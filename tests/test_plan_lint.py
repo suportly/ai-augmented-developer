@@ -209,3 +209,50 @@ def test_frozen_fixture_plans_have_no_aborts(slug: str) -> None:
 
 def test_six_plan_fixtures_exist() -> None:
     assert len(SLUGS) == 6
+
+
+# --- Constitution check with no marked article (Story 2, scenario 4) ---------
+
+
+def test_section_with_no_table_aborts_saying_no_article_is_marked() -> None:
+    found = aborts(make_plan(Constitution_check="We follow the constitution."))
+    assert len(found) == 1
+    assert "Constitution check" in found[0] and "no article" in found[0]
+
+
+def test_table_with_header_only_aborts_saying_no_article_is_marked() -> None:
+    table = "| Article | Applies? | Status |\n|---|---|---|\n"
+    found = aborts(make_plan(Constitution_check=table))
+    assert len(found) == 1 and "no article" in found[0]
+
+
+def test_table_without_a_status_column_aborts_saying_no_article_is_marked() -> None:
+    table = "| Article | Applies? |\n|---|---|\n| I. Spec-first | Yes |\n"
+    found = aborts(make_plan(Constitution_check=table))
+    assert len(found) == 1 and "no article" in found[0]
+
+
+def test_plan_without_the_constitution_section_only_warns() -> None:
+    plan = make_plan(Constitution_check=None)
+    assert aborts(plan) == []
+    assert any("'Constitution check'" in m for m in warnings(plan))
+
+
+def test_marked_articles_do_not_trigger_the_no_article_abort() -> None:
+    assert not any("no article" in m for m in aborts(make_plan()))
+
+
+def test_no_real_plan_or_fixture_aborts_on_the_constitution_rule() -> None:
+    plans = [*FIXTURES.glob("*/plan.md"), *(ROOT / "specs").glob("*/plan.md")]
+    assert len(plans) >= 12
+    bad = {
+        p.relative_to(ROOT).as_posix(): aborts(p.read_text(encoding="utf-8"))
+        for p in plans
+        if any("no article" in m for m in aborts(p.read_text(encoding="utf-8")))
+    }
+    assert bad == {}
+
+
+def test_empty_constitution_section_is_reported_once_as_empty() -> None:
+    found = aborts(make_plan(Constitution_check=""))
+    assert len(found) == 1 and "is empty" in found[0]
