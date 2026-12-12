@@ -66,7 +66,7 @@ Como usuário, quero decidir o que entra no meu projeto, porque uma skill é ins
 **Acceptance scenarios**:
 
 1. Given uma skill recomendada, When o usuário ainda não confirmou, Then o agente não executa nenhum comando de instalação.
-2. Given que o usuário confirma, Then o agente mostra o comando de instalação, sem flag que pule a confirmação do instalador, e é o usuário quem o executa.
+2. Given uma skill recomendada, When o usuário confirma, Then o agente mostra o comando de instalação, sem flag que pule a confirmação do instalador, e é o usuário quem o executa.
 3. Given uma skill candidata, When o usuário vai instalar, Then o agente lê o `SKILL.md` dela e resume o que ela manda executar, sinalizando comandos de rede, escrita fora do projeto ou instalação de pacotes.
 
 ### Story 3 — Presente em todo preset sem estourar o orçamento (P1)

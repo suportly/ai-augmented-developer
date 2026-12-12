@@ -207,7 +207,7 @@
 
 ### T011 — Cenário sem When na spec 0032 e fixtures congeladas
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - modify: `specs/0032-find-skills/spec.md`
