@@ -20,7 +20,7 @@
 
 ### T001 — Sondar ids de workspace e o caminho de `editor.open`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - create: `specs/0037-orca-spec-explorer/research.md`
@@ -60,6 +60,7 @@
   - [ ] Minimum implementation makes the test pass: seis respostas registradas; para cada refutada, o ADR afetado (ADR-6 e ADR-8 em especial) é reescrito no `plan.md` com o novo desenho, e a versão do plano sobe para 2.
   - [ ] No other existing test regresses (`aiadev next` continua sem marcadores).
   - [ ] Commit message: `docs(orca-plugin): T003 decisão da spike`.
+- **Notes:** Herdado da revisão do `research.md` (T001/T002): (1) o `grep` do teste falhando deve ser sem distinção de maiúsculas (`grep -ci`), porque o `research.md` usa `CONFIRMADO`/`REFUTADO`; (2) decidir o comportamento do `artifact.open` em worktree que não é o do foco (`editor.open` não foi observado aí; opção: chamar `workspace.open` antes); (3) a T028 ganha um cenário de remontagem do painel (o módulo termina quando a aba fecha; `setup` assina de novo e busca `specs.list`); (4) pasta nova e `change` no `fs.watch` ficam para a T018; (5) eventos `workspace.created/removed` usam `workspaceListId` (T019).
 
 **Phase 1 — Base compartilhada**
 
