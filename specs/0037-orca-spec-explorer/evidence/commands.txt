@@ -62,3 +62,28 @@ latency-e2e: 492 ms (worst of 3: save tasks.md in the probe worktree -> specs.li
   both cases; no panel error was logged. The cause is not known. The unfocused or empty cases in other
   shots were the focus being on a project without `specs/` (the panel follows the focus). Treat the
   intermittent "Loading specs..." as an open item for the first use in a visible window.
+
+## Refresh after the parser, Tree-budget and linear-parser fixes (2026-12-12 17:18 -0300)
+
+panel.png above was recaptured with `orca plugin shot local.aiadev-spec-explorer --panel specs` (258x889, settled=True, errors=[], pendingRequests=0): titles are readable; the `specs.list` answer of the same moment has 36 specs and none with `unknown` status (draft 14, implemented 16, approved 1, merged 4, pr open 1), but the 258 px panel cuts the description so the status itself is rarely visible in the image; the focus was set on the worktree by `orca worktree activate` because it kept moving to other projects.
+$ orca plugin validate orca-plugin  -> exit 0
+<repo>/orca-plugin/orca-plugin.json: ok
+local.aiadev-spec-explorer 0.0.0 (trusted-worker)
+  Runs its own code in a separate Node.js process on the Orca host, with your user account’s access to that machine.
+  - Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change
+  - Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands
+  adds panels: Specs
+$ orca plugin check orca-plugin  -> exit 0
+<repo>/orca-plugin/orca-plugin.json: ok
+specs (src/panel.tsx, scenario "list"): rendered 1 element(s)
+  Tree "Specs": 2 top-level item(s)
+specs (src/panel.tsx, scenario "empty"): rendered 1 element(s)
+  EmptyState "No specs found under `specs/`"
+specs (src/panel.tsx, scenario "remote"): rendered 1 element(s)
+$ orca plugin test orca-plugin  -> exit 0
+(node:46227) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ asks for specs.list once on mount and draws the groups open and the specs closed (8.745625ms)
+✔ pressing a spec opens it, and its artifacts then show (1.575791ms)
+✔ toggling a spec opens and closes it (the open keys live in the panel) (1.146833ms)
+✔ pressing a leaf asks the worker to open it with the raw ids, and nothing else (0.889458ms)
