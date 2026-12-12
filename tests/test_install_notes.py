@@ -7,10 +7,13 @@ function yields no notes.
 from __future__ import annotations
 
 import pathlib
+import shutil
 
 import pytest
+from click.testing import CliRunner
 
 from aiadev import install_engine
+from aiadev.commands.install import install_command
 from aiadev.install_engine import InstallMode, install
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures" / "mini-preset"
@@ -93,7 +96,18 @@ class TestRealHandlerNotes:
         assert "legacy" in notes[0] and "Grok Build" in notes[0]
         assert "skills" in notes[0] and "rules" in notes[0] and "agents" in notes[0]
 
-    @pytest.mark.parametrize("module", ["claude_code", "codex", "gemini"])
+    def test_gemini_note_flags_agents_with_tools(self) -> None:
+        from aiadev.platforms import gemini
+
+        notes = gemini.install_notes()
+
+        assert len(notes) == 1
+        assert "Gemini CLI" in notes[0]
+        assert "`tools`" in notes[0] and "not loaded" in notes[0]
+        assert "list" in notes[0]
+        assert "Skills" in notes[0] and "commands" in notes[0]
+
+    @pytest.mark.parametrize("module", ["claude_code", "codex"])
     def test_other_targets_have_no_notes(self, module: str) -> None:
         import importlib
 
@@ -101,3 +115,38 @@ class TestRealHandlerNotes:
         install_notes = getattr(handler, "install_notes", None)
 
         assert install_notes is None or install_notes() == ()
+
+
+class TestGeminiNoteCli:
+    """``aiadev install --platform gemini`` prints the agents note (spec 0038 ADR-16)."""
+
+    def _install(self, isolated_framework, tmp_path, monkeypatch):
+        monkeypatch.setenv("AIADEV_ROOT", str(isolated_framework))
+        shutil.copytree(
+            pathlib.Path(__file__).resolve().parents[1] / "rules",
+            isolated_framework / "rules",
+        )
+        project = tmp_path / "project-gemini"
+        project.mkdir()
+        result = CliRunner().invoke(
+            install_command,
+            [
+                "--project-root", str(project),
+                "--preset", "lean",
+                "--platform", "gemini",
+                "--non-interactive",
+                "--vars", "PROJECT_NAME=Demo",
+            ],
+        )
+        return result, project
+
+    def test_install_warns_that_agents_with_tools_are_not_loaded(
+        self, isolated_framework, tmp_path, monkeypatch
+    ) -> None:
+        result, _project = self._install(isolated_framework, tmp_path, monkeypatch)
+
+        assert result.exit_code == 0, result.output
+        output = " ".join(result.output.split())
+        assert "warning:" in output
+        assert "Gemini CLI" in output and "`tools`" in output
+        assert "not loaded" in output

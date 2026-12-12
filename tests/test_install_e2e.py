@@ -342,7 +342,7 @@ def test_platform_without_notes_prints_no_extra_warning(
     aiadev_root_env: pathlib.Path, tmp_path: pathlib.Path
 ) -> None:
     """A handler with no ``install_notes`` adds no target warning."""
-    project = tmp_path / "gemini-project"
+    project = tmp_path / "claude-project"
     project.mkdir()
     result = _invoke_install(
         CliRunner(),
@@ -350,13 +350,13 @@ def test_platform_without_notes_prints_no_extra_warning(
         "--preset",
         "lean",
         "--platform",
-        "gemini",
+        "claude-code",
         "--non-interactive",
         "--vars",
-        "PROJECT_NAME=GeminiDemo",
+        "PROJECT_NAME=ClaudeDemo",
     )
     assert result.exit_code == 0, result.output
-    assert "no commands directory" not in result.output
+    assert "warning:" not in result.output
 
 
 def test_user_scope_round_trip_with_fake_home(

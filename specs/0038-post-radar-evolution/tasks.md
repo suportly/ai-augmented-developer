@@ -158,7 +158,7 @@
 
 ### T026 — Nota de instalação do Gemini sobre agents
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T025
 - **Files:**
   - modify: `src/aiadev/platforms/gemini.py`

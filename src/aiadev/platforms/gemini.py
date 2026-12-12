@@ -32,6 +32,15 @@ ArtifactRole = Literal[
 ArtifactTuple = Tuple[ArtifactRole, str, Path]
 
 
+def install_notes() -> Tuple[str, ...]:
+    """Limitations of this target, printed by ``aiadev install`` (ADR-16)."""
+    return (
+        "Agents that declare `tools` (the reviewer agents) are not loaded by "
+        "Gemini CLI, which expects a list there and skips them. Skills and "
+        "commands are unaffected.",
+    )
+
+
 def user_scope_supported(role: ArtifactRole) -> bool:
     return role in ("skill", "command", "agent", "rule", "mcp")
 
