@@ -43,13 +43,13 @@ Criar um momento em que uma pessoa confere a feature contra critérios escritos 
 
 Gerar a entrada de changelog de cada feature a partir do porquê da spec e do quê dos commits, em vez de escrevê-la à mão e perder stories ou o Spec ID. Fontes: specs/0026-changelog-skill/spec.md:1,16 (Draft, :7); só specs relacionadas, sem bloqueio, em :131.
 
-### R005 — Bootstrap brownfield: contexto de produto e specs retroativas
+### R005 — Bootstrap brownfield: contexto de produto e descoberta de convenções
 
 - **Status:** planned
 - **Spec:** 0027-brownfield-bootstrap
 - **Depends on:** R001
 
-Dar a projetos legados um ponto de partida inferido do código (módulos, testes, TODOs), para que o pipeline não comece com roadmap vazio e sem specs das features existentes. Fontes: specs/0027-brownfield-bootstrap/spec.md:1,16 (Draft, :7); dependência bloqueante da 0023 em :123.
+Dar a projetos legados um ponto de partida inferido do código (módulos, testes, TODOs), para que o pipeline não comece com roadmap vazio e sem specs das features existentes. Fontes: specs/0027-brownfield-bootstrap/spec.md:1,16 (Draft, :7); dependência bloqueante da 0023 em :123. Remodelada pelo radar de 2026-12: as specs retroativas saem do escopo; ficam a descoberta de convenções com citação e uma constituição só com regras que o código já cumpre, sem sobrescrever `AGENTS.md` ou `CLAUDE.md` escritos à mão e sem visão geral gerada (specs/0038-post-radar-evolution/radar-2026-12.md:96). A spec 0027, ainda em Draft, precisa ser reescrita nesses termos.
 
 ### R006 — Modo roadmap no `implement`: várias features em sequência, com métricas de qualidade de spec
 
@@ -57,7 +57,7 @@ Dar a projetos legados um ponto de partida inferido do código (módulos, testes
 - **Spec:** 0028-implement-roadmap-mode
 - **Depends on:** R001, R002, R003
 
-Deixar o agente avançar pelas features prontas do roadmap sem vigiar cada uma e mostrar, no fim, quais specs precisam melhorar. Fontes: specs/0028-implement-roadmap-mode/spec.md:1,16 (Draft, :7); dependências de 0023, 0024 e 0025 em :27 e :125.
+Deixar o agente avançar pelas features prontas do roadmap sem vigiar cada uma e mostrar, no fim, quais specs precisam melhorar. Fontes: specs/0028-implement-roadmap-mode/spec.md:1,16 (Draft, :7); dependências de 0023, 0024 e 0025 em :27 e :125. Remodelada pelo radar de 2026-12: o modo passa a exigir tetos de iteração, custo e tempo na CLI, detector de travamento, pular e escalar a feature que não avança e proteção dos arquivos de teste, com as pré-condições do repositório documentadas; a evidência é fraca, narrativa de praticantes (specs/0038-post-radar-evolution/radar-2026-12.md:99).
 
 ### R007 — Contexto limpo entre etapas: hand-offs só por artefatos em disco
 
@@ -81,7 +81,7 @@ Reduzir o custo por feature (turnos da thread principal e dispatches de revisão
 - **Spec:**
 - **Depends on:** R008
 
-Dar às mudanças pequenas e a correções de bug um caminho com um único spec.md, TDD mantido e um revisor, em vez do pipeline completo — o que exige emenda do Art. I, que hoje só dispensa typo, revert e `hotfix:`. Fontes: constitution.md:25-27; presets/lean e extensions/bug de github/spec-kit@6c62e10 como referência.
+Dar às mudanças pequenas e a correções de bug um caminho com um único spec.md, TDD mantido e um revisor, em vez do pipeline completo — o que exige emenda do Art. I, que hoje só dispensa typo, revert e `hotfix:`. Fontes: constitution.md:25-27; presets/lean e extensions/bug de github/spec-kit@6c62e10 como referência. Reforçada pelo radar de 2026-12, que a aponta como a próxima a especificar: a faixa é escolhida depois de uma investigação curta do código, a mudança pode subir de faixa no meio, e a lane de bug ganha a seção "o que deve permanecer igual" (specs/0038-post-radar-evolution/radar-2026-12.md:93).
 
 ### R010 — Modo `converge` no `analyze`: gaps viram tasks anexadas
 
@@ -97,15 +97,15 @@ Transformar gaps entre código e spec/plan/tasks em tasks rastreáveis anexadas 
 - **Spec:**
 - **Depends on:**
 
-Permitir worktrees e branches criadas por agentes sem renomear para `feature/<slug>`, hoje exigido pelo preflight. Fontes: src/aiadev/preflight.py:188 (_git_current_branch); github/spec-kit@6c62e10 scripts/bash/common.sh (.specify/feature.json).
+Permitir worktrees e branches criadas por agentes sem renomear para `feature/<slug>`, hoje exigido pelo preflight. Fontes: src/aiadev/preflight.py:188 (_git_current_branch); github/spec-kit@6c62e10 scripts/bash/common.sh (.specify/feature.json). Pelo radar de 2026-12, vem antes de R012: inclui auditar os arquivos de estado que só admitem uma feature por vez e usar uma variável explícita, que nunca cai num valor padrão (specs/0038-post-radar-evolution/radar-2026-12.md:97).
 
 ### R012 — Waves paralelas de tasks independentes
 
 - **Status:** planned
 - **Spec:**
-- **Depends on:** R008
+- **Depends on:** R008, R011
 
-Reduzir tempo de relógio executando juntas as tasks sem dependência e com arquivos disjuntos — só se a medição de R008 mostrar que o custo por tarefa não sobe. Fontes: templates/tasks-template.md:24-25 (Depends on e Files por task); implement hoje é serial (skills/implement/SKILL.md:44).
+Reduzir tempo de relógio executando juntas as tasks sem dependência e com arquivos disjuntos — só se a medição de R008 mostrar que o custo por tarefa não sobe. Fontes: templates/tasks-template.md:24-25 (Depends on e Files por task); implement hoje é serial (skills/implement/SKILL.md:44). Remodelada pelo radar de 2026-12: a onda é calculada pela CLI, as tasks são implementadas em paralelo e integradas em série com a suíte rodando sobre o resultado, o `tasks.md` tem um escritor só e há teto de concorrência; a condição de custo continua (specs/0038-post-radar-evolution/radar-2026-12.md:98).
 
 ### R013 — Catálogo remoto com camada de confiança
 
@@ -113,7 +113,7 @@ Reduzir tempo de relógio executando juntas as tasks sem dependência e com arqu
 - **Spec:**
 - **Depends on:**
 
-Antes de aceitar presets e extensões de um catálogo remoto, exigir HTTPS, pin de sha256 e limites de download, porque eles carregam prompts executáveis. Fontes: src/aiadev/extensions.py:170-172 (`git clone --depth 1` de URL sem pin); github/spec-kit@6c62e10 docs/reference/extensions.md.
+Antes de aceitar presets e extensões de um catálogo remoto, exigir HTTPS, pin de sha256 e limites de download, porque eles carregam prompts executáveis. Fontes: src/aiadev/extensions.py:170-172 (`git clone --depth 1` de URL sem pin); github/spec-kit@6c62e10 docs/reference/extensions.md. Remodelada pelo radar de 2026-12: usar canais de distribuição que já existem em vez de um registry próprio, e acrescentar fronteira de confiança, manifesto de propriedade e de skills aposentadas e aviso de auditoria antes de instalar (specs/0038-post-radar-evolution/radar-2026-12.md:100).
 
 ### R014 — Higiene de contexto: ver onde o contexto se acumula e avisar a hora de cortar a sessão
 
@@ -122,3 +122,19 @@ Antes de aceitar presets e extensões de um catálogo remoto, exigir HTTPS, pin 
 - **Depends on:** R008
 
 Mostrar, com os transcripts locais, quanto do custo vem de sessões de contexto longo e dar ao agente um aviso determinístico de que é hora de cortar a sessão, porque o custo medido nos transcripts deste repositório está na thread principal (contexto médio de 250k a 400k por request, máximo 741k; requests acima de 200k são 25,6% das requests e 62,2% dos tokens), não no número de subagentes. Fontes: artigo https://dev.to/alairjt/i-burned-95-of-my-ai-coding-quota-in-2-days-heres-what-the-logs-revealed-2omf; medição sobre os 3 transcripts de ~/.claude/projects/ deste repositório em 2026-10-15; src/aiadev/token_metrics.py:424-484 (só agrega, não guarda o contexto por request); src/aiadev/commands/next.py (sem informação de sessão); skills/implement/SKILL.md (nenhuma instrução de compactar ou cortar sessão). Status `done`: mesclada na `main` pela PR #59 (commit `9ffe2e3`).
+
+### R015 — Alvos conferidos e alvo Antigravity, lint de spec e evals de comportamento
+
+- **Status:** done
+- **Spec:** 0038-post-radar-evolution
+- **Depends on:** R008
+
+Conferir os alvos de instalação contra os agentes reais e registrar o resultado, criar o alvo Antigravity CLI, fazer o preflight abortar para spec e plano sem conteúdo e ter casos que rodam um agente de verdade e contam em quantas execuções a skill dispara e o revisor pega o defeito. Fontes: título e porquê em specs/0038-post-radar-evolution/spec.md:1,17-21; registro por alvo em docs/platform-compat.md; registro dos evals em evals/record.json. Antigravity, Codex e Cursor não foram conferidos no agente real (cl-5 e cl-10 da spec). Status `done`: mesclada na `main` pela PR #74 (commit `65b54ca`, 2026-12-12), com as 31 tasks concluídas (specs/0038-post-radar-evolution/tasks.md).
+
+### R016 — Fases adiadas da 0038: leitor de contexto limpo, emenda da spec no `implement` e medição antes de cortar revisão
+
+- **Status:** planned
+- **Spec:**
+- **Depends on:** R015
+
+Levar adiante as três stories que saíram da spec 0038 por decisão do mantenedor: um leitor de contexto limpo com contrato de despacho, a emenda da spec durante o `implement` e a medição de re-revisão e do peso das specs antes de cortar qualquer revisor. A spec só é escrita depois que a spec 0036 estiver na `main`, com os evals de R015 como régua. Fontes: specs/0038-post-radar-evolution/deferred-phases.md:3,13,27,40; cl-2 em specs/0038-post-radar-evolution/spec.md.
