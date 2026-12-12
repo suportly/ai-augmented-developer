@@ -438,6 +438,7 @@
   - [ ] Minimum implementation makes the test pass: união discriminada e função pura.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T026 estados vazio, remoto, truncado e erro`.
+- **Notes (T025):** o `Tree` do Orca aceita no máximo 2000 itens (16 níveis, 512 KiB por árvore); o smoke real da T024 (3 worktrees × ~360 specs) daria 4279 itens se tudo viesse expandido. A T025 emite specs com `hasChildren` sem `children` (carga preguiçosa) e corta em `MAX_TREE_ITEMS` com nós `… N more specs not shown`; `viewState` ganha um aviso (`clipped`) quando a árvore foi cortada por esse limite, além do `truncated` do host (que é o teto de 1 MiB da resposta). Teste: snapshot com 3×360 specs sintéticas → estado `tree` com aviso de corte.
 
 ### T027 — Painel: árvore, abertura e estados
 
@@ -452,6 +453,7 @@
   - [ ] Minimum implementation makes the test pass: `panel.tsx` pede `specs.list` ao montar e desenha `Tree` ou `EmptyState` conforme `viewState`; `onAction` numa spec expande, numa folha abre o artefato.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T027 painel com árvore, abertura e estados`.
+- **Notes (T025):** (1) o painel guarda as chaves abertas (`onToggle({ key, expanded })`) e passa `expanded` ao `Tree` e a `buildTree(snapshot, expanded)`; o registro do Orca termina ao desmontar (troca de aba), então a lista de chaves abertas vive no estado do painel (e some junto com ele, o que é aceitável). (2) `onAction` numa spec expande (adiciona a chave a `expanded`), numa folha abre o artefato; num grupo, não faz nada (ou expande/recolhe). (3) `.orca/types` + `scripts/orca-types.check.ts` fazem o `tsc` conferir `buildTree` contra `TreeItem` do Orca real; a T027 acrescenta o `Tree`/props do `panel.tsx` a essa checagem se os tipos permitirem.
 
 ### T028 — Painel: atualização ao vivo e erro de abertura
 
@@ -489,15 +491,15 @@
 
 ### T030 — Catálogo `orca-catalog.json`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T024
 - **Files:**
   - create: `orca-catalog.json`
   - test: `orca-plugin/test/unit/catalog.spec.ts`
 - **Spec scenarios:** Success criterion #5
 - **Acceptance:**
-  - [ ] Failing test written and observed failing for the stated reason: o teste afirma que o catálogo lista `suportly.aiadev-spec-explorer` (`<dono do repositório>.<id do manifesto>`), com `source.kind: "git"`, a URL deste repositório, `ref: "main"` e `source.path: "orca-plugin"` existente em disco contendo `orca-plugin.json` cujo `id` bate; e que `orca plugin validate .` na raiz sai com 0 para o catálogo.
-  - [ ] Minimum implementation makes the test pass: catálogo com a entrada sem `releases` (a release fixada nasce na task de release, `docs/RELEASING.md`, porque exige um commit já publicado).
+  - [ ] Failing test written and observed failing for the stated reason: o teste afirma que o catálogo lista `suportly.aiadev-spec-explorer` (`<dono do repositório>.<id do manifesto>`), com `source.kind: "git"`, a URL deste repositório, `ref: "main"` e `source.path: "orca-plugin"` existente em disco contendo `orca-plugin.json` cujo `id` bate; e que `orca plugin validate .` na raiz acusa exatamente uma reclamação, `plugins[0]: releases: is required` (o validador do Orca exige ao menos uma release; medido na T030), isto é, o catálogo está correto em todo o resto.
+  - [ ] Minimum implementation makes the test pass: catálogo com a entrada sem `releases` (a release fixada nasce na T032, porque exige um commit já publicado; por isso o `validate` da raiz só passa a sair com 0 depois dela).
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T030 catálogo próprio`.
 
@@ -514,6 +516,7 @@
   - [ ] Minimum implementation makes the test pass: workflow seguindo o padrão do `validate-catalog.yml` do catálogo oficial do Orca (atribuição na task de CREDITS).
   - [ ] No other existing test regresses.
   - [ ] Commit message: `ci(orca-plugin): T031 workflow de testes e validação`.
+- **Notes (T030):** `orca plugin validate` na raiz sai com 2 até a T032 acrescentar a entrada de release (`plugins[0]: releases: is required`); o job de CI que valida o catálogo só pode exigir exit 0 depois dela, e o `catalog.spec.ts` (como `manifest.spec.ts` e `orcaTypes.spec.ts`) pula sozinho sem o binário do Orca: o job de validação precisa instalar o Orca. Nenhum merge para `main` antes da T032, para o catálogo público não ficar inválido.
 - **Notes (T024):** `manifest.spec.ts` e `orcaTypes.spec.ts` pulam sozinhos sem o binário do Orca em `/Applications/Orca.app/...` e sem `.orca/types`; no CI o job de validação precisa instalar o Orca e rodar `orca plugin types` (e o caminho do binário vir de variável de ambiente), senão esses testes nunca protegem nada.
 - **Notes:** Observado na T017: os testes que lançam subprocessos (`syncVendor`, `vendorDrift`) levam 300–840 ms cada e deram timeout de 2000 ms de forma intermitente com a máquina carregada; definir `timeout` maior (p.ex. 10000) em `orca-plugin/.mocharc.cjs` junto com o workflow, para o CI não ficar instável.
 
@@ -527,10 +530,11 @@
   - test: `orca-plugin/test/unit/releasing.spec.ts`
 - **Spec scenarios:** Success criterion #5
 - **Acceptance:**
-  - [ ] Failing test written and observed failing for the stated reason: o teste afirma que `docs/RELEASING.md` tem uma seção do plugin do Orca com a tag `orca-plugin-v<versão>`, o comando `orca plugin release-entry orca-plugin`, o passo "commit posterior atualiza a entrada do catálogo" e a regra "commit completo de 40 caracteres, nunca tag ou branch"; e que a exclusão de fixtures do markdownlint em `validate.yml` cobre `orca-plugin/test/fixtures` se esse diretório existir.
+  - [ ] Failing test written and observed failing for the stated reason: o teste afirma que `docs/RELEASING.md` tem uma seção do plugin do Orca com a tag `orca-plugin-v<versão>`, o comando `orca plugin release-entry orca-plugin`, o passo "commit posterior atualiza a entrada do catálogo" e a regra "commit completo de 40 caracteres, nunca tag ou branch"; e que a exclusão de fixtures do markdownlint em `validate.yml` cobre `orca-plugin/test/fixtures` se esse diretório existir; e que, depois de acrescentar a entrada de release ao `orca-catalog.json` (`orca plugin release-entry orca-plugin` sobre um commit já publicado), `orca plugin validate .` na raiz sai com 0 (o teste `catalog.spec.ts` da T030 passa a exigir exit 0 e é atualizado nesta tarefa; se o commit ainda não foi publicado, a entrada fica para o passo manual do `RELEASING.md` e o teste mantém a expectativa da T030).
   - [ ] Minimum implementation makes the test pass: seção escrita e exclusão ajustada.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `docs(release): T032 release do plugin do Orca`.
+- **Notes (T030):** a entrada de release (`orca plugin release-entry orca-plugin`) precisa de um commit já presente no `ref` do catálogo (`main`): com squash merge, o commit da branch não existe em `main`; gere a entrada DEPOIS do merge, sobre um commit de `main`, num commit posterior (o próprio `RELEASING.md` descreve). Até lá `orca-catalog.json` em `main` é inválido para o Orca (sem `releases`); a PR deve deixar isso explícito e a pessoa decide quando publicar. Ao acrescentar a release, `catalog.spec.ts` passa a exigir exit 0 e lista de reclamações vazia (hoje espera exit 2 e a mensagem do Orca 1.4.305).
 
 ### T033 — README raiz, CHANGELOG raiz e CREDITS
 
