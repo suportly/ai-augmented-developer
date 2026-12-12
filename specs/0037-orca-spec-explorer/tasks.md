@@ -540,7 +540,7 @@
 
 ### T033 — README raiz, CHANGELOG raiz e CREDITS
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T031
 - **Files:**
   - modify: `README.md`

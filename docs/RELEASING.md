@@ -359,6 +359,9 @@ the release installs:
 - [ ] Update `orca-plugin/test/unit/releasing.spec.ts`, which asserts the
   text of this section and that the catalog step still has
   `continue-on-error`.
+- [ ] Update `orca-plugin/test/unit/repoDocs.spec.ts` (the `[Unreleased]` and
+  "no release yet" anchors for the root CHANGELOG and README) in the same
+  commit that records the release; do not loosen the anchors.
 
 If the maintainers decide not to publish a release yet, leave the checklist
 undone: the catalog gate stays informational and `main` stays invalid for

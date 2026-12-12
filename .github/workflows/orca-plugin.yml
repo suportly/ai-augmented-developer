@@ -4,8 +4,9 @@ name: orca-plugin
 #   - fast:     the plugin's own tests, typecheck and vendor drift check (Node 20).
 #   - validate: Orca's own plugin validator (the one behind `orca plugin validate`)
 #               run on this repository's plugin and catalog, pinned to an Orca commit.
-# The validate job follows the official catalog's validate-catalog.yml
-# (stablyai/orca-plugins, MIT, Lovecast Inc.; credited in CREDITS.md).
+# The validate job has the same shape as the official catalog's validate-catalog.yml
+# (stablyai/orca-plugins): same checkout, pnpm and install commands. That repository declares no
+# license at its root; CREDITS.md records what coincides and the licensing facts.
 #
 # What this CI does NOT cover: the specs that need the real Orca app
 # (manifest.spec.ts, orcaTypes.spec.ts, catalog.spec.ts) look for the binary at
@@ -79,15 +80,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out this repository
+      - name: Fetch this repository (plugin and catalog)
         uses: actions/checkout@v4
         with:
           path: repo
-          # Why full history: the validator prints the release entry for the committed HEAD.
+          # Full history, because the validator prints the release entry for the committed HEAD.
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Check out Orca
+      - name: Fetch Orca at the pinned commit
         uses: actions/checkout@v4
         with:
           repository: stablyai/orca
@@ -105,8 +106,9 @@ jobs:
           cache: pnpm
           cache-dependency-path: orca/pnpm-lock.yaml
 
-      # Why no install scripts: the validator needs only the JavaScript dependencies, not Electron.
-      - name: Install Orca validator
+      # Install scripts are skipped on purpose: the validator runs on the JavaScript
+      # dependencies alone and the Electron download would only slow the job down.
+      - name: Prepare the Orca validator
         working-directory: orca
         run: |
           pnpm install --frozen-lockfile --ignore-scripts
