@@ -338,10 +338,10 @@ describe("worker logs carry no spec content (T023, Art. VI)", () => {
     );
     fsNode.writeFileSync(path.join(ok, `${SECRET}-notes.md`), `${SECRET}\n`);
     fsNode.mkdirSync(path.join(specs, `_${SECRET}`), { recursive: true });
-    // Too large to read (over 5 MiB): becomes a parseError row.
+    // Too large to read (over 512 KiB): becomes a parseError row.
     const big = path.join(specs, "0002-too-big");
     fsNode.mkdirSync(big, { recursive: true });
-    fsNode.writeFileSync(path.join(big, "spec.md"), `# Feature specification: ${SECRET}\n${"x".repeat(5 * 1024 * 1024 + 10)}`);
+    fsNode.writeFileSync(path.join(big, "spec.md"), `# Feature specification: ${SECRET}\n${"x".repeat(512 * 1024 + 10)}`);
     // Unreadable: the fs throws EACCES with a message carrying path and secret.
     const denied = path.join(specs, "0003-denied");
     fsNode.mkdirSync(denied, { recursive: true });

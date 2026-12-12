@@ -17,6 +17,7 @@
  * consumed; downstream sections are out of scope for this task.
  */
 
+import { LINE_BREAK_RE, MAX_INTERPRETED_LINE } from './limits';
 import type { SpecStatus } from './types';
 
 export interface SpecHeaderFields {
@@ -29,8 +30,11 @@ export interface SpecHeaderFields {
 }
 
 const TITLE_PREFIX = '# Feature specification:';
-// The value is trimmed by the caller: `(.+?)\s*$` made two overlapping quantifiers, quadratic on long runs of spaces.
-const BOLD_KEY_RE = /^\*\*([^*]+):\*\*\s*(.+)$/i;
+// Only the `**Key:**` head is a regex. The value is the rest of the line and is
+// checked in code (`matchKeyLine`): `\s*(.+)$` after the head put two
+// overlapping quantifiers in front of a `$` that a line separator (U+2028)
+// makes fail, which is quadratic on a long run of spaces.
+const BOLD_KEY_HEAD_RE = /^\*\*([^*]+):\*\*/;
 const UTF8_BOM = '﻿';
 
 const STATUS_MAP: Record<string, SpecStatus> = {
@@ -97,6 +101,23 @@ function normaliseStatus(raw: string): {
   };
 }
 
+// `**Key:** value`. Same lines as the old `^\*\*([^*]+):\*\*\s*(.+)$`: some
+// text after `:**` (blanks alone count, as an empty value), none of it a line
+// break once the leading blanks are skipped.
+function matchKeyLine(line: string): { key: string; value: string } | undefined {
+  const head = BOLD_KEY_HEAD_RE.exec(line);
+  if (!head) {
+    return undefined;
+  }
+  const rest = line.slice(head[0].length);
+  const value = rest.trimStart();
+  const ok =
+    value === ''
+      ? rest !== '' && !LINE_BREAK_RE.test(rest.charAt(rest.length - 1))
+      : !LINE_BREAK_RE.test(value);
+  return ok ? { key: head[1], value: value.trimEnd() } : undefined;
+}
+
 export function parseSpec(source: string): SpecHeaderFields {
   const normalised = source.startsWith(UTF8_BOM) ? source.slice(UTF8_BOM.length) : source;
   const lines = normalised.split(/\r?\n/);
@@ -119,13 +140,17 @@ export function parseSpec(source: string): SpecHeaderFields {
       break;
     }
 
-    const match = BOLD_KEY_RE.exec(line);
+    if (line.length > MAX_INTERPRETED_LINE) {
+      continue;
+    }
+
+    const match = matchKeyLine(line);
     if (!match) {
       continue;
     }
 
-    const key = match[1].trim().toLowerCase();
-    const value = stripBackticks(match[2].trim());
+    const key = match.key.trim().toLowerCase();
+    const value = stripBackticks(match.value);
 
     switch (key) {
       case 'branch':

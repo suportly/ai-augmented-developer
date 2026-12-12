@@ -260,17 +260,31 @@ describe("buildWorktreeSnapshot (fake FileSystem)", () => {
     expect(await buildWorktreeSnapshot(fake, WT)).to.deep.equal([]);
   });
 
-  it("title de 1 MB no spec.md: o row serializado fica pequeno", async () => {
+  it("title de 1 MB e branch de 4000 caracteres no spec.md: o row serializado fica pequeno", async () => {
     const huge = "A".repeat(1024 * 1024);
+    // A key line over 4 KiB is not read by the parser (see the next test); this one is just under.
+    const longBranch = `feature/${"b".repeat(4000)}`;
     const rows = await buildWorktreeSnapshot(
       fakeFs({
-        files: { "/wt/specs/0013-y/spec.md": specText(huge, "Approved", `feature/${huge}`) },
+        files: { "/wt/specs/0013-y/spec.md": specText(huge, "Approved", longBranch) },
       }),
       WT,
     );
     expect(rows[0].title.length).to.be.at.most(MAX_TITLE_CHARS);
     expect(rows[0].branch!.length).to.be.at.most(MAX_BRANCH_CHARS);
     expect(JSON.stringify(rows).length).to.be.lessThan(2000);
+  });
+
+  it("linha de chave com mais de 4 KiB no spec.md: nao e lida, e o resto da spec segue", async () => {
+    const rows = await buildWorktreeSnapshot(
+      fakeFs({
+        files: { "/wt/specs/0013-y/spec.md": specText("Y", "Approved", `feature/${"b".repeat(5000)}`) },
+      }),
+      WT,
+    );
+    expect(rows[0].title).to.equal("Y");
+    expect(rows[0].status).to.equal("approved");
+    expect(rows[0].branch).to.equal(undefined);
   });
 });
 
@@ -347,12 +361,12 @@ describe("buildWorktreeSnapshot (NodeFileSystem real)", () => {
     fs.symlinkSync("real.md", path.join(dir, "specs/0014-symlink/spec.md"));
     w("specs/0012-unreadable/spec.md", specText("Unreadable"));
     w("specs/0011-bigtasks/spec.md", specText("BigTasks"));
-    fs.writeFileSync(path.join(dir, "specs/0011-bigtasks/tasks.md"), Buffer.alloc(5 * 1024 * 1024 + 1, 0x20));
+    fs.writeFileSync(path.join(dir, "specs/0011-bigtasks/tasks.md"), Buffer.alloc(512 * 1024 + 1, 0x20));
     w("specs/0010-last/spec.md", specText("Last", "Draft"));
     return dir;
   }
 
-  it("isola spec.md ilegivel e tasks.md > 5 MiB, ignora symlink; as demais seguem listadas", async function () {
+  it("isola spec.md ilegivel e tasks.md > 512 KiB, ignora symlink; as demais seguem listadas", async function () {
     const dir = populate();
     fs.chmodSync(path.join(dir, "specs/0012-unreadable/spec.md"), 0o000);
     let readable = true;

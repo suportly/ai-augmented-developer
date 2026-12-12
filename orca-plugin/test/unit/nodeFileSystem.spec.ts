@@ -8,7 +8,7 @@ import { buildSpecModels } from "../../src/vendor/model/aggregate";
 
 const FIXTURES = path.resolve(__dirname, "../../../vscode-extension/test/fixtures/specs");
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_BYTES = 512 * 1024;
 
 async function rejection(promise: Promise<unknown>): Promise<Error | undefined> {
   try {
@@ -198,13 +198,13 @@ describe("NodeFileSystem", () => {
       expect(err).to.be.instanceOf(Error);
     });
 
-    it("lanca para arquivo maior que o teto de 5 MiB", async () => {
+    it("lanca para arquivo maior que o teto de 512 KiB", async () => {
       const big = path.join(specsDir, "canonical", "big.md");
       fs.writeFileSync(big, "");
       fs.truncateSync(big, MAX_FILE_BYTES + 1);
       const err = await rejection(nfs.readFileText(big));
       expect(err).to.be.instanceOf(Error);
-      expect(err?.message).to.match(/too large|exceeds|MiB/i);
+      expect(err?.message).to.match(/is larger than 512 KiB$/);
     });
 
     it("le arquivo exatamente no teto", async () => {

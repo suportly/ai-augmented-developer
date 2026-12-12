@@ -4,7 +4,9 @@ import * as path from "node:path";
 import type { FileSystem } from "../vendor/io/filesystem";
 
 const UTF8_BOM = "﻿";
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+// The worker parses these files synchronously and they may come from a repository the user
+// does not trust. A real spec.md or tasks.md is tens of KiB (the largest in this repo is ~60 KiB).
+const MAX_FILE_BYTES = 512 * 1024;
 // O_NOFOLLOW is absent on some platforms (Windows); the lstat check still applies there.
 // O_NONBLOCK keeps a racing swap to a FIFO from blocking the open.
 const OPEN_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
@@ -22,7 +24,7 @@ function assertRegularFile(st: Stats, filePath: string): void {
   if (st.isSymbolicLink()) throw refusal("is a symlink", filePath);
   if (!st.isFile()) throw refusal("is not a regular file", filePath);
   if (st.size > MAX_FILE_BYTES) {
-    throw refusal(`is larger than ${MAX_FILE_BYTES / (1024 * 1024)} MiB`, filePath);
+    throw refusal(`is larger than ${MAX_FILE_BYTES / 1024} KiB`, filePath);
   }
 }
 
@@ -48,7 +50,7 @@ function parsePattern(pattern: string): string[] {
  *   TypeError on purpose. It never follows symlinks, and a literal last segment must be a
  *   regular file.
  * - `exists` is true only for regular files (symlinks, directories and special files are not).
- * - `readFileText` refuses symlinks, non-regular files and files over 5 MiB.
+ * - `readFileText` refuses symlinks, non-regular files and files over 512 KiB.
  * - Only the last path component is checked for symlinks: callers must pass paths produced by
  *   `findFiles` (which never follows them), not arbitrary paths.
  */
