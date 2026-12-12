@@ -239,7 +239,7 @@
 
 ### T015 — Abrir artefato: ausente ou apagado depois da listagem
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T014
 - **Files:**
   - modify: `orca-plugin/src/specs/openArtifact.ts`
@@ -366,6 +366,7 @@
   - [ ] Minimum implementation makes the test pass: `export default async function activate(orca)` fino, que só liga as peças já testadas; sem `export function activate` nomeado.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T022 worker liga serviço, handlers e eventos`.
+- **Notes:** Herdado da revisão da T015: (1) `artifact.open` deve chamar `openArtifact` com `deps.exists` ligado ao `FileSystem` do worktree (id do grupo + caminho relativo `specs/<dir>/<artifact>.md` → caminho absoluto só dentro do worker) e `deps.onStale` disparando a releitura do worktree; sem `exists`, um `spec.md` apagado depois da listagem "abre" (o host não sinaliza arquivo ausente). Teste: `artifact.open` de um `spec.md` apagado devolve `missing` e dispara a releitura. (2) `exists` precisa de tempo-limite curto (p.ex. 2 s): uma promessa pendurada (montagem de rede) deixaria o clique sem resposta; estourar o tempo devolve `reason: 'host'` sem `onStale`. (3) O `exists` do `NodeFileSystem` propaga erro de permissão, que vira `reason: 'host'`. (4) Um `plan.md` criado depois da listagem (`hasPlan: false`) devolve `missing` sem releitura; quem corrige é o watcher (T018).
 
 ### T023 — Logs sem conteúdo de spec
 
@@ -547,6 +548,7 @@
   - [ ] Minimum implementation makes the test pass: `orca plugin dev load orca-plugin` num projeto com pelo menos 2 worktrees; **a aprovação das capabilities (`--approve <fingerprint>`) é da pessoa, o implementer pede e não aprova sozinho**; gerar o PNG com `orca plugin shot` e salvar as saídas.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `docs(orca-plugin): T034 evidência do painel no Orca real`.
+- **Notes (T015):** acrescentar a `commands.txt` o cenário "apagar `spec.md` depois da listagem e clicar": o painel deve mostrar o aviso de arquivo ausente e a lista deve atualizar.
 - **Notes:** Herdado do T003: com 2 worktrees reais, abrir um artefato de um worktree que NÃO está em foco e registrar em `commands.txt` o que o Orca faz (mostra o worktree, abre a aba, recusa); o ADR-5 da versão 2 do plano assume `workspace.open` antes de `editor.open` e é reaberto se o comportamento for outro. O repositório deste projeto tinha 1 worktree no Orca na T001, então esse passo exige criar um segundo worktree por decisão da pessoa.
 
 ## Parallelization hints
