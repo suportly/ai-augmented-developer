@@ -22,6 +22,15 @@ ArtifactRole = Literal[
 ArtifactTuple = Tuple[ArtifactRole, str, Path]
 
 
+def install_notes() -> Tuple[str, ...]:
+    """Limitations of this target, printed by ``aiadev install`` (ADR-6)."""
+    return (
+        ".cursor/commands is legacy in Grok Build (the former Cursor) and is "
+        "no longer documented; skills, rules and agents under .cursor/ are "
+        "still read.",
+    )
+
+
 def user_scope_supported(role: ArtifactRole) -> bool:
     """Skills, commands, agents, and rules install at user scope; see claude_code.py."""
     return role in ("skill", "command", "agent", "rule", "mcp")

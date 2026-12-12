@@ -65,3 +65,38 @@ class TestInstallNotes:
         a.notes.append("x")
 
         assert b.notes == []
+
+
+class TestRealHandlerNotes:
+    """What the shipped handlers report (ADR-4, ADR-5, ADR-6)."""
+
+    def test_opencode_notes_cover_rules_and_commands(self) -> None:
+        from aiadev.platforms import opencode
+
+        notes = opencode.install_notes()
+
+        assert len(notes) == 2
+        rules, commands = notes
+        assert ".opencode/rules/" in rules
+        assert "not read automatically" in rules
+        assert "`instructions`" in rules and "opencode.json" in rules
+        assert "/aia/<name>" in commands
+
+    def test_cursor_note_flags_legacy_commands(self) -> None:
+        from aiadev.platforms import cursor
+
+        notes = cursor.install_notes()
+
+        assert len(notes) == 1
+        assert ".cursor/commands" in notes[0]
+        assert "legacy" in notes[0] and "Grok Build" in notes[0]
+        assert "skills" in notes[0] and "rules" in notes[0] and "agents" in notes[0]
+
+    @pytest.mark.parametrize("module", ["claude_code", "codex", "gemini"])
+    def test_other_targets_have_no_notes(self, module: str) -> None:
+        import importlib
+
+        handler = importlib.import_module(f"aiadev.platforms.{module}")
+        install_notes = getattr(handler, "install_notes", None)
+
+        assert install_notes is None or install_notes() == ()

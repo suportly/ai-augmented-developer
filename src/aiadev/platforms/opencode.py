@@ -20,6 +20,17 @@ ArtifactRole = Literal[
 ArtifactTuple = Tuple[ArtifactRole, str, Path]
 
 
+def install_notes() -> Tuple[str, ...]:
+    """Limitations of this target, printed by ``aiadev install`` (ADR-5)."""
+    return (
+        ".opencode/rules/ is not read automatically by OpenCode. List the files "
+        'in the `instructions` array of opencode.json, for example '
+        '"instructions": [".opencode/rules/*.md"].',
+        "Commands live in a subdirectory, so they are invoked as "
+        "`/aia/<name>`, not `/aia:<name>`.",
+    )
+
+
 def user_scope_supported(role: ArtifactRole) -> bool:
     return role in ("skill", "command", "agent", "rule", "mcp")
 

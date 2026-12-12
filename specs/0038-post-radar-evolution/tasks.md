@@ -110,7 +110,7 @@
 
 ### T007 — Notas de instalação para OpenCode e Cursor
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T002
 - **Files:**
   - modify: `src/aiadev/platforms/opencode.py`
