@@ -33,7 +33,7 @@
 
 ### T002 — InstallReport.notes a partir de install_notes
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T001
 - **Files:**
   - modify: `src/aiadev/install_engine.py`

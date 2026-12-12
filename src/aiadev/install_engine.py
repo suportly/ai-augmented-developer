@@ -115,6 +115,10 @@ class InstallReport:
     # scope (user scope refuses agent_file and constitution). One entry
     # per skipped artifact, human-readable for CLI output.
     skipped_unsupported: list[str] = field(default_factory=list)
+    # Limitations the handler declares through its optional
+    # ``install_notes()`` (spec 0038 ADR-4), in the handler's order. The
+    # CLI prints them; they never affect :attr:`ok`.
+    notes: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -278,7 +282,10 @@ def install(
     and constitutions are skipped and noted in
     :attr:`InstallReport.skipped_unsupported`. A handler may also define an
     optional ``role_supported(role) -> bool``; artifacts of a role it
-    refuses are skipped and noted there too, in any scope.
+    refuses are skipped and noted there too, in any scope. Another optional
+    function, ``install_notes() -> tuple[str, ...]``, declares the target's
+    limitations; they are copied, in order, to :attr:`InstallReport.notes`
+    in every mode (``DRY_RUN`` included).
 
     Placeholders are validated for every artifact before the first write:
     an unresolved ``{{TOKEN}}`` raises :class:`InstallError` naming the
@@ -339,6 +346,9 @@ def install(
         return _perform_uninstall(install_root, manifest, existing, preset_name, force)
 
     report = InstallReport(preset_name=preset_name, mode=mode)
+    install_notes = getattr(platform_module, "install_notes", None)
+    if install_notes is not None:
+        report.notes.extend(install_notes())
     previous = (
         [replace(f, path=_normalize_rel(f.path)) for f in existing.files]
         if existing
