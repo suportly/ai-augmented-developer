@@ -222,7 +222,7 @@
 
 ### T012 — Lint de seções obrigatórias da spec
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T011
 - **Files:**
   - create: `src/aiadev/spec_lint.py`
