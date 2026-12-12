@@ -128,7 +128,7 @@ Nada é removido. `gemini-extension.json`, `GEMINI.md` e `src/aiadev/platforms/g
 - `docs/platform-compat.md` com uma linha por alvo: versão, data, o que foi exercitado, resultado, comando e saída. Cobre Story 1, cenários 1 a 4.
 - Conferência à mão, com o agente real, de Claude Code, OpenCode e Gemini CLI, que já estão nesta máquina.
 - Codex e Cursor (Grok Build) não estão instalados: por cl-5, a linha de cada um diz "não conferido no agente real" e cita a fonte oficial lida.
-- **Condição de saída da fase (cl-5):** o mantenedor instala o `agy`, roda `aiadev install` para o alvo num projeto de teste, confere dentro do agente que uma skill do pipeline é encontrada pelo nome e que agents e regras carregam, e a saída vai para a linha do Antigravity. O PR não é aberto sem essa linha preenchida. Instalar o `agy` é ação do mantenedor, não do agente.
+- **Condição de saída da fase:** a cl-5 pedia a conferência do Antigravity no agente real; a cl-10 a dispensou. A linha do Antigravity diz "não conferido no agente real" e cita a documentação oficial lida.
 - Atualização de `README.md` e `docs/README.opencode.md` com o que a conferência mostrou.
 
 ### Phase 3 — Lint de spec e de plano
@@ -155,7 +155,7 @@ Nada é removido. `gemini-extension.json`, `GEMINI.md` e `src/aiadev/platforms/g
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
-| Formato do Antigravity lido só na documentação até a conferência | Med | Med | A conferência no agente real é condição de saída da fase 2 (cl-5); caminhos isolados num handler de um arquivo, fáceis de corrigir |
+| Formato do Antigravity lido só na documentação (cl-10 dispensou a conferência no agente real) | Med | Med | Caminhos isolados num handler de um arquivo, fáceis de corrigir; o registro de compatibilidade e o README dizem que o alvo não foi conferido no agente |
 | Lint aborta em spec legítima de projeto consumidor | Med | Med | Fixtures 0030-0035; qualificador vago só avisa; `AIADEV_PREFLIGHT=warn` rebaixa; nota de mudança de comportamento no CHANGELOG |
 | Formato de `case.yaml` diferente do esperado | Med | Low | Primeira tarefa da fase 4 é gerar o molde com o próprio comando; metadados do `aiadev` ficam em arquivo separado |
 | "k de n" oscila e o CI bloqueia PR sem regressão real | Med | Med | Mínimo = observado menos 1, nunca abaixo de 3 de 5; o CI não roda agente, só confere o registro |

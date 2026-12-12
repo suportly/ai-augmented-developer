@@ -119,8 +119,8 @@ Cursor is now called Grok Build; see [docs/platform-compat.md](docs/platform-com
 Kept for those who still use it: Google moved free and Google AI Pro/Ultra
 access to Antigravity CLI, and the Gemini CLI stays maintained for enterprise
 Gemini Code Assist workflows. Existing Gemini installs are not migrated; for
-a new project use `--platform antigravity` (its check on the real agent is
-still pending). What was checked, and the known limits, is in
+a new project use `--platform antigravity` (written from the official
+documentation; not checked on the real agent). What was checked, and the known limits, is in
 [docs/platform-compat.md](docs/platform-compat.md).
 
 ```bash

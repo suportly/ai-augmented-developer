@@ -13,8 +13,9 @@ Regras de leitura:
 - "não conferido no agente real" quer dizer que o agente não estava nesta
   máquina; a linha cita a fonte oficial lida e o que o `aiadev install` grava,
   e isso não é verificação do agente (spec 0038, cl-5).
-- O Antigravity fica pendente da conferência no agente real (task T022); a
-  linha traz só a documentação oficial lida.
+- O Antigravity também não foi conferido no agente real: o mantenedor
+  dispensou essa conferência (spec 0038, cl-10). A linha traz a documentação
+  oficial lida e o que o `aiadev install` grava.
 - Todas as conferências abaixo foram feitas em 2026-12-12 com o
   `aiadev install --preset lean --platform <alvo> --non-interactive --vars
   PROJECT_NAME=<nome>` num diretório vazio.
@@ -28,7 +29,7 @@ Regras de leitura:
 | Cursor | não instalado nesta máquina (o produto agora se chama Grok Build) | 2026-12-12 | Nada no agente; leitura da documentação oficial e do que o `aiadev install` grava. | não conferido no agente real. Mudança de nome para Grok Build confirmada na fonte: `cursor.com/docs` redireciona para `docs.grok.com/build/`; `.cursor/rules`, `.cursor/skills` e `.cursor/agents` seguem documentados e `.cursor/commands` não. | <https://docs.grok.com/build/> e [Evidência: Cursor](#cursor) |
 | OpenCode | 1.18.30 | 2026-12-12 | Instalação completa: agents, configuração, skills e comandos listados pelo agente; uma sessão headless com `AGENTS.md`. | Conferido, depois da correção do handler (cl-6). A primeira conferência, no mesmo dia, falhou: o OpenCode recusava a configuração inteira por causa do `tools` dos agents revisores. O handler agora grava os agents sem `tools`; na instalação completa o OpenCode lista os 4 agents, resolve 16 comandos `aia/<nome>`, lê o `AGENTS.md` e encontra a skill `specify`. Invocar um agent com `model: sonnet`: não exercitado. | [Evidência: OpenCode](#opencode) |
 | Gemini CLI | 0.46.0 | 2026-12-12 | Descoberta de skills e agents pelo agente (`gemini skills list`); tentativa de sessão headless. | conferência parcial: só a descoberta de skills e agents foi observada, porque o produto recusa a sessão headless de conta individual (`IneligibleTierError`); a leitura de `GEMINI.md`/`AGENTS.md` pelo modelo e os comandos não foram observados (cl-8). Skills encontradas (16 do projeto, `specify` incluída). Os três agents que declaram `tools` não carregam (ele espera lista); a instalação não muda e a limitação é declarada pela nota do `aiadev install` (cl-7). Produto em transição: o acesso gratuito e Google AI Pro/Ultra passou ao Antigravity CLI em 2026-06-18 e o Gemini CLI segue mantido para fluxos enterprise do Gemini Code Assist. | <https://github.com/google-gemini/gemini-cli> e [Evidência: Gemini CLI](#gemini-cli) |
-| Antigravity | `agy` não instalado nesta máquina | 2026-12-12 | Nada no agente; leitura da documentação oficial e do que o `aiadev install` grava. | pendente da conferência no agente real (T022). | <https://antigravity.google/docs/rules/>, <https://antigravity.google/docs/skills/>, <https://antigravity.google/docs/subagents/>, <https://antigravity.google/docs/mcp/> e [Evidência: Antigravity](#antigravity) |
+| Antigravity | `agy` não instalado nesta máquina | 2026-12-12 | Nada no agente; leitura da documentação oficial e do que o `aiadev install` grava. | não conferido no agente real (conferência dispensada pelo mantenedor, spec 0038, cl-10); caminhos lidos na documentação oficial e cobertos pelos testes de instalação. | <https://antigravity.google/docs/rules/>, <https://antigravity.google/docs/skills/>, <https://antigravity.google/docs/subagents/>, <https://antigravity.google/docs/mcp/> e [Evidência: Antigravity](#antigravity) |
 
 ## Evidência
 
@@ -315,8 +316,9 @@ instalando como antes (spec 0038, Story 1, cenário 9); nada é migrado.
 ### Antigravity
 
 O `agy` não está instalado nesta máquina (`which agy` não acha o
-executável); o mantenedor instala o `agy` e roda a conferência (cl-5, task
-T022). Documentação oficial lida em 2026-12-12 para os caminhos:
+executável) e o alvo não foi conferido no agente real: o mantenedor dispensou
+essa conferência (spec 0038, cl-10). Documentação oficial lida em 2026-12-12
+para os caminhos:
 <https://antigravity.google/docs/rules/>,
 <https://antigravity.google/docs/skills/>,
 <https://antigravity.google/docs/subagents/> e
@@ -335,7 +337,9 @@ AGENTS.md
 note: role='command' skipped: not supported by platform 'antigravity'
 ```
 
-Esta linha muda quando a task T022 rodar o agente real.
+O que sustenta o alvo hoje são a documentação oficial acima e os testes de
+instalação (`tests/test_install_antigravity.py`). Se o comportamento do agente
+diferir da documentação, a correção é no handler `antigravity`.
 
 ## Limitações conhecidas
 

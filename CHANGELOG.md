@@ -30,9 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the host agent; `aiadev install` and `aiadev sync` print them (OpenCode 3,
   Cursor 1, Gemini 1, Antigravity 3). New `docs/platform-compat.md`: one row per
   target with the agent version, the date, what was exercised and the evidence.
-  The Antigravity row is pending the maintainer's check on the real agent;
-  Codex and Cursor were not checked on the real agent; Claude Code and Gemini
-  CLI are partial.
+  Codex, Cursor and Antigravity were not checked on the real agent (the new
+  Antigravity target follows the official documentation and is covered by
+  install tests); Claude Code and Gemini CLI are partial.
 - Spec 0038, Story 2. A deterministic lint of `spec.md` and `plan.md`
   (`src/aiadev/spec_lint.py`) run by the preflight; see Changed for what aborts.
   A vague-qualifier warning (never an abort) flags words such as "fast" or

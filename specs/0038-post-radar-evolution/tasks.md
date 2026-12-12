@@ -11,7 +11,7 @@
 
 - Tasks run top-to-bottom, one commit each, message starting with the task id.
 - `Status` (`pending`, `in_progress`, `blocked`, `done`) is owned by `implement`.
-- T022 e T023 dependem de uma ação do mantenedor (instalar o `agy`; aceitar o custo da gravação dos evals). O `implement` para nelas e pergunta; não as executa sozinho.
+- T023 depende de uma ação do mantenedor (aceitar o custo da gravação dos evals). O `implement` para nela e pergunta; não a executa sozinho. A T022 dependia da instalação do `agy`, dispensada pela cl-10.
 
 ## Task list
 
@@ -183,7 +183,7 @@
 - **Spec scenarios:** Story 1 scenario 1, scenario 2, scenario 3, scenario 4
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason (arquivo novo): `docs/platform-compat.md` tem uma tabela com uma linha para cada um dos seis alvos e as colunas versão, data, o que foi exercitado, resultado e evidência; nenhuma célula vazia; a linha de Codex e a de Cursor trazem "não conferido no agente real" e uma URL oficial; a linha do Gemini diz o estado do produto e cita a fonte; a linha do Cursor cita a mudança de nome para Grok Build e a fonte.
-  - [ ] Minimum implementation makes the test pass: Claude Code, OpenCode e Gemini CLI são conferidos nesta máquina com o agente real (instalar o preset lean num diretório temporário, abrir o agente, confirmar que o arquivo de instruções é lido e que uma skill do pipeline é encontrada pelo nome), e o comando e a saída vão para a evidência; as conferências parciais do Gemini CLI e do Claude Code ficam escritas como parciais, com o motivo (cl-8); a linha do Antigravity fica "pendente da conferência (T022)" com a documentação oficial lida.
+  - [ ] Minimum implementation makes the test pass: Claude Code, OpenCode e Gemini CLI são conferidos nesta máquina com o agente real (instalar o preset lean num diretório temporário, abrir o agente, confirmar que o arquivo de instruções é lido e que uma skill do pipeline é encontrada pelo nome), e o comando e a saída vão para a evidência; as conferências parciais do Gemini CLI e do Claude Code ficam escritas como parciais, com o motivo (cl-8); a linha do Antigravity fica "pendente da conferência (T022)" (substituído pela cl-10: "não conferido no agente real", ver T022) com a documentação oficial lida.
   - [ ] No other existing test regresses; `npx markdownlint-cli2 docs/platform-compat.md` passa.
   - [ ] Commit message: `docs(platforms): T009 registro de compatibilidade dos alvos`.
 - **Notes:** se a conferência mostrar um artefato que a versão testada não carrega e que não esteja coberto por T007, o `implement` para e pergunta: corrigir o handler ou declarar a limitação é decisão a registrar na linha.
@@ -375,20 +375,22 @@
   - [ ] No other existing test regresses (`pytest tests/test_changelog_entry.py tests/test_customization_docs.py`); markdownlint passa.
   - [ ] Commit message: `docs: T021 changelog, contributing e customização da 0038`.
 
-### T022 — Conferência do Antigravity no agente real
+### T022 — Antigravity registrado como não conferido no agente real
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T006, T009
 - **Files:**
   - modify: `docs/platform-compat.md`
+  - modify: `README.md`
+  - modify: `CHANGELOG.md`
   - test: `tests/test_platform_compat_doc.py`
 - **Spec scenarios:** Story 1 scenario 1, scenario 6
 - **Acceptance:**
-  - [ ] Failing test written and observed failing for the stated reason: a linha do Antigravity não contém "pendente" e traz versão do `agy`, data e evidência.
-  - [ ] Minimum implementation makes the test pass: com o `agy` instalado pelo mantenedor, `aiadev install --preset lean --platform antigravity` num projeto de teste; dentro do agente, uma skill do pipeline é encontrada pelo nome e os agents e as regras carregam; a saída vai para a evidência. Diferença entre a documentação e o comportamento real vira correção no handler nesta task, com teste.
-  - [ ] No other existing test regresses.
-  - [ ] Commit message: `docs(platforms): T022 Antigravity conferido no agente real`.
-- **Notes:** ação do mantenedor (cl-5). O `implement` não instala o `agy`: para aqui, pede a instalação e a conferência, e registra o que o mantenedor informar. O PR não é aberto sem esta task concluída.
+  - [ ] Failing test written and observed failing for the stated reason: a linha do Antigravity não contém "pendente", traz "não conferido no agente real" e uma URL oficial; o `README.md` e o `[Unreleased]` do `CHANGELOG.md` não dizem mais que a conferência está pendente.
+  - [ ] Minimum implementation makes the test pass: registro, README e CHANGELOG dizem que o alvo foi conferido só contra a documentação oficial e pelos testes de instalação (cl-10).
+  - [ ] No other existing test regresses; markdownlint passa nos três arquivos.
+  - [ ] Commit message: `docs(platforms): T022 Antigravity não conferido no agente real`.
+- **Notes:** a cl-10 substitui a conferência pedida pela cl-5.
 
 ### T027 — Manifesto do plugin aceito pelo Claude Code atual
 

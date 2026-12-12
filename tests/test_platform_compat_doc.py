@@ -6,8 +6,8 @@ clarifications cl-3 and cl-5).
 ``docs/platform-compat.md`` holds one row per target with the agent version,
 the date, what was exercised, the result and the evidence. These tests assert
 the shape of that table and the facts the spec requires on specific rows.
-They do not assert that the Antigravity row is verified: it stays pending
-until the maintainer runs the real agent (task T022).
+The Antigravity row says "não conferido no agente real": the check on the real
+agent was waived by the maintainer (spec 0038, cl-10).
 """
 
 from __future__ import annotations
@@ -103,9 +103,28 @@ def test_cursor_row_cites_the_rename_to_grok_build_and_the_source() -> None:
 
 
 def test_antigravity_row_cites_the_official_docs() -> None:
-    # Deliberately no assertion that the row is verified: that is T022.
     _, rows = _read_table()
     assert "antigravity.google/docs" in " ".join(rows["Antigravity"])
+
+
+def test_antigravity_is_recorded_as_not_checked_on_the_real_agent() -> None:
+    # Spec 0038, cl-10: the check on the real agent was waived.
+    _, rows = _read_table()
+    row = " ".join(rows["Antigravity"])
+    assert "não conferido no agente real" in row
+    assert "pendente" not in row
+    text = DOC.read_text(encoding="utf-8")
+    assert "T022" not in text and "cl-10" in text
+
+
+def test_readme_and_changelog_do_not_call_the_antigravity_check_pending() -> None:
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "still pending" not in readme
+    assert "not checked on the real agent" in readme
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    assert "is pending" not in unreleased
+    assert "Codex, Cursor and Antigravity were not checked on the real agent" in " ".join(unreleased.split())
 
 
 def test_known_limitations_section_exists() -> None:
