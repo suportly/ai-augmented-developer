@@ -10,6 +10,7 @@ from click.testing import CliRunner
 
 from aiadev.commands.install import install_command
 from aiadev.commands.sync import sync_command
+from aiadev.platforms import opencode
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 AGENT = REPO / "agents" / "implementer.md"
@@ -76,7 +77,14 @@ def test_install_and_sync_keep_agents(_env, tmp_path, platform: str) -> None:
     assert "implementer.md" in before
     for name in REVIEWERS:
         installed = project / d / "agents" / f"{name}.md"
-        assert filecmp.cmp(installed, REPO / "agents" / f"{name}.md", shallow=False)
+        source = REPO / "agents" / f"{name}.md"
+        if platform == "opencode":
+            # ADR-16 (spec 0038): OpenCode agents are written without `tools`.
+            expected = opencode.render_target("agent", name, source.read_text(encoding="utf-8"))
+            assert installed.read_text(encoding="utf-8") == expected
+            assert "tools:" not in expected.split("---")[1]
+        else:
+            assert filecmp.cmp(installed, source, shallow=False)
     res = runner.invoke(sync_command, ["--project-root", str(project), "--platform", platform])
     assert res.exit_code == 0, res.output
     assert _agents(project, d) == before

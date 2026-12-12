@@ -14,7 +14,7 @@ import pytest
 
 from aiadev import mcp
 from aiadev.platforms import claude_code as cc
-from aiadev.platforms import codex, cursor, gemini, opencode
+from aiadev.platforms import antigravity, codex, cursor, gemini, opencode
 
 
 _SAMPLE = textwrap.dedent(
@@ -64,6 +64,7 @@ class TestResolveTargetMcp:
             (codex, pathlib.Path(".codex") / "config.toml"),
             (gemini, pathlib.Path(".gemini") / "settings.json"),
             (opencode, pathlib.Path("opencode.json")),
+            (antigravity, pathlib.Path(".agents") / "mcp_config.json"),
         ],
     )
     def test_mcp_lands_in_platform_file(
@@ -74,20 +75,20 @@ class TestResolveTargetMcp:
             == tmp_path / expected_suffix
         )
 
-    @pytest.mark.parametrize("handler", [cc, cursor, codex, opencode, gemini])
+    @pytest.mark.parametrize("handler", [cc, cursor, codex, opencode, gemini, antigravity])
     def test_empty_name_raises(self, tmp_path: pathlib.Path, handler) -> None:
         with pytest.raises(ValueError, match="non-empty name"):
             handler.resolve_target("mcp", "", tmp_path)
 
 
 class TestUserScopeSupportsMcp:
-    @pytest.mark.parametrize("handler", [cc, cursor, codex, opencode, gemini])
+    @pytest.mark.parametrize("handler", [cc, cursor, codex, opencode, gemini, antigravity])
     def test_mcp_is_user_scope_installable(self, handler) -> None:
         assert handler.user_scope_supported("mcp") is True
 
 
 class TestRenderTargetMcpJson:
-    @pytest.mark.parametrize("handler", [cc, cursor, gemini])
+    @pytest.mark.parametrize("handler", [cc, cursor, gemini, antigravity])
     def test_json_platforms_emit_mcpServers_key(self, handler) -> None:
         rendered = handler.render_target("mcp", "servers", _SAMPLE)
         payload = json.loads(rendered)
@@ -149,7 +150,7 @@ class TestRenderTargetPassthroughForOtherRoles:
 
 
 class TestIterPresetYieldsMcp:
-    @pytest.mark.parametrize("handler", [cc, cursor, codex, opencode, gemini])
+    @pytest.mark.parametrize("handler", [cc, cursor, codex, opencode, gemini, antigravity])
     def test_handler_yields_mcp_when_preset_has_mcps_yaml(
         self, tmp_path: pathlib.Path, handler
     ) -> None:
@@ -157,7 +158,7 @@ class TestIterPresetYieldsMcp:
         roles = [(r, n) for (r, n, _p) in handler.iter_preset_artifacts(tmp_path)]
         assert ("mcp", mcp.MCP_ARTIFACT_NAME) in roles
 
-    @pytest.mark.parametrize("handler", [cc, cursor, codex, opencode, gemini])
+    @pytest.mark.parametrize("handler", [cc, cursor, codex, opencode, gemini, antigravity])
     def test_handler_skips_mcp_when_no_mcps_yaml(
         self, tmp_path: pathlib.Path, handler
     ) -> None:

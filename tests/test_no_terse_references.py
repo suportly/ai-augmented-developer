@@ -31,7 +31,7 @@ def test_no_tracked_file_references_terse_mode() -> None:
     offenders = []
     for rel in _tracked():
         path = ROOT / rel
-        if rel in ALLOWED or rel.startswith("specs/") or path.suffix not in SUFFIXES:
+        if rel in ALLOWED or rel.startswith(("specs/", "tests/fixtures/spec_lint/")) or path.suffix not in SUFFIXES:
             continue
         if not path.is_file():
             continue

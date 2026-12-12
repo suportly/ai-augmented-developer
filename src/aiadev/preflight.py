@@ -111,6 +111,9 @@ def check(
                     "[NEEDS CLARIFICATION] markers — run /aia:clarify first"
                 )
             )
+        from .spec_lint import preflight_spec_items  # lazy: spec_lint imports this module
+
+        issues.extend(preflight_spec_items(spec_text, repo_root))
         for anchor in _missing_anchors(spec_text, SPEC_ANCHORS):
             issues.append(
                 PreflightIssue(
@@ -139,6 +142,9 @@ def check(
         plan_path = feature_dir / "plan.md"
         if plan_path.is_file():
             plan_text = plan_path.read_text(encoding="utf-8")
+            from .spec_lint import preflight_plan_items  # lazy: see above
+
+            issues.extend(preflight_plan_items(plan_text))
             spec_lang = _language_of(spec_path.read_text(encoding="utf-8"))
             plan_lang = _language_of(plan_text)
             if spec_lang and plan_lang and spec_lang != plan_lang:

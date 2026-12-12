@@ -146,6 +146,7 @@ content change, not a mechanism change.
 | --- | --- | --- |
 | Claude Code | `.claude/rules/<name>.md` keeps the frontmatter's `paths:` key intact; no `alwaysApply: true` is added. | Installed exactly as before (always loaded). |
 | Cursor | `paths:` is translated into the native `.cursor/rules/<name>.mdc` `globs` field (comma-joined). | Installed exactly as before — `.mdc` with no `globs`. |
+| Antigravity | The frontmatter is rewritten to `trigger: glob` with a `globs` field (the `paths:` entries, comma-joined). | The frontmatter is written as `trigger: always_on`, because Antigravity discards a rule file with no frontmatter. |
 | Codex, OpenCode, Gemini | `paths:` is stripped; the rule installs in the platform's current format (always loaded) — no error or false warning. | Installed exactly as before. |
 
 Rules without `paths:` are byte-for-byte unaffected on every platform

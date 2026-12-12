@@ -266,6 +266,33 @@ appended. The same machinery that handles `skill.menu` (matched by
 `code`) handles `agent.principles` (matched by `id`) — the resolver
 auto-detects which key name to use.
 
+## Vague-qualifier lists for the spec lint
+
+`aiadev preflight plan` warns (it never aborts for this) when a success
+criterion or an acceptance scenario uses a vague word, as a whole word and
+ignoring case, in a sentence that carries no digit: "fast" with no number is not
+testable. The words live in
+[`templates/lint/vague-qualifiers.toml`](../templates/lint/vague-qualifiers.toml),
+one list per language, keyed by the BCP-47 tag of the spec's `Language` header
+(`en` and `pt-BR` ship). A tag with no list of its own uses the list of its
+primary subtag, ignoring case: `en-US` uses `en`; `pt-PT` uses a `pt` list when
+the project defines one and is skipped otherwise (it never borrows `pt-BR`).
+
+A project overrides them under the same table name, in `_aiadev/team.toml`
+(committed) or `_aiadev/user.toml` (personal):
+
+```toml
+# _aiadev/team.toml
+[lint.vague_qualifiers]
+en = ["fast", "easy", "snappy"]
+```
+
+The language's list is replaced whole, not merged: the override above leaves
+`en` with exactly those three words, so it must repeat every shipped word it
+wants to keep. Other languages keep their shipped list. An empty list
+(`en = []`) turns the check off for that language. A language with no list at
+all is skipped, and the preflight prints a warning that says so.
+
 ## File locations
 
 - **Project root:** `_aiadev/team.toml` (committed) and

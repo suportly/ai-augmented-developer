@@ -14,6 +14,29 @@ For a given `<skill>` and feature slug:
   and `tasks.md` for `implement` / `analyze` / `finishing-a-branch`.
 - **`spec.md` shape.** Required `<!-- section: ... -->` anchors and zero
   unresolved `[NEEDS CLARIFICATION]` markers (the latter blocks `plan`).
+- **`spec.md` content (`preflight plan`).** The spec lint reads the text,
+  not only the anchors. Each of these aborts and names the place:
+  - a required section (Problem, Users and stakeholders, Success criteria,
+    Non-goals, User stories) is empty or still holds only the template text;
+  - a `### Story N` has fewer than 3 acceptance scenarios;
+  - an acceptance scenario lacks Given, When or Then, or has them out of
+    order (`Dado`, `Quando` and `Então` count too).
+
+  A vague qualifier (for example "fast" or "robust") in a Success criteria
+  line or in a scenario, in a sentence with no number, is a warning only:
+  it prints but does not abort. The list of terms per language is in
+  `templates/lint/vague-qualifiers.toml`. A project overrides a language's
+  list in the `[lint.vague_qualifiers]` table of `_aiadev/team.toml`; the
+  override replaces that language's list whole, so write the full list. If
+  the spec has no `Language` header or the language has no list, the check
+  is skipped with a warning.
+- **`plan.md` content (`preflight tasks`).** These abort:
+  - one of Summary, Technical context, Constitution check, Architecture
+    decisions, Project structure changes or Phase breakdown is empty or equal
+    to the template (the headings are matched by their English titles; a
+    missing title is a warning, and that section is not checked);
+  - a row of the Constitution Check table has an empty Status, or still the
+    template's `PASS / FAIL / N/A`.
 - **Header coherence.** The `**Language:**` header in `spec.md` and
   `plan.md` must match. The `**Branch:**` header in `plan.md` must
   match the feature directory.
@@ -24,7 +47,8 @@ For a given `<skill>` and feature slug:
   `.aiadev/review.yaml` at the repo root with `status: approved`.
 
 Failures emit one single-line diagnostic per issue to stderr and exit
-non-zero.
+non-zero. With `AIADEV_PREFLIGHT=warn` (see below) the new content checks
+are downgraded too: they print, and the exit code stays 0.
 
 ## CLI usage
 
@@ -81,6 +105,9 @@ Examples:
 pre-flight: tasks.md missing — run /aia:tasks first
 pre-flight: spec.md has 2 unresolved [NEEDS CLARIFICATION] markers — run /aia:clarify first
 pre-flight: language mismatch — spec.md=en, plan.md=pt-BR
+pre-flight: spec.md Story 2 has 2 acceptance scenario(s), minimum is 3
+pre-flight: spec.md Story 3 has no numbered acceptance scenarios (minimum is 3); number each scenario "1.", "2.", ... under the "Acceptance scenarios" label, bullets are not read
+pre-flight: plan.md Constitution check: article 'Article 3' has an empty Status
 pre-flight: git branch 'feature/other-thing' does not match feature directory '0010-pipeline-preflight-checks'
 pre-flight: review approval missing — run /aia:requesting-code-review first
 ```

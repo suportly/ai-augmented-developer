@@ -25,10 +25,11 @@ import pathlib
 import pytest
 import yaml
 
-from aiadev.platforms import claude_code, codex, gemini, opencode
+from aiadev.platforms import antigravity, claude_code, codex, gemini, opencode
 
 PLATFORMS_STRIP_PATHS = (codex, opencode, gemini)
 ALL_PLATFORMS = (claude_code, codex, opencode, gemini)
+# Antigravity is not in ALL_PLATFORMS: it rewrites every rule (``trigger``).
 
 
 def _frontmatter(text: str) -> dict:
@@ -104,6 +105,25 @@ class TestOtherPlatformsStripPaths:
     def test_rule_without_paths_is_byte_identical(self, platform) -> None:
         rendered = platform.render_target("rule", "baseline", RULE_WITHOUT_PATHS)
         assert rendered == RULE_WITHOUT_PATHS
+
+
+class TestAntigravityRendersTrigger:
+    """Antigravity replaces ``paths`` with ``trigger`` / ``globs`` (spec 0038 ADR-3)."""
+
+    def test_rule_with_paths_becomes_glob_trigger(self) -> None:
+        rendered = antigravity.render_target("rule", "python-only", RULE_WITH_PATHS)
+        fm = _frontmatter(rendered)
+        assert "paths" not in fm
+        assert fm["trigger"] == "glob"
+        assert fm["globs"] == "**/*.py,src/**"
+        assert "Body content that should survive untouched." in rendered
+
+    def test_rule_without_paths_becomes_always_on(self) -> None:
+        rendered = antigravity.render_target("rule", "baseline", RULE_WITHOUT_PATHS)
+        fm = _frontmatter(rendered)
+        assert fm["trigger"] == "always_on"
+        assert "globs" not in fm
+        assert "Body content, unrelated to paths." in rendered
 
 
 class TestMalformedRulePassthrough:
@@ -217,6 +237,31 @@ class TestInstallEngineEndToEnd:
         assert installed.is_file()
         fm = _frontmatter(installed.read_text(encoding="utf-8"))
         assert "paths" not in fm
+
+    def test_antigravity_install_renders_trigger(
+        self, preset_with_paths_rule: pathlib.Path, tmp_path: pathlib.Path
+    ) -> None:
+        from aiadev.install_engine import install
+
+        project = tmp_path / "project-antigravity"
+        project.mkdir()
+        install(
+            preset_with_paths_rule,
+            project,
+            {},
+            platform="antigravity",
+            allow_unresolved=True,
+        )
+        scoped = _frontmatter(
+            (project / ".agents" / "rules" / "python-only.md").read_text(encoding="utf-8")
+        )
+        assert scoped["trigger"] == "glob"
+        assert scoped["globs"] == "**/*.py,src/**"
+        assert "paths" not in scoped
+        always = _frontmatter(
+            (project / ".agents" / "rules" / "baseline.md").read_text(encoding="utf-8")
+        )
+        assert always["trigger"] == "always_on"
 
     def test_baseline_rule_byte_identical_across_platforms(
         self, preset_with_paths_rule: pathlib.Path, tmp_path: pathlib.Path

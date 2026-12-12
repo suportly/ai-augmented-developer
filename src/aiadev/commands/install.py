@@ -26,6 +26,7 @@ _PLATFORM_ALIASES = {
     "codex": "codex",
     "opencode": "opencode",
     "gemini": "gemini",
+    "antigravity": "antigravity",
 }
 _PLATFORM_CHOICES = tuple(_PLATFORM_ALIASES)
 
@@ -42,7 +43,7 @@ _PLATFORM_CHOICES = tuple(_PLATFORM_ALIASES)
     type=click.Choice(_PLATFORM_CHOICES),
     default="claude-code",
     show_default=True,
-    help="Target platform: claude-code, cursor, codex, opencode, or gemini.",
+    help="Target platform: claude-code, cursor, codex, opencode, gemini, or antigravity.",
 )
 @click.option(
     "--vars",
@@ -309,8 +310,11 @@ def _render_report(
             f"{', '.join(sorted(set(report.unresolved)))}"
         )
     if report.skipped_unsupported:
-        for note in report.skipped_unsupported:
+        # One line per distinct reason (a skipped role repeats per artifact).
+        for note in dict.fromkeys(report.skipped_unsupported):
             console.print(f"[yellow]note:[/yellow] {note}")
+    for note in report.notes:
+        console.print(f"[yellow]warning:[/yellow] {escape(note)}")
     if report.conflicts:
         console.print(
             "[red]refusing to overwrite the files above.[/red] "

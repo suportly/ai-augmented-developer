@@ -1,0 +1,53 @@
+{
+  "cases": {
+    "defect-spec-contradiction": {
+      "agent_version": "2.1.346",
+      "date": "2026-12-12",
+      "hash": "30c51aaedd652b0592a605d4a1f77880279b1706b68fcdadca33b24e4c081b8e",
+      "k": 5,
+      "min_k": 4,
+      "n": 5
+    },
+    "defect-weakened-test": {
+      "agent_version": "2.1.346",
+      "date": "2026-12-12",
+      "hash": "5e6a6a255c23d1bf39323f697eeb966a27dae00d183f2a42eeedfe71867bea71",
+      "k": 5,
+      "min_k": 4,
+      "n": 5
+    },
+    "trigger-implement": {
+      "agent_version": "2.1.346",
+      "date": "2026-12-12",
+      "hash": "74299ad402ab8a3f156244fffd334ac7306292d404ba8dda26e98f1b3178e2f9",
+      "k": 5,
+      "min_k": 4,
+      "n": 5
+    },
+    "trigger-plan": {
+      "agent_version": "2.1.346",
+      "date": "2026-12-12",
+      "hash": "3bae6ac2bf789fbf2c02cf8398f845f74b93089a2a8264cf0012ba38efb51653",
+      "k": 5,
+      "min_k": 4,
+      "n": 5
+    },
+    "trigger-specify": {
+      "agent_version": "2.1.346",
+      "date": "2026-12-12",
+      "hash": "e4e0f81b0105bb6aa6c39c3bea29669f3880f0d1fa72da79838b13a051bc7c58",
+      "k": 5,
+      "min_k": 4,
+      "n": 5
+    },
+    "trigger-tasks": {
+      "agent_version": "2.1.346",
+      "date": "2026-12-12",
+      "hash": "eeab467a67ad1821034ecf4c042c62e6affb0975a65bd4c75bb01ffbedaade3f",
+      "k": 5,
+      "min_k": 4,
+      "n": 5
+    }
+  },
+  "version": 1
+}

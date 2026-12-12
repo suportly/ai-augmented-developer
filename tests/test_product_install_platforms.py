@@ -1,4 +1,4 @@
-"""T005 — `product` skill: skeleton + installation on the 5 platforms.
+"""T005 — `product` skill: skeleton + installation on the 6 platforms.
 
 Spec: specs/0023-product-context/spec.md, Story 4 sc1 and sc2.
 
@@ -49,6 +49,7 @@ PLATFORM_SKILL_PATHS = {
     "codex": pathlib.Path(".codex/skills/product/SKILL.md"),
     "opencode": pathlib.Path(".opencode/skills/product/SKILL.md"),
     "gemini": pathlib.Path(".gemini/skills/product/SKILL.md"),
+    "antigravity": pathlib.Path(".agents/skills/product/SKILL.md"),
 }
 
 

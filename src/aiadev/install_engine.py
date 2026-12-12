@@ -38,7 +38,7 @@ from .install_manifest import (
     save as save_manifest,
 )
 from .placeholders import find_unresolved, substitute
-from .platforms import claude_code, codex, cursor, gemini, opencode
+from .platforms import antigravity, claude_code, codex, cursor, gemini, opencode
 
 # Stable order commands/agents/skills install in. Preserves the legacy
 # agent_file→constitution→skill order for manifests that already exist,
@@ -80,6 +80,7 @@ _PLATFORMS = {
     "codex": codex,
     "opencode": opencode,
     "gemini": gemini,
+    "antigravity": antigravity,
 }
 
 
@@ -115,6 +116,10 @@ class InstallReport:
     # scope (user scope refuses agent_file and constitution). One entry
     # per skipped artifact, human-readable for CLI output.
     skipped_unsupported: list[str] = field(default_factory=list)
+    # Limitations the handler declares through its optional
+    # ``install_notes()`` (spec 0038 ADR-4), in the handler's order. The
+    # CLI prints them; they never affect :attr:`ok`.
+    notes: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -276,7 +281,12 @@ def install(
     writes into the current user's home directory, covering only the
     roles each platform reports via ``user_scope_supported``; agent files
     and constitutions are skipped and noted in
-    :attr:`InstallReport.skipped_unsupported`.
+    :attr:`InstallReport.skipped_unsupported`. A handler may also define an
+    optional ``role_supported(role) -> bool``; artifacts of a role it
+    refuses are skipped and noted there too, in any scope. Another optional
+    function, ``install_notes() -> tuple[str, ...]``, declares the target's
+    limitations; they are copied, in order, to :attr:`InstallReport.notes`
+    in every mode (``DRY_RUN`` included).
 
     Placeholders are validated for every artifact before the first write:
     an unresolved ``{{TOKEN}}`` raises :class:`InstallError` naming the
@@ -323,6 +333,7 @@ def install(
         raise InstallError(f"unknown platform: {platform!r}")
 
     install_root = _resolve_install_root(scope, project_root)
+    role_supported = getattr(platform_module, "role_supported", None)
 
     preset_data = _load_preset_yaml(preset_path)
     preset_name = preset_data.get("name", preset_path.name)
@@ -336,6 +347,9 @@ def install(
         return _perform_uninstall(install_root, manifest, existing, preset_name, force)
 
     report = InstallReport(preset_name=preset_name, mode=mode)
+    install_notes = getattr(platform_module, "install_notes", None)
+    if install_notes is not None:
+        report.notes.extend(install_notes())
     previous = (
         [replace(f, path=_normalize_rel(f.path)) for f in existing.files]
         if existing
@@ -360,6 +374,13 @@ def install(
         if scope == "user" and not platform_module.user_scope_supported(role):
             report.skipped_unsupported.append(
                 f"role={role!r} skipped: not installable under --scope user"
+            )
+            continue
+        # Optional handler veto (spec 0038 ADR-2): a target without a
+        # place for this kind of artifact writes nothing for it.
+        if role_supported is not None and not role_supported(role):
+            report.skipped_unsupported.append(
+                f"role={role!r} skipped: not supported by platform {platform!r}"
             )
             continue
 
@@ -554,17 +575,21 @@ def _managed_roots(
     extension) and the file itself when it is not (``AGENTS.md``,
     ``constitution.md``). The handler's wrapper (``CLAUDE.md``) is a root too.
     A role the handler does not install under ``--scope user`` adds
-    nothing there, mirroring the filter at the top of :func:`install`.
+    nothing there, mirroring the filter at the top of :func:`install`; a
+    role its optional ``role_supported`` refuses adds nothing in any scope.
     Role ``mcp`` adds nothing either, in any scope: its single file
     (``.mcp.json``) holds every server of the project, hand-added ones
     included, so no preset's install may retire it.
     """
     wrapper_hook = getattr(platform_module, "wrapper_target", None)
+    role_supported = getattr(platform_module, "role_supported", None)
     targets: set[Path] = set()
     for role in _ROLE_PRIORITY:
         if role == "mcp" or (
             scope == "user" and not platform_module.user_scope_supported(role)
         ):
+            continue
+        if role_supported is not None and not role_supported(role):
             continue
         first, second = (
             _resolve_artifact_target(platform_module, role, name, install_root, scope)

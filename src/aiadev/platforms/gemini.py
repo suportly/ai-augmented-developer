@@ -25,11 +25,21 @@ from typing import Iterator, Literal, Tuple
 import yaml
 
 from ..mcp import MCP_ARTIFACT_NAME, MCP_SOURCE_FILENAME, load_servers_from_text
+from ._frontmatter import drop_frontmatter_keys
 
 ArtifactRole = Literal[
     "agent_file", "constitution", "skill", "command", "agent", "rule", "mcp"
 ]
 ArtifactTuple = Tuple[ArtifactRole, str, Path]
+
+
+def install_notes() -> Tuple[str, ...]:
+    """Limitations of this target, printed by ``aiadev install`` (ADR-16)."""
+    return (
+        "Agents that declare `tools` (the reviewer agents) are not loaded by "
+        "Gemini CLI, which expects a list there and skips them. Skills and "
+        "commands are unaffected.",
+    )
 
 
 def user_scope_supported(role: ArtifactRole) -> bool:
@@ -197,7 +207,7 @@ def render_target(role: ArtifactRole, name: str, source_text: str) -> str:
     if role == "mcp":
         servers = load_servers_from_text(source_text, label=f".gemini/settings.json[{name}]")
         payload = {
-            "mcpServers": {s.name: _gemini_mcp_entry(s) for s in servers}
+            "mcpServers": {s.name: gemini_mcp_entry(s) for s in servers}
         }
         return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
     if role == "rule":
@@ -214,53 +224,10 @@ def _strip_rule_paths(source_text: str) -> str:
     without ``paths:`` pass through byte-identical (opt-in feature; no
     glob evaluation happens here or anywhere in aiadev).
     """
-    frontmatter, body, has_trailing_newline = _split_rule_frontmatter(source_text)
-    if frontmatter is None or "paths" not in frontmatter:
-        return source_text
-    updated = {k: v for k, v in frontmatter.items() if k != "paths"}
-    return _join_rule_frontmatter(updated, body, has_trailing_newline)
+    return drop_frontmatter_keys(source_text, ("paths",))
 
 
-def _split_rule_frontmatter(text: str) -> tuple[dict | None, str, bool]:
-    """Split ``text`` into (frontmatter, body, had_trailing_newline).
-
-    Returns ``(None, text, False)`` when there is no well-formed YAML
-    frontmatter block, so callers can fall back to a pass-through.
-    Distinct from :func:`_split_frontmatter` (used by the command->TOML
-    transform) because that helper silently returns ``{}`` on a missing
-    block, which would be indistinguishable from an empty-but-present
-    frontmatter here.
-    """
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
-        return None, text, False
-    end_idx: int | None = None
-    for idx in range(1, len(lines)):
-        if lines[idx].strip() == "---":
-            end_idx = idx
-            break
-    if end_idx is None:
-        return None, text, False
-    fm_text = "".join(lines[1:end_idx])
-    try:
-        parsed = yaml.safe_load(fm_text) or {}
-    except yaml.YAMLError:
-        return None, text, False
-    if not isinstance(parsed, dict):
-        return None, text, False
-    body = "".join(lines[end_idx + 1 :])
-    return parsed, body, text.endswith("\n")
-
-
-def _join_rule_frontmatter(frontmatter: dict, body: str, has_trailing_newline: bool) -> str:
-    dumped = yaml.safe_dump(frontmatter, sort_keys=False, default_flow_style=False)
-    rendered = f"---\n{dumped}---\n{body}"
-    if has_trailing_newline and not rendered.endswith("\n"):
-        rendered += "\n"
-    return rendered
-
-
-def _gemini_mcp_entry(server) -> dict:
+def gemini_mcp_entry(server) -> dict:
     entry: dict = {"command": server.command}
     if server.args:
         entry["args"] = list(server.args)

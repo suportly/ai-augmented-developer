@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 
@@ -277,6 +278,87 @@ def test_codex_platform_round_trip(
     assert not (project / ".aiadev").exists()
 
 
+def test_antigravity_platform_round_trip(
+    aiadev_root_env: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
+    """Install lean for Antigravity end-to-end; layout, notes, and uninstall."""
+    # The isolated framework copy carries no ``rules/``; bring the real one
+    # so the rules role is exercised too.
+    shutil.copytree(
+        pathlib.Path(__file__).resolve().parents[1] / "rules",
+        aiadev_root_env / "rules",
+    )
+    project = tmp_path / "antigravity-project"
+    project.mkdir()
+    # A hand-made skill that the framework did not install.
+    handmade = project / ".agents" / "skills" / "mine" / "SKILL.md"
+    handmade.parent.mkdir(parents=True)
+    handmade.write_text("---\nname: mine\n---\nhand made\n", encoding="utf-8")
+    runner = CliRunner()
+
+    install = _invoke_install(
+        runner,
+        project,
+        "--preset",
+        "lean",
+        "--platform",
+        "antigravity",
+        "--non-interactive",
+        "--vars",
+        "PROJECT_NAME=AgyDemo",
+    )
+    assert install.exit_code == 0, install.output
+
+    assert (project / "AGENTS.md").is_file()
+    assert (project / ".agents" / "skills" / "specify" / "SKILL.md").is_file()
+    assert (project / ".agents" / "agents" / "code-reviewer.md").is_file()
+    assert (project / ".agents" / "rules" / "code-style.md").is_file()
+    # No agent-specific directory of another platform, no command file.
+    for other in (".claude", ".gemini", ".cursor", ".opencode", ".codex"):
+        assert not (project / other).exists(), other
+    assert not list(project.rglob("commands"))
+
+    # The target's limitations are printed as warnings.
+    output = " ".join(install.output.split())
+    assert "no commands directory" in output
+    assert "/<skill-name>" in output
+    assert ".agents/skills/" in output and "other agents" in output
+    assert "without `tools` and `model`" in output
+
+    uninstall = _invoke_install(
+        runner, project, "--preset", "lean", "--platform", "antigravity", "--uninstall"
+    )
+    assert uninstall.exit_code == 0, uninstall.output
+    assert not (project / "AGENTS.md").exists()
+    assert not (project / ".agents" / "skills" / "specify").exists()
+    assert not (project / ".agents" / "agents").exists()
+    assert not (project / ".agents" / "rules").exists()
+    assert not (project / ".aiadev").exists()
+    # Only what the framework installed is removed.
+    assert handmade.read_text(encoding="utf-8") == "---\nname: mine\n---\nhand made\n"
+
+
+def test_platform_without_notes_prints_no_extra_warning(
+    aiadev_root_env: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
+    """A handler with no ``install_notes`` adds no target warning."""
+    project = tmp_path / "claude-project"
+    project.mkdir()
+    result = _invoke_install(
+        CliRunner(),
+        project,
+        "--preset",
+        "lean",
+        "--platform",
+        "claude-code",
+        "--non-interactive",
+        "--vars",
+        "PROJECT_NAME=ClaudeDemo",
+    )
+    assert result.exit_code == 0, result.output
+    assert "warning:" not in result.output
+
+
 def test_user_scope_round_trip_with_fake_home(
     aiadev_root_env: pathlib.Path, tmp_path: pathlib.Path, monkeypatch
 ) -> None:
@@ -358,6 +440,102 @@ def test_user_scope_round_trip_with_fake_home(
     assert uninstall.exit_code == 0, uninstall.output
     assert not (fake_home / ".codex").exists()
     assert not (fake_home / ".aiadev").exists()
+
+
+def _tree(root: pathlib.Path) -> dict[str, bytes]:
+    """Every file under ``root`` (relative posix path -> bytes); empty when absent."""
+    if not root.exists():
+        return {}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
+
+
+def _stable_tree(root: pathlib.Path) -> dict[str, object]:
+    """``_tree`` with the manifest's ``installed_at`` (a clock reading) left out."""
+    import re
+
+    tree: dict[str, object] = dict(_tree(root))
+    manifest = ".aiadev/installed.yaml"
+    if manifest in tree:
+        text = tree[manifest].decode("utf-8")  # type: ignore[union-attr]
+        tree[manifest] = re.sub(r"^(\s*installed_at:).*$", r"\1", text, flags=re.M)
+    return tree
+
+
+def test_antigravity_user_scope_round_trip_with_fake_home(
+    aiadev_root_env: pathlib.Path, tmp_path: pathlib.Path, monkeypatch
+) -> None:
+    """Antigravity at --scope user: install, reinstall, uninstall under a fake HOME.
+
+    Files land under ``<home>/.gemini/config/{skills,agents,rules}``; what the
+    user already had there is not touched; the real home is never written.
+    """
+    shutil.copytree(
+        pathlib.Path(__file__).resolve().parents[1] / "rules",
+        aiadev_root_env / "rules",
+    )
+    real_home = pathlib.Path.home()
+    real_before = (
+        _tree(real_home / ".gemini" / "config"),
+        _tree(real_home / ".aiadev"),
+    )
+
+    fake_home = tmp_path / "fake-home"
+    config = fake_home / ".gemini" / "config"
+    handmade = config / "skills" / "mine" / "SKILL.md"
+    handmade.parent.mkdir(parents=True)
+    handmade.write_text("---\nname: mine\n---\nhand made\n", encoding="utf-8")
+    other = fake_home / ".gemini" / "settings.json"
+    other.write_text("{}\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.setattr(pathlib.Path, "home", staticmethod(lambda: fake_home))
+
+    project = tmp_path / "unused-project"
+    project.mkdir()
+    runner = CliRunner()
+    args = ("--preset", "lean", "--platform", "antigravity", "--scope", "user")
+
+    install = _invoke_install(
+        runner, project, *args, "--non-interactive", "--vars", "PROJECT_NAME=AgyUser"
+    )
+    assert install.exit_code == 0, install.output
+
+    assert (config / "skills" / "specify" / "SKILL.md").is_file()
+    assert (config / "agents" / "code-reviewer.md").is_file()
+    assert (config / "rules" / "code-style.md").is_file()
+    # Agent files and constitutions are skipped at user scope; nothing in the project.
+    assert not (fake_home / "AGENTS.md").exists()
+    assert not (fake_home / "constitution.md").exists()
+    assert not (fake_home / ".agents").exists()
+    assert list(project.iterdir()) == []
+    assert (fake_home / ".aiadev" / "installed.yaml").is_file()
+    first = _stable_tree(fake_home)
+
+    # Reinstall changes nothing.
+    again = _invoke_install(
+        runner, project, *args, "--non-interactive", "--vars", "PROJECT_NAME=AgyUser"
+    )
+    assert again.exit_code == 0, again.output
+    assert _stable_tree(fake_home) == first
+
+    uninstall = _invoke_install(runner, project, *args, "--uninstall")
+    assert uninstall.exit_code == 0, uninstall.output
+    # Only what the framework installed is gone.
+    assert _tree(fake_home) == {
+        "/".join(handmade.relative_to(fake_home).parts): handmade.read_bytes(),
+        ".gemini/settings.json": b"{}\n",
+    }
+    assert not (config / "skills" / "specify").exists()
+    assert not (config / "agents").exists() and not (config / "rules").exists()
+    assert not (fake_home / ".aiadev").exists()
+
+    assert (
+        _tree(real_home / ".gemini" / "config"),
+        _tree(real_home / ".aiadev"),
+    ) == real_before
 
 
 def test_extension_round_trip(

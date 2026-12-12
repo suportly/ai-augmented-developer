@@ -7,3 +7,13 @@
 #
 # Place personal/local overrides in `_aiadev/user.toml` (gitignored).
 # See docs/customization.md for the full merge rules and examples.
+
+# Spec lint: words that make a success criterion or scenario untestable when
+# the sentence has no number (a warning, never an abort). The framework ships
+# lists for `en` and `pt-BR`; a key here REPLACES that language's list whole
+# (it does not add to it), so repeat the terms you want to keep. A language
+# with no list is skipped with a note; an empty list turns the check off.
+#
+# [lint.vague_qualifiers]
+# en = ["fast", "easy", "robust", "blazing"]
+# es = ["rápido", "fácil", "robusto"]

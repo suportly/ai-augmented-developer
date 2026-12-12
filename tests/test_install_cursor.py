@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import pathlib
+import shutil
 
 import pytest
+from click.testing import CliRunner
 
+from aiadev.commands.install import install_command
 from aiadev.platforms import cursor
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures" / "mini-preset"
@@ -92,3 +95,57 @@ class TestIterPresetArtifacts:
         (tmp_path / "constitution.md").write_text("const", encoding="utf-8")
         roles = [r for (r, _n, _p) in cursor.iter_preset_artifacts(tmp_path)]
         assert roles == ["agent_file", "constitution"]
+
+
+@pytest.fixture
+def lean_install(isolated_framework: pathlib.Path, tmp_path: pathlib.Path, monkeypatch):
+    """Run ``aiadev install --preset lean`` for a platform; returns (result, project)."""
+    monkeypatch.setenv("AIADEV_ROOT", str(isolated_framework))
+    # The isolated framework copy carries no ``rules/``; bring the real one.
+    shutil.copytree(
+        pathlib.Path(__file__).resolve().parents[1] / "rules",
+        isolated_framework / "rules",
+    )
+
+    def run(platform: str):
+        project = tmp_path / f"project-{platform}"
+        project.mkdir()
+        result = CliRunner().invoke(
+            install_command,
+            [
+                "--project-root", str(project),
+                "--preset", "lean",
+                "--platform", platform,
+                "--non-interactive",
+                "--vars", "PROJECT_NAME=Demo",
+            ],
+        )
+        return result, project
+
+    return run
+
+
+class TestInstallNotesCli:
+    def test_install_warns_that_commands_are_legacy(self, lean_install) -> None:
+        result, _project = lean_install("cursor")
+
+        assert result.exit_code == 0, result.output
+        output = " ".join(result.output.split())
+        assert "warning:" in output
+        assert ".cursor/commands" in output
+        assert "legacy" in output and "Grok Build" in output
+
+    def test_written_paths_are_unchanged(self, lean_install) -> None:
+        _result, project = lean_install("cursor")
+
+        assert (project / "AGENTS.md").is_file()
+        assert (project / ".cursor" / "skills" / "specify" / "SKILL.md").is_file()
+        assert (project / ".cursor" / "commands" / "aia" / "specify.md").is_file()
+        assert (project / ".cursor" / "agents" / "code-reviewer.md").is_file()
+        assert (project / ".cursor" / "rules" / "code-style.mdc").is_file()
+
+    def test_claude_code_prints_no_new_warning(self, lean_install) -> None:
+        result, _project = lean_install("claude-code")
+
+        assert result.exit_code == 0, result.output
+        assert "warning:" not in result.output

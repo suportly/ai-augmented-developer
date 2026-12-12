@@ -35,6 +35,7 @@ from __future__ import annotations
 import json
 import tomllib
 from dataclasses import dataclass
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -56,7 +57,7 @@ class ManifestDerivationError(ValueError):
 
 @dataclass(frozen=True)
 class Sources:
-    """The three inputs every ``derive_*`` function reads from.
+    """The inputs every ``derive_*`` function reads from.
 
     Loaded once by :func:`read_sources`; passed around as plain data so
     the derivation functions themselves stay pure and dependency-free.
@@ -65,6 +66,8 @@ class Sources:
     version: str
     pyproject: dict[str, Any]
     catalog: dict[str, Any]
+    # ``./agents/<name>.md`` for every agent file, sorted, README excluded.
+    agents: tuple[str, ...] = ()
 
 
 # ---------------------------------------------------------------------------
@@ -87,7 +90,29 @@ def read_sources(root: Path) -> Sources:
     catalog_raw = (root / "presets" / "catalog.json").read_text(encoding="utf-8")
     catalog = json.loads(catalog_raw)
 
-    return Sources(version=version, pyproject=pyproject, catalog=catalog)
+    return Sources(
+        version=version,
+        pyproject=pyproject,
+        catalog=catalog,
+        agents=_agent_files(root),
+    )
+
+
+def _agent_files(root: Path) -> tuple[str, ...]:
+    """List ``./agents/<name>.md`` for the agents the Claude Code plugin ships.
+
+    Claude Code 2.1.346 rejects ``agents: "./agents/"`` ("must end with
+    .md"), so the manifest names each file (T027, ADR-17). ``README.md``
+    is documentation, not an agent, and is left out.
+    """
+    agents_dir = root / "agents"
+    if not agents_dir.is_dir():
+        return ()
+    return tuple(
+        f"./agents/{path.name}"
+        for path in sorted(agents_dir.glob("*.md"))
+        if path.name != "README.md"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -138,7 +163,9 @@ def _license(pyproject: dict[str, Any]) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _base_plugin_manifest(version: str, pyproject: dict[str, Any]) -> dict[str, Any]:
+def _base_plugin_manifest(
+    version: str, pyproject: dict[str, Any], agents: str | list[str]
+) -> dict[str, Any]:
     project = _project_table(pyproject)
     description = project.get("description")
     if not description:
@@ -155,13 +182,20 @@ def _base_plugin_manifest(version: str, pyproject: dict[str, Any]) -> dict[str, 
         "license": _license(pyproject),
         "keywords": list(keywords),
         "skills": "./skills/",
-        "agents": "./agents/",
+        "agents": agents,
     }
 
 
-def derive_plugin_manifest(version: str, pyproject: dict[str, Any]) -> dict[str, Any]:
-    """Derive ``.claude-plugin/plugin.json``."""
-    return _base_plugin_manifest(version, pyproject)
+def derive_plugin_manifest(
+    version: str, pyproject: dict[str, Any], agents: Sequence[str]
+) -> dict[str, Any]:
+    """Derive ``.claude-plugin/plugin.json``.
+
+    ``agents`` is the list of ``./agents/<name>.md`` paths (see
+    :attr:`Sources.agents`); the Claude Code validator refuses the
+    directory form (T027, ADR-17).
+    """
+    return _base_plugin_manifest(version, pyproject, list(agents))
 
 
 def derive_cursor_plugin(version: str, pyproject: dict[str, Any]) -> dict[str, Any]:
@@ -169,9 +203,12 @@ def derive_cursor_plugin(version: str, pyproject: dict[str, Any]) -> dict[str, A
 
     Same shape as :func:`derive_plugin_manifest` plus ``displayName``,
     the human-readable title Cursor shows in its UI (inserted right
-    after ``name``, matching the committed file's key order).
+    after ``name``, matching the committed file's key order). ``agents``
+    stays the directory form: the T027 defect was shown only for the
+    Claude Code validator, and no Cursor validator is available to show
+    it for Cursor (ADR-17).
     """
-    base = _base_plugin_manifest(version, pyproject)
+    base = _base_plugin_manifest(version, pyproject, "./agents/")
     manifest: dict[str, Any] = {"name": base["name"], "displayName": _DISPLAY_NAME}
     manifest.update({key: value for key, value in base.items() if key != "name"})
     return manifest

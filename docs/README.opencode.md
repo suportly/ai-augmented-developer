@@ -64,6 +64,20 @@ use skill tool to load ai-augmented-developer/specify
 ### Skill Priority
 Project skills (`.opencode/skills/`) > Personal skills > AI-Augmented Developer skills
 
+## Checked version and known limits
+
+The `aiadev install --platform opencode` layout was checked against OpenCode
+1.18.30 (see [platform-compat.md](platform-compat.md)). Three things differ
+from other agents:
+
+- Commands live in a subdirectory, so they are invoked as `/aia/<name>`, not `/aia:<name>`.
+- `.opencode/rules/` is not read automatically. List the files in the
+  `instructions` array of `opencode.json`, for example
+  `"instructions": [".opencode/rules/*.md"]`.
+- Agents are written without the `tools` field, because OpenCode rejects the
+  Claude Code list format and refuses the whole configuration. Reviewer agents
+  are therefore not restricted to read-only tools on OpenCode.
+
 ## Updating
 
 ```bash

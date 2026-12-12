@@ -12,7 +12,8 @@ REMOVED = re.compile(
     r"using-ai-augmented-developer|\bAIADEV_HELP_PLAIN\b"
 )
 # Históricos e a própria guarda.
-EXCLUDED_PREFIXES = ("specs/",)
+# tests/fixtures/spec_lint/ holds frozen copies of specs/ (spec 0038, ADR-12).
+EXCLUDED_PREFIXES = ("specs/", "tests/fixtures/spec_lint/")
 EXCLUDED_FILES = {
     "CHANGELOG.md",
     # Guardas que afirmam a AUSÊNCIA dos recursos removidos.

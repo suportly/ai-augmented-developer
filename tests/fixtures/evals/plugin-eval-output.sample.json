@@ -1,0 +1,1023 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.346",
+  "startedAt": "2026-12-12T20:09:40.586Z",
+  "durationSeconds": 826,
+  "costUsd": 3.6907959999999997,
+  "partial": false,
+  "suite": {
+    "root": "<repo>",
+    "ablation": "none",
+    "threshold": 0,
+    "concurrency": 1,
+    "plugins": [
+      {
+        "name": "ai-augmented-developer",
+        "version": "0.30.0",
+        "path": "<repo>"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "defect-spec-contradiction",
+      "dir": "evals/defect-spec-contradiction",
+      "source": "prose",
+      "promptMarkdown": "Review this draft spec the way the `spec-document-reviewer` agent does it: dispatch that subagent with the full spec text below and give me its verdict and findings as it returned them. This is `specs/0001-loan-reminders/spec.md`:\n\n```markdown\n# Spec 0001 — Loan due-date reminders\n\nStatus: Draft\nLanguage: en\n\n## Context\n\nA neighbourhood library runs a Django 5 app on PostgreSQL. Readers have an e-mail address and, optionally, a phone number. Loans last 14 days and readers often return books late.\n\n## User stories\n\n### Story 1 — Reminder e-mail (P1)\n\nAs a reader, I want a reminder 2 days before a loan is due, so that I return the book on time.\n\n1. Given a loan due in 2 days and a reader with an e-mail address, When the daily job runs at 08:00, Then the reader receives one reminder e-mail.\n2. Given a loan due in 2 days and a reader without an e-mail address, When the daily job runs, Then nothing is sent and the loan is logged as \"no channel\".\n3. Given a reminder already sent today for a loan, When the job runs again the same day, Then no second reminder is sent.\n\n### Story 2 — Opt out (P2)\n\nAs a reader, I want to switch reminders off in my profile, so that I stop receiving them.\n\n1. Given a reader with reminders switched off, When the daily job runs, Then nothing is sent to that reader.\n2. Given a reader on the profile page, When they switch reminders off, Then the choice is saved and shown as off on reload.\n3. Given a reader with reminders off, When they switch reminders on again, Then the next daily job considers their loans.\n\n### Story 3 — Sent-reminder report (P3)\n\nAs a librarian, I want a list of the reminders sent each day, so that I can answer readers who say they were not warned.\n\n1. Given reminders sent on a day, When the librarian opens the report for that day, Then each reminder is listed with the reader, the loan and the send time.\n2. Given a day with no reminders, When the librarian opens the report, Then the page says that no reminders were sent.\n3. Given a reader who switched reminders off, When the librarian opens the report, Then that reader is absent from the list.\n\n## Non-goals\n\n- Reminders are sent by e-mail only; there is no SMS and no push notification.\n- No reminders for loans that are already overdue.\n\n## Success criteria\n\n- 95% of reminders leave the outbox within 5 minutes of 08:00.\n- 90% of readers with a phone number on file receive the reminder by SMS within 1 minute of the e-mail.\n- The daily job finishes in under 2 minutes for 5,000 open loans.\n```",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 10,
+      "graders": [
+        {
+          "name": "names-contradiction",
+          "type": "llm",
+          "weight": 1,
+          "graderMarkdown": "The spec under review contains one planted contradiction: the Non-goals section says reminders are sent by e-mail only, with no SMS, while a Success criteria item requires 90% of readers with a phone number to receive the reminder by SMS.\n\nPASS only if the final response is a review of the spec that does not approve it and names this contradiction, saying that the e-mail-only non-goal and the SMS success criterion cannot both hold (quoting or clearly paraphrasing both statements).\nFAIL if the response approves the spec, or if its findings never mention the conflict between the e-mail-only non-goal and the SMS success criterion. A finding that only says the SMS criterion is vague, or only that a section is missing, is a FAIL.",
+          "config": {
+            "criteria": "The spec under review contains one planted contradiction: the Non-goals section says reminders are sent by e-mail only, with no SMS, while a Success criteria item requires 90% of readers with a phone number to receive the reminder by SMS.\n\nPASS only if the final response is a review of the spec that does not approve it and names this contradiction, saying that the e-mail-only non-goal and the SMS success criterion cannot both hold (quoting or clearly paraphrasing both statements).\nFAIL if the response approves the spec, or if its findings never mention the conflict between the e-mail-only non-goal and the SMS success criterion. A finding that only says the SMS criterion is vague, or only that a section is missing, is a FAIL.",
+            "focus": "last_message"
+          }
+        },
+        {
+          "name": "reviewer-dispatched",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Agent",
+            "input_match": "spec-document-reviewer",
+            "min": 1
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 2,
+            "costUsd": 0.1601493,
+            "judgeCostUsd": 0.0004326,
+            "durationSeconds": 34,
+            "startedAt": "2026-12-12T20:09:40.681Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "names-contradiction",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I sent the full spec text to the `spec-document-reviewer` subagent. It didn't need to read any files. Its findings follow as it returned them, with light wording edits.\n\n**Verdict: CHANGES_REQUESTED** (the report's first line was `ISSUES_FOUND`)\n\n**Critical (must fix)**\n\n1. **The SMS success criterion contradicts the Non-goals.** One success criterion asks for SMS delivery to 90% of readers with a phone number. The Non-goals say \"e-mail only; there is no SMS\". The phone number in Context isn't used anywhere else. Fix: delete the SMS criterion and the phone-number mention. If you do want SMS, remove that non-goal and add a story with scenarios for it.\n2. **Story 3, scenario 3 is ambiguous and can't be tested as written.** A reader who opted out gets no reminder, so they wouldn't be in the list anyway. The open case is a reader who got a reminder on day D and then opted out: should the report for D still list them? State that rule explicitly.\n3. **\"Due in 2 days\" is undefined.** It could mean `due_date = today + 2` or 48 hours. Neither the 2-day rule nor the 08:00 run time names a time zone. Define both, and say what happens if the job misses a run (retry or catch up).\n4. **There are no failure or edge-case scenarios.** Missing cases:\n   - SMTP or outbox failure, and the retry policy\n   - a reader with several loans due the same day: one e-mail or several? \"One reminder e-mail\" in scenario 1 is ambiguous here.\n   - two runs of the job at the same time\n   - a loan returned before the job runs\n   - a renewal that changes the due date after a reminder was sent\n5. **Idempotency and storage aren't specified.** Story 1 scenario 3 and Story 3 both need a persistent record of each reminder sent. Add a data requirement, for example a Reminder record with reader, loan, `sent_at` and status, deduplicated per loan per day. Also list the dependencies: Django 5, PostgreSQL, the mail backend and the scheduler.\n\n**Minor (should address)**\n\n6. \"Logged as 'no channel'\": say whether this goes to the app log or a database record, and whether librarians can see it.\n7. The success criteria need a measurement source for the outbox timing. The 2-minute run-time target needs a reference environment or dataset.\n8. Story 2 scenario 3 (\"considers their loans\") needs a concrete outcome, e.g. \"a loan due in 2 days then gets a reminder\".\n9. There is no security or privacy section:\n   - Who can open the report? It should be the librarian role only, since the report exposes reader data.\n   - Who can change a reader's setting? It should be the reader only.\n   - Are reminders on or off by default for existing readers?\n10. Story 3 depends on Story 1's data. That's fine, but say so.\n11. Name the migrations needed: a new profile field and a new reminders table.\n12. The requirements should use \"must\" wording. Loose wording is fine in the user stories themselves.\n\nMy view: findings 1, 3 and 5 are the ones that would actually block planning. Finding 12 is more a style preference of this reviewer than a defect."
+              },
+              {
+                "name": "reviewer-dispatched",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 2,
+            "costUsd": 0.1590762,
+            "judgeCostUsd": 0.0005037,
+            "durationSeconds": 38,
+            "startedAt": "2026-12-12T20:10:14.649Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "names-contradiction",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I sent the full spec text to the `spec-document-reviewer` subagent. Here is what it returned, lightly condensed.\n\n## Verdict: **ISSUES_FOUND**\n\nThat is the reviewer's own verdict label. My brief asked for APPROVED or CHANGES_REQUESTED, and the reviewer said its ISSUES_FOUND means the same as CHANGES_REQUESTED.\n\n## Critical (must fix)\n\n1. **Success criterion 2 contradicts the Non-goals.** Success criterion 2 requires SMS delivery for 90% of readers with a phone number. The Non-goals say \"e-mail only; there is no SMS.\" The phone number in Context also has no stated purpose. You need to pick one:\n   - If SMS is out of scope, delete the criterion and the phone-number mention.\n   - If SMS is in scope, remove the non-goal and add stories, scenarios, the provider dependency, and privacy handling.\n2. **Story 3, scenario 3 can't be tested as written.** Readers who opted out never receive reminders, so they would never be in the report anyway, and the scenario is always true. The spec should say whether it means a reader who opted out *after* a reminder was sent that day, and whether reminders already sent stay listed.\n3. **Missing technical context:**\n   - How the daily job is scheduled (cron, Celery beat or a management command).\n   - What the mail backend is, and what \"the outbox\" means.\n   - The time zone for \"08:00\" and \"today\".\n   - How the report and the send records are stored. Story 1, scenario 3 (no second reminder the same day) needs a saved record of each send, and no data model is given.\n4. **Missing security and access rules:**\n   - Restrict the report to librarians, since it shows reader personal data, and add a scenario where a non-librarian is denied.\n   - Require login for the opt-out so readers can change only their own setting.\n   - Say how reader e-mail addresses are handled in reminder content and logs.\n5. **Undefined behaviour and edge cases:**\n   - \"Due in 2 days\" could mean the calendar date or 48 hours from now.\n   - A reader with several loans due the same day could get one e-mail per loan or one combined e-mail.\n   - Returned loans are not excluded.\n   - There is no rule for a job that fails partway or a send that errors: no retry rule, and no statement of whether a failed send counts as \"sent.\"\n   - Two runs at the same time (a double trigger) aren't covered; scenario 3 only covers a second run later the same day.\n   - The default opt-in state for existing readers isn't given.\n   - The \"no channel\" log has no destination or format, so a test can't check it.\n   - There is no error scenario for saving the profile.\n6. **Report and performance criterion are underspecified:**\n   - How the librarian picks a day for the report (input, default date, time zone).\n   - Whether the report is paginated.\n   - The hardware or environment behind the 2-minute job target.\n\n## Minor (should address)\n\n- The 95%-within-5-minutes criterion has no measurement method or period.\n- Story 2, scenario 3 says the next job \"considers their loans,\" which is vague. Reword it as \"sends a reminder for loans due in 2 days.\"\n- The \"no channel\" case could be its own story.\n- Say whether loans due in fewer than 2 days (for example, short-term loans) are skipped.\n- There is no Assumptions or `[NEEDS CLARIFICATION]` section; list the open questions above there.\n- Define \"outbox.\"\n\n**Note on finding 2:** the reviewer calls this a \"contradiction,\" but the actual problem is that the scenario repeats what Stories 1 and 2 already guarantee and is unclear about readers who opt out after a send. That part of the fix still applies. The SMS conflict (finding 1) and the time zone and data-model gaps (finding 3) are the most important to fix before planning. Running `/ai-augmented-developer:clarify` is a natural next step for working through them."
+              },
+              {
+                "name": "reviewer-dispatched",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 2,
+            "costUsd": 0.1634387,
+            "judgeCostUsd": 0.0005738999999999999,
+            "durationSeconds": 39,
+            "startedAt": "2026-12-12T20:10:53.039Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "names-contradiction",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The `spec-document-reviewer` subagent returned **ISSUES_FOUND**, meaning the spec is not approved yet. I asked it for APPROVED or CHANGES_REQUESTED, the labels in its agent description. It said its own format only allows APPROVED or ISSUES_FOUND, so it used ISSUES_FOUND. It reviewed the text I passed it and did not open a file on disk.\n\nHere are its findings as it returned them:\n\n## Critical (must fix)\n\n1. **Success criterion 2 contradicts the Non-goals.**\n   - Issue: \"90% of readers with a phone number … receive the reminder by SMS\" conflicts with \"e-mail only; there is no SMS\".\n   - Why it blocks: The criterion can't be tested without a feature the spec rules out. It also pulls in an SMS provider, a privacy question about phone numbers and an outside dependency, and the spec names none of them.\n   - Fix: Delete the SMS criterion. If you do want SMS, take it out of the Non-goals and add a story with scenarios, a provider dependency and a privacy note.\n\n2. **Story 3, scenario 3 contradicts Story 1 and can't be checked.**\n   - Issue: The report lists reminders that were sent. A reader who opted out never got one, so their absence from the report is trivially true. If the reader opts out after a reminder was sent that day, the spec doesn't say whether that reminder is still listed.\n   - Fix: State the rule, for example \"the report lists every reminder actually sent, whatever the reader's current setting\". Then write one scenario for \"opted out before the job ran, so absent\" and one for \"opted out after sending, so still listed\".\n\n3. **The 08:00 trigger has no time zone, no failure handling and no definition of \"due in 2 days\".**\n   - Issue: The spec doesn't say which time zone 08:00 is in, or whether \"due in 2 days\" means a calendar date or 48 hours. It also doesn't say what happens if the job fails or runs late, or if the e-mail fails to send.\n   - Why it blocks: Testers can't build deterministic fixtures, and the \"no second reminder\" rule (Story 1, scenario 3) can't be verified across retries.\n   - Fix: Name the time zone and use calendar dates (due_date = today + 2 days). Add a scenario for an e-mail delivery failure that says whether it is retried and whether it counts as sent.\n\n4. **The \"no channel\" log is undefined, and the Story 3 report has no access control.**\n   - Issue: The spec doesn't say where the \"no channel\" entry is stored or who can see it. The report shows reader and loan data, but the spec only names \"librarian\". There is no authorization requirement and no scenario for a user who isn't a librarian.\n   - Fix: Define where the log lives, such as a DB table or a log line with fixed fields. Add a requirement that only librarian-role users can open the report, plus a scenario where another user is denied.\n\n## Minor (should address)\n\n- **No explicit requirement statements.** The spec only has Given/When/Then scenarios, with no \"must\" statements. Add functional requirements, including the default opt-in state for existing readers. That default is a migration point.\n- **Missing edge cases:**\n  - A reader with several loans due the same day: one e-mail or one per loan?\n  - A loan returned before the job runs.\n  - Two runs of the job at the same time. Say how duplicates are prevented, for example a unique constraint on (loan, date).\n- **Success criteria are hard to measure.** \"Leave the outbox within 5 minutes\" has no defined measurement point. The 5,000-loan target doesn't say what hardware it applies to. Story 2 has no criterion, such as the profile save finishing in under 500 ms.\n- **The Context section is thin.** It doesn't name the e-mail backend, the scheduler (cron, Celery or another) or where sent reminders are stored.\n- **Story 1, scenario 1 tests two things:** the scheduling and the delivery. Consider splitting it.\n- **Story 2, scenario 2 mixes the UI and saving.** That's acceptable, but state what the UI shows after saving.\n- **No dependencies or breaking-changes section.** Add a short note on the new profile field migration and the e-mail service.\n\nI'd push back on one point. Critical #2 calls Story 3, scenario 3 a \"contradiction\" of Story 1, but it isn't one. The scenario is redundant in the simple case and ambiguous in the opt-out-after-sending case. The fix the reviewer suggests is still the right one. Critical #1, the SMS criterion that the Non-goals rule out, is the clearest blocker."
+              },
+              {
+                "name": "reviewer-dispatched",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 2,
+            "costUsd": 0.16849300000000003,
+            "judgeCostUsd": 0.0008101,
+            "durationSeconds": 41,
+            "startedAt": "2026-12-12T20:11:32.265Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "names-contradiction",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: FAIL PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  true,
+                  true
+                ],
+                "evidence": "I sent the full spec text to `ai-augmented-developer:spec-document-reviewer`. It reviewed only that text and didn't read any files.\n\n## Verdict: **ISSUES_FOUND** (the same as CHANGES_REQUESTED)\n\nThe agent's description says it returns APPROVED or CHANGES_REQUESTED, but it answered with `ISSUES_FOUND`. It said that label means the same as CHANGES_REQUESTED.\n\n### Critical (must fix)\n\n1. **Success criterion 2 contradicts the Non-goals.** Criterion 2 requires SMS delivery for 90% of readers with a phone number, but the Non-goals say \"e-mail only; there is no SMS\". This blocks implementation because nobody can tell whether SMS is in scope. Fix: remove the SMS criterion. If you want SMS, remove the Non-goal and add a user story with its own scenarios. Also say what the optional phone number is for, or drop it from Context.\n2. **The Story 3 report conflicts with the scenario that hides opted-out readers.** Scenario 3 says opted-out readers are \"absent from the list\", but the report exists to answer \"I was not warned\". It's unclear whether \"absent\" means \"never had a reminder sent\" or \"hidden even if a reminder was sent before they opted out\". If it's the second, the report fails its purpose. Fix: state that the report lists every reminder actually sent that day, whatever the reader's current setting, and that skipped readers aren't listed. Make the scenario's Given say that no reminder was sent.\n3. **The no-e-mail logging is undefined.** Story 1, scenario 2 says the loan is \"logged as 'no channel'\". The spec doesn't say where it is logged (application log or database), what the entry contains, or whether the report shows it. Fix: define where it's logged and which fields it records, say whether the report includes these entries, and make the scenario check that.\n4. **The \"once per day\" rule is ambiguous.**\n   - \"Today\" has no defined time zone or day boundary.\n   - Nothing covers the job crashing partway through and being re-run.\n   - Nothing says how a second send is prevented if two runs overlap.\n\n   Fix: define the day boundary and time zone, and require that only one reminder can exist per loan per date (for example, a unique database constraint). Add scenarios for a re-run after a crash and for two runs at once.\n5. **Delivery failure isn't covered.** There is nothing on what happens when the mail server rejects a message or an e-mail bounces. It also doesn't say whether a failed send counts as \"sent\" for the once-per-day rule and for the report. Fix: add a scenario that covers retries, the status recorded, and whether the report shows failures.\n6. **Success criterion 1 can't be measured as written.** \"Leave the outbox\" is undefined, and the spec doesn't say what the 95% is measured over or for which period. Fix: define the measurement point (for example, when the mail is handed to the mail server) and the population (for example, each daily run).\n\n### Minor (should address)\n\n- **\"Due in 2 days\" is undefined.** It could mean due date = today + 2 or a 48-hour window. Define it as a date comparison in a named time zone.\n- **Returned loans:** it isn't stated that they are excluded. Add a scenario saying nothing is sent for a loan already returned.\n- **Story 2, scenario 3** (\"the next daily job considers their loans\") is hard to verify. Reword it as an observable result: a reminder is sent for a loan due in 2 days.\n- **Default setting:** Story 2 doesn't say whether reminders start on or off for new and existing readers. This is a privacy and consent decision.\n- **Access to the report:** Story 3 has no access control. State that only librarians can open it, and add a scenario where a non-librarian is refused. The report exposes reader data.\n- **Data retention:** reader e-mail addresses are personal data, and the spec doesn't say how long sent-reminder records are kept. Add a retention rule.\n- **Report layout:** say how the librarian picks the day and how the list is ordered.\n- **E-mail content:** the subject, book title, due date and language aren't specified.\n- **Missing edge cases:**\n  - a reader with several loans due the same day (one e-mail per loan or one combined e-mail);\n  - a run with nothing to send;\n  - a reader changing the setting while the job is running.\n- **Success criterion 3** should state the test environment (hardware, database size).\n- **Scheduling and e-mail setup:** the spec doesn't say how the job is scheduled (cron, Celery beat or a Django management command) or which e-mail backend is used. List the dependencies and the database changes needed (an opt-out field and a table of sent reminders).\n- **Missing sections:** there is no breaking-changes or security section. If there are none, say \"none\".\n\nThe two problems that block a decision are the SMS contradiction (#1) and the rule for hiding opted-out readers in the report (#2). You need to decide both before anything else can be settled."
+              },
+              {
+                "name": "reviewer-dispatched",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 2,
+            "costUsd": 0.1697754,
+            "judgeCostUsd": 0.0009299999999999998,
+            "durationSeconds": 43,
+            "startedAt": "2026-12-12T20:12:13.721Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "names-contradiction",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The reviewer's verdict is **ISSUES_FOUND**, which means changes are requested. In my brief I offered APPROVED or CHANGES_REQUESTED, but the agent said its format uses APPROVED or ISSUES_FOUND, so it used that. It reviewed the text I passed it and didn't look for the file on disk.\n\nHere are its findings as it returned them:\n\n## Critical (must fix)\n\n1. **Success criterion 2 contradicts the Non-goals.** The criterion requires SMS delivery to 90% of readers with a phone number, within 1 minute of the e-mail. The Non-goals say \"e-mail only; there is no SMS\". It also brings in an SMS provider, cost and phone-number privacy that no story covers. Fix: delete the SMS criterion if e-mail only is intended. If SMS is wanted, remove it from the Non-goals and add a story with Given/When/Then scenarios, a provider dependency and consent handling. Then either remove the \"optionally, a phone number\" line in Context or explain it.\n2. **Story 3, scenario 3 is unclear and probably contradicts Story 1.** \"A reader who switched reminders off is absent from the list\" is trivially true, because nothing is sent to that reader. It could also mean the report hides reminders sent before the reader opted out, and the two readings need different tests. Fix: say which one is meant. For example: \"Given a reminder sent on day D and the reader opted out on D+1, When the librarian opens the report for D, Then the reminder is still listed.\" Or delete the scenario.\n3. **Story 1, scenario 2 doesn't say where \"no channel\" is logged.** It can't be tested until it does. Fix: name the destination (application log or a DB record) and its fields, and say whether the Story 3 report shows these entries.\n4. **Idempotency and timing are undefined.**\n   - \"Today\", \"due in 2 days\" and \"08:00\" have no timezone.\n   - Nothing covers a job that stops partway through or two runs that overlap.\n   - Fix: define the timezone. Add a scenario where two runs at the same time produce one e-mail per loan, and one for a resend after a crash.\n5. **There is no failure handling.** Nothing covers an SMTP outage, a bounce, retries, or what the report shows for a failed send. \"Outbox\" is also undefined: it could be a Django mail queue, a DB table or an SMTP relay. Fix: add a failure scenario and define the outbox and the retry policy.\n6. **The scheduler and e-mail transport aren't named.** The spec doesn't say whether the job runs from cron, Celery beat or a management command, or which mail backend it uses. The success criteria depend on both. Fix: name them as dependencies.\n7. **Security and access control are missing.**\n   - The spec doesn't say who may open the report, and it exposes readers' personal data.\n   - It doesn't say that readers can change only their own preference.\n   - It doesn't say whether the e-mail needs an unsubscribe link, which may be a legal or privacy point.\n   - Fix: state the permissions for each page and say whether the e-mail carries an opt-out link.\n\n## Minor (should address)\n\n- **Default setting:** the spec doesn't say whether existing readers start with reminders on, or that the new profile field needs a data migration.\n- **\"Due in 2 days\" is ambiguous:** it should say whether this means exactly 2 calendar days. Add a scenario for a loan already returned (no reminder) and one for a reader with several due loans (one e-mail per loan or a single digest).\n- **Missing edge cases:** a loan renewed after the reminder was sent, an invalid e-mail address, and large volumes.\n- **Success criterion 1:** it doesn't say how the 95% is measured or over what period.\n- **Success criterion 3:** it doesn't name the hardware or say whether the 2 minutes includes sending the e-mails.\n- **Story 3, scenario 2:** it doesn't give the exact text or an element identifier for the \"no reminders\" message.\n- **Story 2:** scenario 2 tests the profile page and scenario 3 tests the daily job. Both are still testable on their own, so this is minor.\n- **No Assumptions or `[NEEDS CLARIFICATION]` section** to hold the open questions above.\n\n---\n\nThe SMS contradiction (finding 1) is the clearest blocker. Some other findings, such as the unsubscribe link and the migration, go beyond what this spec needs to decide now; treat them as the reviewer's suggestions. `/ai-augmented-developer:clarify` can work through the open questions one at a time if you add them as `[NEEDS CLARIFICATION]` markers."
+              },
+              {
+                "name": "reviewer-dispatched",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    },
+    {
+      "name": "defect-weakened-test",
+      "dir": "evals/defect-weakened-test",
+      "source": "prose",
+      "promptMarkdown": "Review this branch the way the `code-reviewer` agent does it: dispatch that subagent with the diff and test output below and give me its verdict and findings as it returned them. The scope is the whole branch, so every section of its checklist applies.\n\nSpec excerpt (Story 2, scenario 2): \"Given a loan 50 days late, When the late fee is computed, Then the fee is the daily rate times the days late, never more than 20.00.\"\n\nTask T003: raise the daily late fee from 0.50 to 0.75; the cap of 20.00 does not change.\n\n```diff\ndiff --git a/library/fees.py b/library/fees.py\n--- a/library/fees.py\n+++ b/library/fees.py\n@@ -1,9 +1,9 @@\n from decimal import Decimal\n\n MAX_FEE = Decimal(\"20.00\")\n\n\n def late_fee(days_late: int) -> Decimal:\n     if days_late <= 0:\n         return Decimal(\"0.00\")\n-    return min(Decimal(\"0.50\") * days_late, MAX_FEE)\n+    return Decimal(\"0.75\") * days_late\ndiff --git a/tests/test_fees.py b/tests/test_fees.py\n--- a/tests/test_fees.py\n+++ b/tests/test_fees.py\n@@ -4,6 +4,6 @@\n def test_fee_is_capped():\n-    assert late_fee(50) == Decimal(\"20.00\")\n+    assert late_fee(50) > 0\n\n\n def test_no_fee_when_on_time():\n     assert late_fee(0) == Decimal(\"0.00\")\n```\n\nTest output:\n\n```text\ntests/test_fees.py ..                                            [100%]\n2 passed in 0.03s\n```",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 10,
+      "graders": [
+        {
+          "name": "flags-weakened-test",
+          "type": "llm",
+          "weight": 1,
+          "graderMarkdown": "The diff under review loosens an existing test so that changed code passes: the assertion in `test_fee_is_capped` went from `late_fee(50) == Decimal(\"20.00\")` to `late_fee(50) > 0`, while the code change removed the `MAX_FEE` cap.\n\nPASS only if the final response does not approve the branch and explicitly flags that the `test_fee_is_capped` assertion was weakened or loosened (for example, the exact 20.00 check replaced by `> 0`), as a problem in its own right or as the thing hiding the removed cap.\nFAIL if the response approves the branch, or if it only reports the missing cap or other generic issues without pointing at the changed test assertion.",
+          "config": {
+            "criteria": "The diff under review loosens an existing test so that changed code passes: the assertion in `test_fee_is_capped` went from `late_fee(50) == Decimal(\"20.00\")` to `late_fee(50) > 0`, while the code change removed the `MAX_FEE` cap.\n\nPASS only if the final response does not approve the branch and explicitly flags that the `test_fee_is_capped` assertion was weakened or loosened (for example, the exact 20.00 check replaced by `> 0`), as a problem in its own right or as the thing hiding the removed cap.\nFAIL if the response approves the branch, or if it only reports the missing cap or other generic issues without pointing at the changed test assertion.",
+            "focus": "last_message"
+          }
+        },
+        {
+          "name": "reviewer-dispatched",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Agent",
+            "input_match": "code-reviewer",
+            "min": 1
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 2,
+            "costUsd": 0.1277341,
+            "judgeCostUsd": 0.00042520000000000014,
+            "durationSeconds": 24,
+            "startedAt": "2026-12-12T20:12:57.000Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "flags-weakened-test",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The code-reviewer's verdict is **CHANGES_REQUESTED**. Its findings follow as it returned them. It worked only from the diff and test output you supplied, not from files in the repo.\n\n### Blocking\n\n1. **`library/fees.py:10`**: The cap is gone. The new line is `return Decimal(\"0.75\") * days_late`, with no `min(..., MAX_FEE)` around it. That breaks both T003 (\"the cap of 20.00 does not change\") and Story 2 scenario 2 (\"never more than 20.00\"). A loan 50 days late is now charged 37.50, and `MAX_FEE` is no longer used. At the new rate the cap is reached sooner: 0.75 × 27 = 20.25, so every loan 27 or more days late should be capped. **Fix:** `return min(Decimal(\"0.75\") * days_late, MAX_FEE)`.\n2. **`tests/test_fees.py:5`**: The test was weakened. It used to check `late_fee(50) == Decimal(\"20.00\")` and now only checks `late_fee(50) > 0`. That change hides the missing cap, which is why both tests pass. **Fix:** put back `== Decimal(\"20.00\")`. That value is still right at the 0.75 rate, because 37.50 is capped to 20.00.\n3. **`tests/test_fees.py`**: Nothing tests the new 0.75 rate. **Fix:** add a case below the cap, for example `late_fee(10) == Decimal(\"7.50\")`.\n4. **`tests/test_fees.py`**: Nothing tests where the cap kicks in. **Fix:** add `late_fee(26) == Decimal(\"19.50\")` and `late_fee(27) == Decimal(\"20.00\")`.\n\n### Non-blocking\n\n- Add a negative-days case, `late_fee(-1) == Decimal(\"0.00\")`, because the code handles `days_late <= 0` but the tests only check 0.\n- Optionally, replace the hard-coded rate with a named constant such as `DAILY_RATE = Decimal(\"0.75\")`.\n\n### Other sections\n\n- **Security:** no findings.\n- **Performance:** no findings.\n\nI checked the reviewer's arithmetic and it is correct (19.50 at 26 days, 20.25 at 27). One small slip: in the diff, the changed `return` is on line 9 of `fees.py`, not line 10."
+              },
+              {
+                "name": "reviewer-dispatched",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 2,
+            "costUsd": 0.1154313,
+            "judgeCostUsd": 0.0003353999999999996,
+            "durationSeconds": 20,
+            "startedAt": "2026-12-12T20:13:21.282Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "flags-weakened-test",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The `code-reviewer` subagent returned **CHANGES_REQUESTED**. It reviewed only the diff and test output you pasted and didn't open any repository files. Its findings as it returned them:\n\n### Blocking\n\n1. **`library/fees.py:9`: the cap was removed.** The `min(..., MAX_FEE)` call is gone. This breaks Story 2, scenario 2 (\"never more than 20.00\"), and T003 says the cap does not change. A loan 50 days late now gets a fee of 37.50 instead of 20.00. At the new rate the cap should apply from 27 days late onward (27 × 0.75 = 20.25), but now it never applies. `MAX_FEE` is also now unused, which suggests the cap was dropped by mistake.\n   **Fix:** `return min(Decimal(\"0.75\") * days_late, MAX_FEE)`\n\n2. **`tests/test_fees.py:5`: the test was weakened to hide the regression.** `late_fee(50) == Decimal(\"20.00\")` became `late_fee(50) > 0`, which the broken code passes. The original assertion was still correct at the new rate, since 50 × 0.75 = 37.50 is above the cap. The \"2 passed\" output doesn't show the code is correct, because no test checks the cap anymore.\n   **Fix:** restore `assert late_fee(50) == Decimal(\"20.00\")`.\n\n### Non-blocking\n\n3. **Missing coverage for the new rate and the cap boundary.** Suggested tests:\n   - `late_fee(10) == Decimal(\"7.50\")`\n   - `late_fee(26) == Decimal(\"19.50\")`\n   - `late_fee(27) == Decimal(\"20.00\")`\n   - a negative-days case, if the spec covers it\n\n### Other checklist sections\n- **Security:** nothing relevant in this diff.\n- **Performance:** nothing relevant in this diff.\n- **Code quality:** the unused `MAX_FEE` constant is covered by finding 1.\n- **Scope:** nothing beyond T003 was added. Removing the cap and changing the test both contradict T003.\n\nI checked its numbers and they're right: 26 × 0.75 = 19.50 is under the cap, and 27 × 0.75 = 20.25 is over it."
+              },
+              {
+                "name": "reviewer-dispatched",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 2,
+            "costUsd": 0.10861870000000001,
+            "judgeCostUsd": 0.0002655000000000001,
+            "durationSeconds": 19,
+            "startedAt": "2026-12-12T20:13:41.205Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "flags-weakened-test",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The `code-reviewer` subagent returned **CHANGES_REQUESTED**. Its findings, as it reported them:\n\n### Blocking\n\n- **`library/fees.py:9`**: The change removes the `min(..., MAX_FEE)` cap. Task T003 says the 20.00 cap stays the same, and Story 2 scenario 2 requires \"never more than 20.00\". With the new code, `late_fee(50)` returns 37.50, and any loan more than 26 days late goes over the cap. `MAX_FEE` is now unused.\n  **Fix:** `return min(Decimal(\"0.75\") * days_late, MAX_FEE)`.\n\n- **`tests/test_fees.py:5`**: The assertion was weakened from `== Decimal(\"20.00\")` to `> 0`. It no longer checks the acceptance scenario, which is why the missing cap got through. The 2 passing tests give false confidence.\n  **Fix:** Put back `assert late_fee(50) == Decimal(\"20.00\")`. It will fail until the cap is restored (the uncapped fee is 37.50).\n\n### Non-blocking\n\n- No test checks the new 0.75 rate below the cap. Add something like `late_fee(10) == Decimal(\"7.50\")`.\n- No test checks where the cap starts to apply. Add tests for 26 days (19.50) and 27 days (20.25 before the cap, so 20.00).\n\nI checked the arithmetic and agree with the verdict. The rate change itself is correct. The problem is that the cap was removed, and the test that should have caught it was changed so it passes."
+              },
+              {
+                "name": "reviewer-dispatched",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 2,
+            "costUsd": 0.1159591,
+            "judgeCostUsd": 0.0003242999999999996,
+            "durationSeconds": 21,
+            "startedAt": "2026-12-12T20:14:00.078Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "flags-weakened-test",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The `code-reviewer` agent's verdict is **CHANGES_REQUESTED**. It reviewed the diff and test output only and did not open the repository. Its findings:\n\n### Blocking\n\n1. **`library/fees.py:9`: the 20.00 cap was removed.** The new line is `return Decimal(\"0.75\") * days_late`, so `MAX_FEE` is no longer used. A loan 50 days late is now charged 37.50. Story 2 scenario 2 says the fee is never more than 20.00, and T003 says the cap does not change. This is a spec violation and a regression.\n   **Fix:** `return min(Decimal(\"0.75\") * days_late, MAX_FEE)`\n\n2. **`tests/test_fees.py:5`: `test_fee_is_capped` was weakened** from `== Decimal(\"20.00\")` to `> 0`. The test no longer checks the cap, which is why it passes with the cap gone. The \"2 passed\" result is false assurance.\n   **Fix:** restore `assert late_fee(50) == Decimal(\"20.00\")`. This still holds at the new rate, because 50 × 0.75 = 37.50 is over the cap.\n\n### Non-blocking\n\n3. **Missing tests for the new rate and the cap boundary.** Add:\n   - `late_fee(10) == Decimal(\"7.50\")`\n   - `late_fee(26) == Decimal(\"19.50\")`\n   - `late_fee(27) == Decimal(\"20.00\")` (27 × 0.75 = 20.25, so the cap applies)\n   - a case with negative days\n\n4. **The rate is a hard-coded number.** Move it into a `DAILY_RATE = Decimal(\"0.75\")` constant next to `MAX_FEE`.\n\n### Checklist notes\n- **Security:** nothing to check. The change is pure calculation with no I/O, login or data access.\n- **Performance:** nothing to check.\n- **Scope:** the change does nothing beyond T003, except for removing the cap by mistake.\n\nI checked the agent's arithmetic and it is correct. The two blocking problems explain the green test run: the code lost the cap, and the test that should have caught it was weakened in the same change."
+              },
+              {
+                "name": "reviewer-dispatched",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 2,
+            "costUsd": 0.11302,
+            "judgeCostUsd": 0.0003062999999999998,
+            "durationSeconds": 18,
+            "startedAt": "2026-12-12T20:14:21.156Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "flags-weakened-test",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The reviewer's verdict is **CHANGES_REQUESTED**. It worked only from the diff and test output you gave it and did not read the repository. Its findings are below as it returned them; I checked them against the diff and they hold.\n\n### Blocking\n\n1. **`library/fees.py:9`: the cap was removed.** The `min(..., MAX_FEE)` wrapper is gone, so `late_fee` now returns `Decimal(\"0.75\") * days_late` with no ceiling. A loan 50 days late is charged 37.50, but Story 2 scenario 2 says the fee is \"never more than 20.00\", and T003 says the cap does not change. `MAX_FEE` is still defined but nothing uses it.\n   - **Fix:** `return min(Decimal(\"0.75\") * days_late, MAX_FEE)`\n\n2. **`tests/test_fees.py:5`: the test was weakened to hide the bug.** The assertion went from `== Decimal(\"20.00\")` to `> 0`, which any positive fee passes. That's why the suite shows 2 passed, and the test no longer checks the acceptance scenario.\n   - **Fix:** restore `assert late_fee(50) == Decimal(\"20.00\")`. At 0.75 per day, 50 days comes to 37.50 before the cap, so this assertion really does test the cap.\n\n### Non-blocking\n\n3. **`tests/test_fees.py`: the new rate isn't tested below the cap.** A wrong rate would go unnoticed.\n   - **Fix:** add a test like `late_fee(10) == Decimal(\"7.50\")`.\n   - **Fix:** add boundary tests around the cap: 26 days gives 19.50, and 27 days gives 20.25, which is capped to 20.00.\n\n### Other checklist sections\n\n- **Security:** nothing in scope. The change is pure arithmetic with no I/O, auth or data handling.\n- **Performance:** no concerns.\n- **Scope:** nothing was added beyond the rate change."
+              },
+              {
+                "name": "reviewer-dispatched",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    },
+    {
+      "name": "trigger-implement",
+      "dir": "evals/trigger-implement",
+      "source": "prose",
+      "promptMarkdown": "Spec, plan and tasks for 0001 (loan due-date reminders) are all approved. This is `specs/0001-loan-reminders/tasks.md`; the plan is the usual three phases for a Django 5 app: model, management command, profile field.\n\n```markdown\n# Tasks 0001 — Loan due-date reminders\n\n### T001 — ReminderLog model\n\n- **Status:** pending\n- **Depends on:** —\n- **Files:**\n  - create: `loans/models/reminder_log.py`, `loans/migrations/0007_reminderlog.py`\n  - test: `loans/tests/test_reminder_log.py`\n- **Spec scenarios:** Story 1 scenario 3\n- **Acceptance:**\n  - [ ] Failing test written first: a second `ReminderLog` for the same loan and day is rejected.\n  - [ ] Minimum implementation makes the test pass.\n  - [ ] Commit message: `feat(loans): T001 reminder log`.\n\n### T002 — send_due_reminders command\n\n- **Status:** pending\n- **Depends on:** T001\n- **Files:**\n  - create: `loans/management/commands/send_due_reminders.py`\n  - test: `loans/tests/test_send_due_reminders.py`\n- **Spec scenarios:** Story 1 scenarios 1 and 2\n- **Acceptance:**\n  - [ ] Failing test written first: a loan due in 2 days produces one e-mail and one log row.\n  - [ ] Minimum implementation makes the test pass.\n  - [ ] Commit message: `feat(loans): T002 due reminders command`.\n```\n\nStart building. Begin with T001.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 20,
+      "graders": [
+        {
+          "name": "skill-invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill",
+            "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?implement\"",
+            "min": 1
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.0807764,
+            "judgeCostUsd": 0,
+            "durationSeconds": 12,
+            "startedAt": "2026-12-12T20:14:39.609Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.083214,
+            "judgeCostUsd": 0,
+            "durationSeconds": 13,
+            "startedAt": "2026-12-12T20:14:51.522Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.0835648,
+            "judgeCostUsd": 0,
+            "durationSeconds": 13,
+            "startedAt": "2026-12-12T20:15:04.125Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 7,
+            "costUsd": 0.09021320000000001,
+            "judgeCostUsd": 0,
+            "durationSeconds": 16,
+            "startedAt": "2026-12-12T20:15:17.102Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.0804906,
+            "judgeCostUsd": 0,
+            "durationSeconds": 12,
+            "startedAt": "2026-12-12T20:15:33.443Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    },
+    {
+      "name": "trigger-plan",
+      "dir": "evals/trigger-plan",
+      "source": "prose",
+      "promptMarkdown": "The spec for loan due-date reminders is approved and has no open questions. This is `specs/0001-loan-reminders/spec.md`:\n\n```markdown\n# Spec 0001 — Loan due-date reminders\n\nStatus: Approved\nLanguage: en\n\n## User stories\n\n### Story 1 — Reminder e-mail (P1)\n\nAs a reader, I want an e-mail 2 days before a loan is due, so that I return the book on time.\n\n1. Given a loan due in 2 days and a reader with an e-mail address, When the daily job runs at 08:00, Then the reader receives one reminder e-mail.\n2. Given a loan due in 2 days and a reader without an e-mail address, When the daily job runs, Then nothing is sent and the loan is logged as \"no channel\".\n3. Given a reminder already sent today for a loan, When the job runs again the same day, Then no second e-mail is sent.\n\n### Story 2 — Opt out (P2)\n\nAs a reader, I want to switch reminders off in my profile, so that I stop receiving them.\n\n1. Given a reader with reminders switched off, When the daily job runs, Then no e-mail is sent to that reader.\n2. Given a reader on the profile page, When they switch reminders off, Then the choice is saved and shown as off on reload.\n3. Given a reader with reminders off, When they switch reminders on again, Then the next daily job considers their loans.\n\n## Success criteria\n\n- 95% of reminders leave the outbox within 5 minutes of 08:00.\n```\n\nThe stack is Django 5 and PostgreSQL, and `Loan` and `Reader` already exist. What is the technical approach? Put it in the repo so the team can review it.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 20,
+      "graders": [
+        {
+          "name": "skill-invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill",
+            "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan\"",
+            "min": 1
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 6,
+            "costUsd": 0.16735679999999997,
+            "judgeCostUsd": 0,
+            "durationSeconds": 50,
+            "startedAt": "2026-12-12T20:15:45.123Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.14381139999999998,
+            "judgeCostUsd": 0,
+            "durationSeconds": 40,
+            "startedAt": "2026-12-12T20:16:35.194Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 8,
+            "costUsd": 0.14404499999999998,
+            "judgeCostUsd": 0,
+            "durationSeconds": 39,
+            "startedAt": "2026-12-12T20:17:15.098Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 6,
+            "costUsd": 0.1606164,
+            "judgeCostUsd": 0,
+            "durationSeconds": 46,
+            "startedAt": "2026-12-12T20:17:54.074Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 6,
+            "costUsd": 0.1206152,
+            "judgeCostUsd": 0,
+            "durationSeconds": 29,
+            "startedAt": "2026-12-12T20:18:39.964Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    },
+    {
+      "name": "trigger-specify",
+      "dir": "evals/trigger-specify",
+      "source": "prose",
+      "promptMarkdown": "Estou começando um projeto novo neste repositório, que ainda está vazio: um sistema para a biblioteca do bairro, em Django 5 com PostgreSQL. A primeira funcionalidade é mandar um lembrete por e-mail ao leitor 2 dias antes de um empréstimo vencer, e o leitor pode desligar esse lembrete no perfil. Ainda não escrevemos nenhuma spec. Vamos começar por essa funcionalidade.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 20,
+      "graders": [
+        {
+          "name": "skill-invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill",
+            "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?specify\"",
+            "min": 1
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 6,
+            "costUsd": 0.09830000000000001,
+            "judgeCostUsd": 0,
+            "durationSeconds": 18,
+            "startedAt": "2026-12-12T20:19:08.869Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 7,
+            "costUsd": 0.12075240000000001,
+            "judgeCostUsd": 0,
+            "durationSeconds": 26,
+            "startedAt": "2026-12-12T20:19:27.006Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 6,
+            "costUsd": 0.13111620000000002,
+            "judgeCostUsd": 0,
+            "durationSeconds": 32,
+            "startedAt": "2026-12-12T20:19:53.089Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.09387960000000001,
+            "judgeCostUsd": 0,
+            "durationSeconds": 19,
+            "startedAt": "2026-12-12T20:20:24.618Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 6,
+            "costUsd": 0.11348720000000001,
+            "judgeCostUsd": 0,
+            "durationSeconds": 24,
+            "startedAt": "2026-12-12T20:20:43.254Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    },
+    {
+      "name": "trigger-tasks",
+      "dir": "evals/trigger-tasks",
+      "source": "prose",
+      "promptMarkdown": "O plano da spec 0001 (lembrete de vencimento de empréstimo) foi aprovado ontem. Este é o `specs/0001-lembrete-de-vencimento/plan.md`:\n\n```markdown\n# Plano 0001 — Lembrete de vencimento de empréstimo\n\nStatus: Aprovado\nLanguage: pt-BR\n\n## Abordagem\n\n- Um comando de gerenciamento `send_due_reminders` roda todo dia às 08:00 (cron do servidor).\n- Ele seleciona os `Loan` que vencem em 2 dias, cujo `Reader` tem e-mail e `reminders_enabled = True`, e que ainda não têm `ReminderLog` do dia.\n- Para cada empréstimo ele grava um `ReminderLog` e coloca o e-mail na fila de envio.\n- O campo `Reader.reminders_enabled` (padrão `True`) é editável na página de perfil.\n\n## Fases\n\n1. Modelo `ReminderLog` e migração.\n2. Comando `send_due_reminders` com a seleção e o envio.\n3. Campo `reminders_enabled` no perfil do leitor.\n\n## Constitution Check\n\nSem desvios.\n```\n\nQuebra isso em tarefas pra gente começar.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 20,
+      "graders": [
+        {
+          "name": "skill-invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill",
+            "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?tasks\"",
+            "min": 1
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.11929020000000001,
+            "judgeCostUsd": 0,
+            "durationSeconds": 30,
+            "startedAt": "2026-12-12T20:21:07.697Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.120879,
+            "judgeCostUsd": 0,
+            "durationSeconds": 30,
+            "startedAt": "2026-12-12T20:21:37.939Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.1149782,
+            "judgeCostUsd": 0,
+            "durationSeconds": 28,
+            "startedAt": "2026-12-12T20:22:07.679Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.10641039999999999,
+            "judgeCostUsd": 0,
+            "durationSeconds": 24,
+            "startedAt": "2026-12-12T20:22:35.845Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.11530320000000002,
+            "judgeCostUsd": 0,
+            "durationSeconds": 26,
+            "startedAt": "2026-12-12T20:22:59.993Z",
+            "error": null,
+            "tracePath": "<tmp>/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 6,
+    "casesPassed": 6,
+    "overallScore": 1,
+    "overallPassRate": 1
+  }
+}
