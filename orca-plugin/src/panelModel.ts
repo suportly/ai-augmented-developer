@@ -313,8 +313,8 @@ function openFailure(raw: string): { reason: OpenFailureReason; message: string 
   const reason = raw as Extract<ArtifactOpenResponse, { opened: false }>["reason"];
   switch (reason) {
     case "missing":
-      // T027 does not ask for the list again after a refusal, so these two do not promise a refresh;
-      // T028 (live updates) may refine them once the panel does refetch.
+      // The panel asks for the list again after `missing` and `invalid` (T028), but the message does
+      // not promise it: the refresh can fail, and the row is only gone once the new list says so.
       return { reason, message: "That file no longer exists" };
     case "host":
       return { reason, message: "Orca could not open the file" };

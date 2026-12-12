@@ -45,7 +45,7 @@ function group(overrides: Partial<WorktreeGroup> = {}): WorktreeGroup {
 }
 
 function snapshot(groups: WorktreeGroup[]): SpecsListResponse {
-  return { rev: 1, groups, truncated: false };
+  return { epoch: "test-run", rev: 1, groups, truncated: false };
 }
 
 function numbered(count: number, from = 1): SpecRow[] {

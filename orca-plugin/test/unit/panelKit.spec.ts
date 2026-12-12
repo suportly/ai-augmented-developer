@@ -26,6 +26,32 @@ const KEY_CASES = [
   "a spec that the cap leaves no room to open stays closed",
   "the first thing drawn, before any list arrives, is the loading text",
   "ids with characters the key escapes reach the worker as they are",
+  // T028: live updates, remount, stale answers, open errors, the open race, the heartbeat.
+  "live: a specs.changed makes the panel ask for the list again",
+  "live: the event is a hint, the list is what is drawn",
+  "remount: a panel that just mounted asks for the list without waiting for any event",
+  "stale: an answer with a lower rev than the one shown is dropped",
+  "stale: an answer with the same rev is the same data",
+  "stale: a new worker run (another epoch) restarts rev at 0 and is NOT dropped",
+  "a burst of events while a request is in flight makes one more request",
+  "a spec that was open and then went away comes back closed",
+  "open-error: a missing file shows the message AND asks for the list again",
+  "open-error: an invalid spec also refreshes the list",
+  "open-error: a host failure or a failed request shows its message but does not refetch",
+  "open race: the answer of an older open never overwrites the error of a newer one",
+  "open race: a late failure of an older open does not mark a newer open that worked",
+  "heartbeat: a specs.list every minute keeps the worker alive, and stops when the panel closes",
+  "heartbeat: a remount does not stack a second timer on the first",
+  "the requests carry a time limit well above the worker wait",
+  "a refresh that fails keeps the list on screen, and a burst of events does not become a loop",
+  "events that fall inside the backoff are owed",
+  "the heartbeat is a heartbeat: it does not queue behind a request in flight",
+  "a new press clears the previous open error at once",
+  "the panel module exports only what Orca reads",
+  "valid, malformed, valid: a malformed answer is reported",
+  "an answer that is not an object is a failed load",
+  "a null answer while a list is shown keeps the list and does not loop",
+  "an answer that arrives after the panel closed changes nothing and throws nothing",
 ];
 
 describe("panel.test.tsx through `orca plugin test`", () => {
@@ -55,7 +81,7 @@ describe("panel.test.tsx through `orca plugin test`", () => {
   it("reports every test of src/panel.test.tsx as ok (none skipped silently)", () => {
     const source = fs.readFileSync(path.join(pluginRoot, "src", "panel.test.tsx"), "utf8");
     const declared = [...source.matchAll(/^test\('([^']+)'/gm)].map((m) => m[1]);
-    expect(declared.length, "the file declares tests").to.be.greaterThan(10);
+    expect(declared.length, "the file declares tests").to.be.greaterThan(25);
     expect(ok.slice().sort()).to.deep.equal(declared.slice().sort());
   });
 

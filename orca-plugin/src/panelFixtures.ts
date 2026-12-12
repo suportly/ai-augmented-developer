@@ -24,6 +24,7 @@ function group(overrides: Partial<WorktreeGroup> = {}): WorktreeGroup {
 
 /** Two worktrees, three specs; the second worktree is in focus and holds the current feature. */
 export const list: SpecsListResponse = {
+  epoch: 'fixture-run',
   rev: 1,
   truncated: false,
   groups: [
@@ -46,10 +47,11 @@ export const list: SpecsListResponse = {
   ]
 }
 
-export const empty: SpecsListResponse = { rev: 1, truncated: false, groups: [group({ current: true })] }
+export const empty: SpecsListResponse = { epoch: 'fixture-run', rev: 1, truncated: false, groups: [group({ current: true })] }
 
 /** The worktree in focus is remote: nothing is read. */
 export const remote: SpecsListResponse = {
+  epoch: 'fixture-run',
   rev: 1,
   truncated: false,
   groups: [group({ workspaceId: 'ws-remote', name: 'demo-remote', branch: 'main', current: true, remote: true })]
@@ -57,6 +59,7 @@ export const remote: SpecsListResponse = {
 
 /** A remote worktree out of focus: the local one is listed, the remote one says it was not read. */
 export const remoteOutOfFocus: SpecsListResponse = {
+  epoch: 'fixture-run',
   rev: 1,
   truncated: false,
   groups: [
@@ -69,6 +72,7 @@ export const truncated: SpecsListResponse = { ...list, truncated: true }
 
 /** 3 worktrees x 800 specs: 2403 items, more than the Tree takes (2000), so the panel cuts and says so. */
 export const huge: SpecsListResponse = {
+  epoch: 'fixture-run',
   rev: 1,
   truncated: false,
   groups: ['a', 'b', 'c'].map((id, gi) =>
@@ -84,3 +88,6 @@ export const huge: SpecsListResponse = {
     })
   )
 }
+
+/** The first answer of a worker that was just (re)started: its `rev` is back at 0 under a new epoch. */
+export const restarted: SpecsListResponse = { ...list, epoch: 'fixture-run-2', rev: 0 }

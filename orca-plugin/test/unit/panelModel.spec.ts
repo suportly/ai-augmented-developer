@@ -33,7 +33,7 @@ function group(overrides: Partial<WorktreeGroup> = {}): WorktreeGroup {
 }
 
 function snapshot(groups: WorktreeGroup[]): SpecsListResponse {
-  return { rev: 1, groups, truncated: false };
+  return { epoch: "test-run", rev: 1, groups, truncated: false };
 }
 
 /** Two worktrees, three specs; the second worktree is in focus and holds the current feature. */

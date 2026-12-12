@@ -5,16 +5,17 @@
 // Not part of the normal typecheck: it needs the typings from `orca plugin types .`
 // (generated into the git-ignored `.orca/`). Run through `tsconfig.orca.json`, or let
 // test/unit/orcaTypes.spec.ts do it when `.orca/types` exists.
-import type { OrcaNode, PanelSetup, PluginRequestInput, PluginRequestOutput, TreeItem, TreeProps } from "orca";
+import type { OrcaNode, PanelSetup, PluginPanelEvents, PluginRequestInput, PluginRequestOptions, PluginRequestOutput, TreeItem, TreeProps } from "orca";
 import type { Activate } from "orca/worker";
 import { INITIAL_UI, buildActions, buildTree, pressNode, screenOf, shownExpanded, toggleNode, viewState } from "../src/panelModel";
-import type { SpecsListResponse } from "../src/protocol";
+import { REQUEST_TIMEOUT_MS } from "../src/panelSync";
+import type { SpecsChangedEvent, SpecsListResponse } from "../src/protocol";
 import Panel, { setup } from "../src/panel";
 import activate from "../src/worker";
 
 export const checked: Activate = activate;
 
-const snapshot: SpecsListResponse = { rev: 0, groups: [], truncated: false };
+const snapshot: SpecsListResponse = { epoch: "check", rev: 0, groups: [], truncated: false };
 export const items: readonly TreeItem[] = buildTree(snapshot).items;
 
 // The module Orca mounts: a component as default export, an optional `setup`.
@@ -38,3 +39,7 @@ export const treeProps: TreeProps = {
 export const openInput: PluginRequestInput<"artifact.open"> | undefined = pressNode(INITIAL_UI, targets, "").open;
 export const listOutput: PluginRequestOutput<"specs.list"> = snapshot;
 export const screen = screenOf(viewState(snapshot, undefined));
+
+// What the worker posts is what the panel listens for, and the panel's time limit is a valid option.
+export const changed: PluginPanelEvents["specs.changed"] = { rev: 1 } satisfies SpecsChangedEvent;
+export const requestOptions: PluginRequestOptions = { timeoutMs: REQUEST_TIMEOUT_MS };

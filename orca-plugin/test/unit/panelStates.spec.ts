@@ -40,7 +40,7 @@ function group(overrides: Partial<WorktreeGroup> = {}): WorktreeGroup {
 }
 
 function snapshot(groups: WorktreeGroup[], truncated = false): SpecsListResponse {
-  return { rev: 1, groups, truncated };
+  return { epoch: "test-run", rev: 1, groups, truncated };
 }
 
 const withSpecs = (overrides: Partial<WorktreeGroup> = {}) => group({ specs: [row()], ...overrides });

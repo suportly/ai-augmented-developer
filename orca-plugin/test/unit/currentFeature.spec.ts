@@ -183,7 +183,7 @@ describe("capResponse", () => {
   const bytes = (v: unknown): number => Buffer.byteLength(JSON.stringify(v), "utf8");
 
   function response(groups: WorktreeGroup[]): SpecsListResponse {
-    return { rev: 1, groups, truncated: false };
+    return { epoch: "test-run", rev: 1, groups, truncated: false };
   }
 
   it("devolve a resposta intacta quando cabe no teto", () => {
@@ -263,7 +263,7 @@ describe("capResponse", () => {
   });
 
   it("mantem truncated: true se ja vinha true, mesmo sem cortar", () => {
-    const r: SpecsListResponse = { rev: 3, groups: [], truncated: true };
+    const r: SpecsListResponse = { epoch: "test-run", rev: 3, groups: [], truncated: true };
     expect(capResponse(r, 10_000).truncated).to.equal(true);
   });
 

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import type { SpecRow, SpecsListResponse, WorktreeGroup } from "../protocol";
@@ -145,6 +146,8 @@ export interface SpecsServiceDeps {
   clock?: Clock;
   /** Directory probe for the coordinator. Default: `nodeDirExists`. */
   dirExists?: DirExists;
+  /** Identity of this run (`SpecsListResponse.epoch`). Default: random, fresh per service. */
+  epoch?: string;
   /**
    * Called when the visible snapshot changed, with the new `rev`. A hint only (ADR-4): the
    * panel calls `specs.list` for the data. A throwing or rejecting callback is contained.
@@ -207,12 +210,19 @@ export class SpecsService {
   private readonly onScan: ((info: ScanInfo) => void) | undefined;
   /** Monotonic: bumped only when the visible snapshot differs from the last one published. */
   private rev = 0;
+  /**
+   * Identity of this run. `rev` restarts at 0 in every activation (a reload, or Orca killing the
+   * idle worker and the next request starting it again), so a panel that outlives the worker can
+   * only tell the new counter from an old one by this value. Random: nothing to read from it.
+   */
+  private readonly epoch: string;
   /** Stable JSON of the last published snapshot (without `rev`); the empty one at first. */
   private lastKey: string;
 
   constructor(deps: SpecsServiceDeps) {
     this.host = deps.host;
     this.fs = deps.fs;
+    this.epoch = deps.epoch ?? randomUUID();
     this.onChanged = deps.onChanged;
     this.onError = deps.onError;
     this.onScan = deps.onScan;
@@ -284,7 +294,7 @@ export class SpecsService {
       specs: this.states.get(wt.id)?.rows ?? [],
     }));
     return capResponse(
-      { rev: this.rev, groups: markCurrent(groups, this.scope), truncated: this.scope.truncated },
+      { epoch: this.epoch, rev: this.rev, groups: markCurrent(groups, this.scope), truncated: this.scope.truncated },
       MAX_RESPONSE_BYTES,
     );
   }

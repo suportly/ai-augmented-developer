@@ -1,5 +1,6 @@
 import { expect } from "chai";
 import * as path from "node:path";
+import { capResponse } from "../../src/specs/snapshot";
 import { SpecsService } from "../../src/specs/service";
 import { DEBOUNCE_MS } from "../../src/specs/watch";
 import type { Clock } from "../../src/specs/watch";
@@ -227,6 +228,41 @@ describe("SpecsService: rev and onChanged (T021)", () => {
     await service.settled();
     expect(service.list().rev).to.equal(after.rev);
     expect(events).to.have.length(count + 1);
+  });
+
+  it("list() carries an epoch that never changes while this service runs, whatever the rev does", async () => {
+    const { fs, service } = await started();
+    const first = service.list();
+    expect(first.epoch).to.be.a("string").and.not.equal("");
+    fs.setSpec("/w/a", "0001-first", "done");
+    await service.refreshWorktree("a");
+    const second = service.list();
+    expect(second.rev).to.be.greaterThan(first.rev);
+    expect(second.epoch).to.equal(first.epoch);
+  });
+
+  it("two services (two activations: rev restarts at 0 in each) never share an epoch", async () => {
+    const epochs = new Set<string | undefined>();
+    for (let i = 0; i < 50; i += 1) epochs.add(setup().service.list().epoch);
+    expect(epochs.size).to.equal(50);
+    expect(epochs.has(undefined)).to.equal(false);
+  });
+
+  it("an epoch given by the caller is the one reported (a test seam)", () => {
+    const service = new SpecsService({
+      host: new FakeHost(),
+      fs: new FakeFs(),
+      watcher: new FakeWatcher(),
+      clock: new FakeClock(),
+      dirExists: () => true,
+      epoch: "run-7",
+    });
+    expect(service.list().epoch).to.equal("run-7");
+  });
+
+  it("the epoch survives the response cap (a cut list still says which run it belongs to)", () => {
+    const capped = capResponse({ epoch: "run-7", rev: 3, truncated: false, groups: [{ workspaceId: "a", name: "a", branch: "a", current: false, remote: false, specs: [] }] }, 10);
+    expect(capped.epoch).to.equal("run-7");
   });
 
   it("an empty scope at start neither notifies nor bumps rev", async () => {

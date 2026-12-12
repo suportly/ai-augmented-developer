@@ -46,7 +46,14 @@ export interface WorktreeGroup {
 }
 
 export interface SpecsListResponse {
-  /** Revision counter; bumps whenever the data may have changed. */
+  /**
+   * Identifies one run of the worker. `rev` restarts at 0 on every activation (a reload, or the
+   * worker killed for being idle and started again by the next request), so a panel compares `rev`
+   * only between responses of the same `epoch`; a different one is a new run, never "older".
+   * Opaque (random, no content); only the worker sets it.
+   */
+  epoch: string;
+  /** Revision counter within one `epoch`; bumps whenever the data may have changed. */
   rev: number;
   groups: WorktreeGroup[];
   /** True when the list was cut to fit the response limit. */

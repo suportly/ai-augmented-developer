@@ -460,7 +460,7 @@
 
 ### T028 — Painel: atualização ao vivo e erro de abertura
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T027
 - **Files:**
   - modify: `orca-plugin/src/panel.tsx`

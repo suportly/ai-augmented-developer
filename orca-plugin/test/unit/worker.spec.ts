@@ -240,6 +240,31 @@ describe("worker: activate glue (T022)", () => {
     expect(last.rev).to.equal(((await orca.call(SPECS_LIST)) as SpecsListResponse).rev);
   });
 
+  it("specs.list carries the epoch of this activation, and a new activation has another (rev restarts at 0)", async () => {
+    const one = setup();
+    one.fs.addSpec("/w/a", "0001-first");
+    current = await one.start();
+    const a: SpecsListResponse = await one.orca.call(SPECS_LIST);
+    const a2: SpecsListResponse = await one.orca.call(SPECS_LIST);
+    expect(a.epoch).to.be.a("string").and.not.equal("");
+    expect(a2.epoch).to.equal(a.epoch);
+    await current.deactivate();
+    const two = setup();
+    two.fs.addSpec("/w/a", "0001-first");
+    current = await two.start();
+    const b: SpecsListResponse = await two.orca.call(SPECS_LIST);
+    expect(b.rev).to.equal(a.rev); // same data, same rev counter from 0 ...
+    expect(b.epoch).to.not.equal(a.epoch); // ... which only the epoch tells apart
+  });
+
+  it("the specs.changed hint stays { rev } only (the panel fetches the data, and the epoch, with specs.list)", async () => {
+    const { orca, fs, start } = setup();
+    fs.addSpec("/w/a", "0001-first");
+    current = await start();
+    await orca.call(SPECS_LIST);
+    for (const post of orca.posts.filter((p) => p.event === SPECS_CHANGED)) expect(post.payload).to.have.all.keys("rev");
+  });
+
   it("specs.list right after activation has the rows of the first listing", async () => {
     const { orca, fs, start } = setup();
     fs.addSpec("/w/a", "0001-first");

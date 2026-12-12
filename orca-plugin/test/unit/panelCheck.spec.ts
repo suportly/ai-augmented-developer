@@ -76,7 +76,7 @@ describe("panel.check.ts scenarios, as Orca draws them", () => {
 
   it("reports exactly the scenarios the file defines, all clean", () => {
     expect([...byScenario.keys()].sort()).to.deep.equal(
-      ["empty", "huge", "list", "remote", "remote out of focus", "truncated", "unavailable"],
+      ["empty", "huge", "list", "list after an Orca event", "remote", "remote out of focus", "restarted worker", "truncated", "unavailable"],
     );
     for (const [name, result] of byScenario) {
       expect(result.issues, `${name}: issues`).to.deep.equal([]);
@@ -93,6 +93,17 @@ describe("panel.check.ts scenarios, as Orca draws them", () => {
     expect(items[1].children![0].label).to.equal("● 0003 — Sprocket");
     expect(items[0].children![0].description).to.equal("implementing · 3/5 tasks · 2 open");
     expect(get("list").summary.join("\n")).to.not.contain("Loading specs");
+  });
+
+  it("an Orca event after the first draw leaves the list as it was", () => {
+    // `events` is delivered after the first draw; the panel does not listen to `theme`, and must not lose the list.
+    expect(treeOf("list after an Orca event")).to.deep.equal(treeOf("list"));
+    expect(get("list after an Orca event").summary).to.deep.equal(get("list").summary);
+  });
+
+  it("restarted worker: rev 0 under a new epoch is drawn like any first answer", () => {
+    expect(treeOf("restarted worker")).to.deep.equal(treeOf("list"));
+    expect(get("restarted worker").summary.join("\n")).to.not.contain("Loading specs");
   });
 
   it("empty and remote: a message in place of the list", () => {

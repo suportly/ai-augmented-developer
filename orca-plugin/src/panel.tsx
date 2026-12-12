@@ -3,8 +3,12 @@
 // may be imported. Read-only: the panel asks the worker (`specs.list`, `artifact.open`) and writes
 // nothing; it sends ids, never a path. Everything it can show comes from `panelModel.ts` (pure,
 // unit-tested); this file only keeps state in atoms and wires Orca's handlers to that model.
-// Live refresh (`specs.changed`, heartbeat) and the full open-error handling arrive in T028.
+// Live refresh (T028): `specs.changed` is only a hint (ADR-4), so every refresh is a `specs.list`; one
+// runs at a time and one waits (`panelSync.ts`), and a minute-long heartbeat keeps Orca from killing
+// the idle worker (it reaps one with no IPC for 300 s). Which answer is kept is `panelSync`'s rule:
+// `rev` restarts at 0 whenever the worker restarts, so it is compared only within one `epoch`.
 import { atom, plugin, read, set, Button, Callout, EmptyState, Stack, Tree } from 'orca'
+import type { PanelContext } from 'orca'
 import {
   INITIAL_UI,
   UNAVAILABLE_MESSAGE,
@@ -18,14 +22,21 @@ import {
   type NodeTarget,
   type PanelUi
 } from './panelModel'
-import { ARTIFACT_OPEN, SPECS_LIST } from './protocol'
-import type { ArtifactOpenRequest, ArtifactOpenResponse, SpecsListResponse } from './protocol'
+import { HEARTBEAT_MS, REQUEST_TIMEOUT_MS, createSync, latest } from './panelSync'
+import { timers } from './panelTimers'
+import type { Latest, Sync } from './panelSync'
+import { ARTIFACT_OPEN, SPECS_CHANGED, SPECS_LIST } from './protocol'
+import type { ArtifactOpenRequest, ArtifactOpenResponse, SpecsChangedEvent, SpecsListResponse } from './protocol'
 
 // The worker contract, typed for `plugin.request` (types only: erased when Orca transpiles).
 declare module 'orca' {
   interface PluginRequests {
     'specs.list': { output: SpecsListResponse }
     'artifact.open': { input: ArtifactOpenRequest; output: ArtifactOpenResponse }
+  }
+  // What the worker posts (`orca.panels.post`): a hint that the list may have changed.
+  interface PluginPanelEvents {
+    'specs.changed': SpecsChangedEvent
   }
 }
 
@@ -37,15 +48,38 @@ const ui = atom<PanelUi>('ui', INITIAL_UI)
 /** Reason of the last open that failed (`missing`, `host`, `invalid`, `unknown`), or null. */
 const openError = atom<string | null>('openError', null)
 
-async function load(): Promise<void> {
-  try {
-    set(snapshot, await plugin.request(SPECS_LIST))
-    set(loadFailed, false)
-  } catch {
-    // The reason is not shown: a host error message is not ours to display (Art. VI).
-    set(loadFailed, true)
-  }
+/** What one panel run owns: its sync, the open-race token and whether it is still alive. */
+interface Run {
+  sync: Sync
+  opens: Latest
+  alive: boolean
 }
+
+function newRun(): Run {
+  const run: Run = {
+    alive: true,
+    opens: latest(),
+    sync: createSync({
+      // The time limit is explicit and well above what the worker may take (see `REQUEST_TIMEOUT_MS`).
+      fetch: () => plugin.request(SPECS_LIST, undefined, { timeoutMs: REQUEST_TIMEOUT_MS }),
+      apply: (response) => {
+        set(snapshot, response)
+        set(loadFailed, false)
+        // A spec that vanished (or no longer fits) must not stay in the open keys.
+        commit(read(ui), response)
+      },
+      // The reason is not shown: a host error message is not ours to display (Art. VI).
+      fail: () => set(loadFailed, true),
+      now: () => timers.now(),
+      after: (ms, fn) => timers.after(ms, fn)
+    })
+  }
+  return run
+}
+
+// Replaced by `setup` on every run (a remount starts from scratch). Before `setup` has run (the bare
+// component) it still serves the Retry button.
+let run: Run = newRun()
 
 /** Node key -> target for the current snapshot; empty when there is none or it cannot be read. */
 function targetsOf(): ReadonlyMap<string, NodeTarget> {
@@ -57,9 +91,12 @@ function targetsOf(): ReadonlyMap<string, NodeTarget> {
   }
 }
 
-/** Stores `next` after `settle` dropped what the cap left no room to open (a no-op when unchanged). */
-function commit(next: PanelUi): void {
-  const current = read(snapshot)
+/**
+ * Stores `next` after `settle` dropped what the cap left no room to open (a no-op when unchanged).
+ * `against` is the snapshot to settle with when it was just set (a `set` is batched: not yet read back).
+ */
+function commit(next: PanelUi, against: SpecsListResponse | null = read(snapshot)): void {
+  const current = against
   const settled = current ? settle(current, next) : next
   if (settled !== read(ui)) set(ui, settled)
 }
@@ -69,22 +106,45 @@ function onToggle(change: { key: string; expanded: boolean }): void {
 }
 
 async function onAction({ key }: { key: string }): Promise<void> {
+  const mine = run
   const pressed = pressNode(read(ui), targetsOf(), key)
   commit(pressed.ui)
   if (!pressed.open) return
+  const token = mine.opens.begin()
   set(openError, null)
+  let reason: string | null
   try {
-    const response = await plugin.request(ARTIFACT_OPEN, pressed.open)
-    set(openError, response.opened ? null : response.reason)
+    const response = await plugin.request(ARTIFACT_OPEN, pressed.open, { timeoutMs: REQUEST_TIMEOUT_MS })
+    reason = response.opened ? null : response.reason
   } catch {
     // The request itself failed (rejected, timed out, malformed answer): a reason of its own.
-    set(openError, 'unknown')
+    reason = 'unknown'
   }
+  if (!mine.alive) return
+  // The list the person pressed on is older than the disk: ask again (the worker also rereads). This
+  // is about the data, so it happens even when a newer press has made this answer's message moot.
+  if (reason === 'missing' || reason === 'invalid') void mine.sync.refresh('open-error')
+  // Two opens can be in flight: only the newest one may say what is on screen.
+  if (mine.opens.isCurrent(token)) set(openError, reason)
 }
 
-/** Asks for the list as soon as the panel runs; a tab switch ends the run and the next one asks again. */
-export function setup(): void {
-  void load()
+/**
+ * Starts a run: asks for the list as soon as the panel runs (the `post` of the worker can arrive late
+ * or never, and a tab switch ended the previous run), listens for `specs.changed` and beats every
+ * minute. The run ends with the panel: the timer and the listener go, and a late answer is ignored.
+ */
+export function setup(ctx: PanelContext): () => void {
+  run.alive = false
+  run.sync.dispose()
+  const mine = (run = newRun())
+  ctx.subscriptions.push(plugin.on(SPECS_CHANGED, () => void mine.sync.refresh('changed')))
+  const timer = setInterval(() => void mine.sync.refresh('heartbeat'), HEARTBEAT_MS)
+  void mine.sync.refresh('mount')
+  return () => {
+    clearInterval(timer)
+    mine.alive = false
+    mine.sync.dispose()
+  }
 }
 
 export default function Panel() {
@@ -93,7 +153,7 @@ export default function Panel() {
     if (!read(loadFailed)) return <EmptyState title="Loading specs…" />
     return (
       <EmptyState title={UNAVAILABLE_MESSAGE}>
-        <Button variant="outline" onPress={() => void load()}>
+        <Button variant="outline" onPress={() => void run.sync.refresh('retry')}>
           Retry
         </Button>
       </EmptyState>
