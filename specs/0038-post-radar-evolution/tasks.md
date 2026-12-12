@@ -128,7 +128,7 @@
 
 ### T008 — Alvo Gemini continua igual
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T005, T006
 - **Files:**
   - test: `tests/test_install_gemini.py`

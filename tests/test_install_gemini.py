@@ -112,3 +112,124 @@ class TestIterPresetArtifacts:
         d.mkdir(parents=True)
         (d / "README.md").write_text("doc", encoding="utf-8")
         assert list(gemini.iter_preset_artifacts(tmp_path)) == []
+
+
+# ---------------------------------------------------------------------------
+# Gemini target stays as it is (spec 0038 T008, Story 1 scenarios 3 and 9)
+# ---------------------------------------------------------------------------
+
+import shutil  # noqa: E402
+
+from click.testing import CliRunner  # noqa: E402
+
+from aiadev.commands.install import install_command  # noqa: E402
+from aiadev.commands.sync import sync_command  # noqa: E402
+
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+# Every note the Antigravity target prints; none may leak into a Gemini project.
+_ANTIGRAVITY_NOTE_FRAGMENTS = (
+    "Antigravity",
+    "no commands directory",
+    "installing two targets in one project",
+    "without `tools` and `model`",
+)
+
+
+@pytest.fixture
+def gemini_framework(isolated_framework: pathlib.Path, monkeypatch) -> pathlib.Path:
+    """Isolated framework tree, with the real ``rules/`` brought along."""
+    monkeypatch.setenv("AIADEV_ROOT", str(isolated_framework))
+    shutil.copytree(_REPO_ROOT / "rules", isolated_framework / "rules")
+    return isolated_framework
+
+
+def _files(project: pathlib.Path) -> list[str]:
+    return sorted(
+        p.relative_to(project).as_posix() for p in project.rglob("*") if p.is_file()
+    )
+
+
+def _install_gemini(project: pathlib.Path):
+    return CliRunner().invoke(
+        install_command,
+        [
+            "--project-root", str(project),
+            "--preset", "lean",
+            "--platform", "gemini",
+            "--non-interactive",
+            "--vars", "PROJECT_NAME=GeminiStays",
+        ],
+    )
+
+
+class TestGeminiInstallUnchanged:
+    def test_install_file_layout_is_pinned(
+        self, gemini_framework: pathlib.Path, tmp_path: pathlib.Path
+    ) -> None:
+        project = tmp_path / "proj"
+        project.mkdir()
+        result = _install_gemini(project)
+        assert result.exit_code == 0, result.output
+        files = _files(project)
+
+        # Wrapper and canonical agent file.
+        assert "GEMINI.md" in files
+        assert "AGENTS.md" in files
+        # Skills live under .gemini/skills/<name>/SKILL.md.
+        skills = [f for f in files if f.startswith(".gemini/skills/")]
+        assert skills
+        skill_dirs = {f.split("/")[2] for f in skills}
+        assert all(f".gemini/skills/{name}/SKILL.md" in files for name in skill_dirs)
+        assert ".gemini/skills/specify/SKILL.md" in files
+        # Commands are .toml files under .gemini/commands/aia/.
+        commands = [f for f in files if f.startswith(".gemini/commands/")]
+        assert commands
+        assert all(f.startswith(".gemini/commands/aia/") and f.endswith(".toml") for f in commands)
+        assert ".gemini/commands/aia/specify.toml" in files
+        # Nothing for Antigravity.
+        assert not (project / ".agents").exists()
+        assert not any(f.startswith(".agents/") for f in files)
+        # Agents and rules keep their Gemini paths too.
+        assert ".gemini/agents/implementer.md" in files
+        assert ".gemini/rules/security.md" in files
+        # Every file is a top-level framework file or lives under .gemini/.
+        top_level = {"GEMINI.md", "AGENTS.md", ".gitignore", "_aiadev/team.toml"}
+        assert all(
+            f in top_level or f.startswith((".gemini/", ".aiadev/")) for f in files
+        ), files
+
+    def test_sync_keeps_the_install_and_migrates_nothing(
+        self, gemini_framework: pathlib.Path, tmp_path: pathlib.Path
+    ) -> None:
+        project = tmp_path / "proj"
+        project.mkdir()
+        assert _install_gemini(project).exit_code == 0
+        before = _files(project)
+        gemini_before = [f for f in before if f.startswith(".gemini/")]
+        assert gemini_before
+
+        # Auto-detected as gemini: no --platform.
+        result = CliRunner().invoke(sync_command, ["--project-root", str(project)])
+        assert result.exit_code == 0, result.output
+        assert "cannot auto-detect" not in result.output
+
+        assert not (project / ".agents").exists()
+        after = _files(project)
+        assert not [f for f in after if f.startswith(".agents/")]
+        assert [f for f in after if f.startswith(".gemini/")] == gemini_before
+        assert after == before
+
+    def test_sync_prints_no_antigravity_note(
+        self, gemini_framework: pathlib.Path, tmp_path: pathlib.Path
+    ) -> None:
+        project = tmp_path / "proj"
+        project.mkdir()
+        install = _install_gemini(project)
+        assert install.exit_code == 0, install.output
+        result = CliRunner().invoke(sync_command, ["--project-root", str(project)])
+        assert result.exit_code == 0, result.output
+        for output in (install.output, result.output):
+            flat = " ".join(output.split())
+            for fragment in _ANTIGRAVITY_NOTE_FRAGMENTS:
+                assert fragment not in flat, fragment
