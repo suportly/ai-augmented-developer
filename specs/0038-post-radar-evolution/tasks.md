@@ -139,19 +139,51 @@
   - [ ] No other existing test regresses.
   - [ ] Commit message: `test(gemini): T008 instalação Gemini não muda nem migra`.
 
+### T025 — OpenCode grava agents sem `tools`
+
+- **Status:** done
+- **Depends on:** T007
+- **Files:**
+  - modify: `src/aiadev/platforms/opencode.py`
+  - test: `tests/test_install_opencode.py`
+  - test: `tests/test_install_notes.py`
+  - test: `tests/test_implementer_agent.py`
+- **Spec scenarios:** Story 1 scenario 2
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: depois de `aiadev install --platform opencode` do preset lean, nenhum arquivo em `.opencode/agents/` tem a chave `tools` no frontmatter, as demais chaves e o corpo ficam iguais à fonte, um agent sem `tools` sai byte a byte igual, e `install_notes()` do OpenCode traz uma nota sobre os agents sem restrição de ferramentas.
+  - [ ] Minimum implementation makes the test pass: `render_target` do OpenCode trata o papel `agent` (ADR-16).
+  - [ ] Conferido no OpenCode real desta máquina: com a instalação completa do preset lean num diretório temporário, o OpenCode resolve a configuração sem erro e lista os agents; o comando e a saída vão no relato.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `fix(opencode): T025 agents sem tools para o OpenCode aceitar a configuração`.
+
+### T026 — Nota de instalação do Gemini sobre agents
+
+- **Status:** pending
+- **Depends on:** T025
+- **Files:**
+  - modify: `src/aiadev/platforms/gemini.py`
+  - test: `tests/test_install_notes.py`
+  - test: `tests/test_install_gemini.py`
+- **Spec scenarios:** Story 1 scenario 2, scenario 9
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `install_notes()` do Gemini devolve uma nota dizendo que os agents com `tools` não são carregados pelo Gemini CLI, e `aiadev install --platform gemini` a imprime como aviso.
+  - [ ] Minimum implementation makes the test pass: só `install_notes()`; os arquivos gravados pela instalação do Gemini não mudam (os testes do T008 seguem verdes).
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `feat(gemini): T026 nota de instalação sobre agents não carregados`.
+
 **Phase 2 — Registro de compatibilidade**
 
 ### T009 — Registro de compatibilidade dos alvos
 
 - **Status:** pending
-- **Depends on:** T007
+- **Depends on:** T007, T025, T026
 - **Files:**
   - create: `docs/platform-compat.md`
   - test: `tests/test_platform_compat_doc.py`
 - **Spec scenarios:** Story 1 scenario 1, scenario 2, scenario 3, scenario 4
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason (arquivo novo): `docs/platform-compat.md` tem uma tabela com uma linha para cada um dos seis alvos e as colunas versão, data, o que foi exercitado, resultado e evidência; nenhuma célula vazia; a linha de Codex e a de Cursor trazem "não conferido no agente real" e uma URL oficial; a linha do Gemini diz o estado do produto e cita a fonte; a linha do Cursor cita a mudança de nome para Grok Build e a fonte.
-  - [ ] Minimum implementation makes the test pass: Claude Code, OpenCode e Gemini CLI são conferidos nesta máquina com o agente real (instalar o preset lean num diretório temporário, abrir o agente, confirmar que o arquivo de instruções é lido e que uma skill do pipeline é encontrada pelo nome), e o comando e a saída vão para a evidência; a linha do Antigravity fica "pendente da conferência (T022)" com a documentação oficial lida.
+  - [ ] Minimum implementation makes the test pass: Claude Code, OpenCode e Gemini CLI são conferidos nesta máquina com o agente real (instalar o preset lean num diretório temporário, abrir o agente, confirmar que o arquivo de instruções é lido e que uma skill do pipeline é encontrada pelo nome), e o comando e a saída vão para a evidência; as conferências parciais do Gemini CLI e do Claude Code ficam escritas como parciais, com o motivo (cl-8); a linha do Antigravity fica "pendente da conferência (T022)" com a documentação oficial lida.
   - [ ] No other existing test regresses; `npx markdownlint-cli2 docs/platform-compat.md` passa.
   - [ ] Commit message: `docs(platforms): T009 registro de compatibilidade dos alvos`.
 - **Notes:** se a conferência mostrar um artefato que a versão testada não carrega e que não esteja coberto por T007, o `implement` para e pergunta: corrigir o handler ou declarar a limitação é decisão a registrar na linha.

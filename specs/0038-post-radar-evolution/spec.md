@@ -134,6 +134,9 @@ Como mantenedor, quero casos que rodam um agente de verdade e contam em quantas 
 - **cl-3** (2026-12-12, mantenedor): a fase 1 cria o alvo novo para o Antigravity CLI, além de conferir os cinco existentes; o alvo Gemini fica como legado (Story 1, cenários 6 a 9).
 - **cl-4** (2026-12-12, mantenedor): a spec 0032 (Implemented) tem um cenário sem When (Story 2, cenário 2). A regra de Given/When/Then continua sendo abort e o cenário da 0032 é corrigido nesta branch, sem mudar o sentido.
 - **cl-5** (2026-12-12, mantenedor): só o Antigravity, que é o handler novo, precisa ser conferido no agente real antes do merge; o mantenedor instala o `agy` e roda a conferência. Codex e Cursor podem entrar no registro como não conferidos no agente real, com a fonte oficial lida.
+- **cl-6** (2026-12-12, mantenedor): a conferência no OpenCode 1.18.30 real mostrou que os agents revisores, gravados com `tools` em texto, fazem o OpenCode recusar a configuração inteira. O handler do OpenCode é corrigido nesta branch: grava os agents sem o campo `tools`, e a perda da restrição de só-leitura dos revisores vira nota de instalação.
+- **cl-7** (2026-12-12, mantenedor): no Gemini CLI 0.46.0 os mesmos agents não carregam (`tools` em texto, ele espera lista). A instalação do Gemini não muda (cenário 9); a falha é declarada no registro e numa nota de instalação do alvo.
+- **cl-8** (2026-12-12, mantenedor): duas conferências ficam parciais no registro, com o motivo escrito: no Gemini CLI só a descoberta de skills e agents (o produto recusa sessão headless de conta individual); no Claude Code, skills, comandos e agents, sem a leitura do `CLAUDE.md` (não observável via `claude -p` na máquina da conferência).
 
 <!-- section: Data touched -->
 ## Data touched

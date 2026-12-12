@@ -28,6 +28,9 @@ def install_notes() -> Tuple[str, ...]:
         '"instructions": [".opencode/rules/*.md"].',
         "Commands live in a subdirectory, so they are invoked as "
         "`/aia/<name>`, not `/aia:<name>`.",
+        "Agents are written without the `tools` field because OpenCode rejects "
+        "the Claude Code list format and refuses the whole configuration, so "
+        "reviewer agents are not restricted to read-only tools on OpenCode.",
     )
 
 
@@ -133,7 +136,24 @@ def render_target(role: ArtifactRole, name: str, source_text: str) -> str:
         return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
     if role == "rule":
         return _strip_rule_paths(source_text)
+    if role == "agent":
+        return _strip_agent_tools(source_text)
     return source_text
+
+
+def _strip_agent_tools(source_text: str) -> str:
+    """Remove the ``tools`` key from an agent's frontmatter, if present.
+
+    ADR-16 of specs/0038-post-radar-evolution: OpenCode expects ``tools`` to be
+    an object, and the Claude Code string form (``Read, Glob, Grep``) makes it
+    reject the whole configuration. Agents without ``tools`` pass through
+    byte-identical.
+    """
+    frontmatter, body, trailing = _split_rule_frontmatter(source_text)
+    if frontmatter is None or "tools" not in frontmatter:
+        return source_text
+    kept = {k: v for k, v in frontmatter.items() if k != "tools"}
+    return _join_rule_frontmatter(kept, body, trailing)
 
 
 def _strip_rule_paths(source_text: str) -> str:

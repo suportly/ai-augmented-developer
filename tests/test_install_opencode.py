@@ -115,6 +115,56 @@ def lean_install(isolated_framework: pathlib.Path, tmp_path: pathlib.Path, monke
     return run
 
 
+class TestAgentRendering:
+    """ADR-16: agents are written without ``tools`` (OpenCode rejects the string form)."""
+
+    def test_tools_key_dropped_rest_kept(self) -> None:
+        source = (
+            "---\nname: rev\ndescription: Reviews code.\n"
+            "tools: Read, Glob, Grep\nmodel: sonnet\n---\n\n# Rev\n\nBody.\n"
+        )
+        out = opencode.render_target("agent", "rev", source)
+        assert "tools" not in out.split("---")[1]
+        assert out == (
+            "---\nname: rev\ndescription: Reviews code.\nmodel: sonnet\n---\n\n# Rev\n\nBody.\n"
+        )
+
+    def test_agent_without_tools_is_byte_identical(self) -> None:
+        source = pathlib.Path(__file__).resolve().parents[1] / "agents" / "implementer.md"
+        text = source.read_text(encoding="utf-8")
+        assert opencode.render_target("agent", "implementer", text) == text
+
+    def test_agent_without_frontmatter_passes_through(self) -> None:
+        assert opencode.render_target("agent", "x", "# no frontmatter\n") == "# no frontmatter\n"
+
+    def test_install_notes_mention_agents_without_tools(self) -> None:
+        notes = opencode.install_notes()
+        assert len(notes) == 3
+        assert any("`tools`" in n and "read-only" in n for n in notes)
+
+
+class TestInstalledAgents:
+    def test_lean_agents_have_no_tools_key(self, lean_install) -> None:
+        import yaml
+
+        result, project = lean_install("opencode")
+        assert result.exit_code == 0, result.output
+        agents_dir = project / ".opencode" / "agents"
+        framework_agents = pathlib.Path(__file__).resolve().parents[1] / "agents"
+        installed = sorted(agents_dir.glob("*.md"))
+        assert installed
+        for path in installed:
+            text = path.read_text(encoding="utf-8")
+            front = yaml.safe_load(text.split("---")[1])
+            assert "tools" not in front, path.name
+            source = framework_agents / path.name
+            if source.is_file():
+                src_text = source.read_text(encoding="utf-8")
+                src_front = yaml.safe_load(src_text.split("---")[1])
+                assert front == {k: v for k, v in src_front.items() if k != "tools"}
+                assert text.split("---", 2)[2] == src_text.split("---", 2)[2]
+
+
 class TestInstallNotesCli:
     def test_install_warns_about_rules_and_commands(self, lean_install) -> None:
         result, project = lean_install("opencode")

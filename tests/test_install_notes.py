@@ -75,12 +75,13 @@ class TestRealHandlerNotes:
 
         notes = opencode.install_notes()
 
-        assert len(notes) == 2
-        rules, commands = notes
+        assert len(notes) == 3
+        rules, commands, agents = notes
         assert ".opencode/rules/" in rules
         assert "not read automatically" in rules
         assert "`instructions`" in rules and "opencode.json" in rules
         assert "/aia/<name>" in commands
+        assert "`tools`" in agents and "read-only" in agents
 
     def test_cursor_note_flags_legacy_commands(self) -> None:
         from aiadev.platforms import cursor
