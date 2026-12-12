@@ -266,7 +266,7 @@
 
 ### T015 — Lint do plano
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T011
 - **Files:**
   - modify: `src/aiadev/spec_lint.py`

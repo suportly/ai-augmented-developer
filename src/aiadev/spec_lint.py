@@ -168,17 +168,23 @@ def check_required_sections(
     for name in REQUIRED_SECTIONS:
         if name not in spec_bodies:
             continue
-        body = spec_bodies[name]
-        if not body:
-            reason = "is empty"
-        elif name in template_bodies and body == template_bodies[name]:
-            reason = "is still the template text"
-        else:
-            continue
-        issues.append(
-            PreflightIssue(f"pre-flight: spec.md section {name!r} {reason}")
-        )
+        reason = _body_problem(name, spec_bodies[name], template_bodies)
+        if reason:
+            issues.append(
+                PreflightIssue(f"pre-flight: spec.md section {name!r} {reason}")
+            )
     return issues
+
+
+def _body_problem(
+    name: str, body: str, template_bodies: Mapping[str, str]
+) -> str | None:
+    """Why a normalised section body carries no content, or ``None`` when it does."""
+    if not body:
+        return "is empty"
+    if name in template_bodies and body == template_bodies[name]:
+        return "is still the template text"
+    return None
 
 
 _STORY_HEADING = re.compile(r"^#{1,3}[ \t]+Story[ \t]+(\d+)\b", re.M)
@@ -483,6 +489,177 @@ def _skipped(reason: str) -> PreflightIssue:
     return PreflightIssue(
         f"pre-flight: spec.md vague-qualifier check skipped: {reason}", would_abort=False
     )
+
+
+# --- plan rules (ADR-11) ---------------------------------------------------
+
+# Sections of plan.md whose body must carry real content. Unlike the spec, the
+# plan template has no ``<!-- section: X -->`` anchors: a section is the
+# ``## <title>`` heading, matched by its English title from the template.
+PLAN_REQUIRED_SECTIONS: tuple[str, ...] = (
+    "Summary",
+    "Technical context",
+    "Constitution check",
+    "Architecture decisions",
+    "Project structure changes",
+    "Phase breakdown",
+)
+
+_CONSTITUTION_SECTION = "Constitution check"
+_ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$")
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
+_TABLE_SEPARATOR_CELL = re.compile(r"^:?-+:?$")
+_TEMPLATE_STATUS = "pass/fail/n/a"
+
+
+def _title_key(title: str) -> str:
+    return " ".join(title.casefold().split())
+
+
+def _plan_section_bodies(plan_text: str) -> dict[str, str]:
+    """Map each required plan heading to its body, comments blanked.
+
+    A section starts at its heading (any level, case-insensitive) and runs to
+    the next heading of the same or a shallower level, so a ``Phase breakdown``
+    keeps its ``### Phase N`` subsections. ``#`` lines inside a fenced code
+    block are not headings. The first heading of a title wins.
+    """
+    lines = _mask_comments(plan_text).split("\n")
+    headings: list[tuple[int, int, str]] = []  # (line index, level, title key)
+    fence: str | None = None
+    for index, line in enumerate(lines):
+        opened = _FENCE.match(line)
+        if fence is None:
+            if opened:
+                fence = opened.group(1)[0]
+                continue
+        else:
+            if opened and opened.group(1)[0] == fence:
+                fence = None
+            continue
+        heading = _ATX_HEADING.match(line)
+        if heading:
+            headings.append((index, len(heading.group(1)), _title_key(heading.group(2))))
+    wanted = {_title_key(name): name for name in PLAN_REQUIRED_SECTIONS}
+    bodies: dict[str, str] = {}
+    for position, (index, level, key) in enumerate(headings):
+        name = wanted.get(key)
+        if name is None or name in bodies:
+            continue
+        stop = next(
+            (at for at, lvl, _ in headings[position + 1 :] if lvl <= level), len(lines)
+        )
+        bodies[name] = "\n".join(lines[index + 1 : stop])
+    return bodies
+
+
+def check_plan_sections(
+    plan_text: str, template_text: str | None = None
+) -> list[PreflightIssue]:
+    """Abort items for plan sections that are empty or still template text.
+
+    Warnings (``would_abort=False``) for required titles the plan lacks: plans
+    with translated headings are not recognised, so their content is not
+    checked. Without ``template_text`` only the empty-body check runs.
+    """
+    plan_bodies = _plan_section_bodies(plan_text)
+    template_bodies = (
+        {n: _normalise(b) for n, b in _plan_section_bodies(template_text).items()}
+        if template_text is not None
+        else {}
+    )
+    issues: list[PreflightIssue] = []
+    for name in PLAN_REQUIRED_SECTIONS:
+        if name not in plan_bodies:
+            issues.append(
+                PreflightIssue(
+                    f"pre-flight: plan.md has no heading {name!r} (titles are matched "
+                    "in English); that section was not checked",
+                    would_abort=False,
+                )
+            )
+            continue
+        reason = _body_problem(name, _normalise(plan_bodies[name]), template_bodies)
+        if reason:
+            issues.append(
+                PreflightIssue(f"pre-flight: plan.md section {name!r} {reason}")
+            )
+    return issues
+
+
+def _cells(row: str) -> list[str]:
+    inner = row.strip()
+    inner = inner[1:] if inner.startswith("|") else inner
+    inner = inner[:-1] if inner.endswith("|") and not inner.endswith("\\|") else inner
+    return [c.strip() for c in _UNESCAPED_PIPE.split(inner)]
+
+
+def _plain(cell: str) -> str:
+    """A table cell without emphasis or code marks, whitespace collapsed."""
+    return " ".join(cell.replace("*", "").replace("`", "").split())
+
+
+def _constitution_rows(body: str) -> list[tuple[str, str]]:
+    """``(article, status)`` for each data row of a table with a Status column."""
+    rows: list[tuple[str, str]] = []
+    status_at: int | None = None
+    article_at = 0
+    for line in body.split("\n"):
+        if not line.lstrip().startswith("|"):
+            status_at = None  # a table ends at the first non-table line
+            continue
+        cells = _cells(line)
+        if all(_TABLE_SEPARATOR_CELL.match(c.replace(" ", "")) for c in cells if c) and any(cells):
+            continue
+        if status_at is None:
+            labels = [_plain(c).casefold() for c in cells]
+            status_at = labels.index("status") if "status" in labels else -1
+            article_at = labels.index("article") if "article" in labels else 0
+            continue
+        if status_at < 0:
+            continue
+        article = _plain(cells[article_at]) if article_at < len(cells) else ""
+        status = _plain(cells[status_at]) if status_at < len(cells) else ""
+        rows.append((article or f"row {len(rows) + 1}", status))
+    return rows
+
+
+def check_constitution_check(plan_text: str) -> list[PreflightIssue]:
+    """Abort items for Constitution check rows with no real Status (ADR-11).
+
+    The Status and Article columns are found by their headers, not by position. A cell that is
+    empty or still the template's ``PASS / FAIL / N/A`` is an abort naming the
+    article; any other text (``PASS (com task)``) passes. A missing section or a
+    table with no Status column is not reported here.
+    """
+    body = _plan_section_bodies(plan_text).get(_CONSTITUTION_SECTION)
+    issues: list[PreflightIssue] = []
+    for article, status in _constitution_rows(body or ""):
+        if not status:
+            reason = "has an empty Status"
+        elif status.replace(" ", "").casefold() == _TEMPLATE_STATUS:
+            reason = "still has the template Status 'PASS / FAIL / N/A'"
+        else:
+            continue
+        issues.append(
+            PreflightIssue(
+                f"pre-flight: plan.md Constitution check: article {article!r} {reason}"
+            )
+        )
+    return issues
+
+
+def lint_plan(plan_text: str, template_text: str | None = None) -> list[PreflightIssue]:
+    """All plan lint rules (ADR-11).
+
+    ``template_text`` is the plan template; ``None`` limits the section check
+    to empty bodies.
+    """
+    return [
+        *check_plan_sections(plan_text, template_text),
+        *check_constitution_check(plan_text),
+    ]
 
 
 def lint_spec(
