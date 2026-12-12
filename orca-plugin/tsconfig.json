@@ -11,6 +11,6 @@
     "esModuleInterop": true,
     "resolveJsonModule": true
   },
-  "include": ["src/specs/**/*.ts", "src/vendor/**/*.ts", "src/protocol.ts", "test/**/*.ts"],
-  "exclude": ["node_modules", ".orca", "src/worker.ts", "src/panel.tsx", "src/panel.check.ts"]
+  "include": ["src/specs/**/*.ts", "src/vendor/**/*.ts", "src/protocol.ts", "src/worker.ts", "test/**/*.ts"],
+  "exclude": ["node_modules", ".orca", "src/panel.tsx", "src/panel.check.ts"]
 }

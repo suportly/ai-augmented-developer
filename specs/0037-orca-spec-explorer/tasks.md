@@ -358,7 +358,7 @@
 
 ### T022 — Cola do worker: `activate`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T015, T018, T020, T021
 - **Files:**
   - create: `orca-plugin/src/worker.ts`
@@ -386,6 +386,7 @@
   - [ ] Minimum implementation makes the test pass: função `logSafe` única que recebe os campos permitidos.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T023 logs do worker sem conteúdo de spec`.
+- **Notes (T022):** o `SpecsService` engole erros de leitura (`onError` vazio) e `openArtifact` não loga nada; para testar "falhas forçadas de leitura e de abertura" o serviço precisa de um callback de erro (p.ex. `onError?(code)` em `SpecsServiceDeps`, só código errno) e o worker o liga a `logSafe`; então esta tarefa modifica também `orca-plugin/src/specs/service.ts` (listar em Files) e o teste dele. O `orca.log` do `start()` com texto fixo (T022) passa a usar `logSafe`.
 
 **Phase 3 — Manifesto e painel**
 
@@ -404,6 +405,7 @@
   - [ ] Smoke no Orca real (verifica o ADR-2: import transitivo e `index.ts` não foram sondados): com o manifesto e o `main` apontando para o `worker.ts` real (T022 pronta), `orca plugin dev load orca-plugin` e `orca plugin dev request orca-plugin specs.list` devolvem a lista sem erro de import, com o grafo `worker → service → aggregate → vendor/*`; antes do manifesto, `orca plugin dev load` falha com `plugin_invalid` (2). A saída entra em `research.md`. **A aprovação das capabilities (`--approve <fingerprint>`) é da pessoa; o implementer pede e não aprova sozinho.**
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T024 manifesto v2 e painel de esqueleto`.
+- **Notes (T022):** (1) no smoke, medir o tempo de `dev load` até o worker ficar pronto: o Orca mata o worker que não fica pronto em 10 000 ms e `activate` pode gastar até `START_TIMEOUT_MS` (3 s) mais a transpilação a frio do grafo `vendor`; registrar o valor no `research.md`. (2) Registrar a latência de `workspace.open`/`editor.open` e a forma real da resposta de `workspace.open` (hoje só o `.d.ts`). (3) Acrescentar uma checagem de tipo contra o `OrcaWorkerApi` real gerado por `orca plugin types` (`const a: Activate = activate`); hoje o typecheck do repositório não vê esses tipos. (4) Worker ocioso: o gerenciador do Orca mata o worker sem chamadas pendentes e sem IPC por 300 000 ms (`reapIdle`); o `keepWarm` só vale com hooks ou itens de barra de status no manifesto. Decidir com a T028: ou o painel envia um `specs.list` periódico (batimento ~60 s; um pedido também reinicia um worker morto) ou o manifesto declara algo que mantenha o worker vivo; sem isso, 5 minutos sem eventos matam os watchers e o painel fica velho.
 
 ### T025 — Modelo de vista do painel
 
@@ -460,6 +462,7 @@
   - [ ] Minimum implementation makes the test pass: `plugin.on('specs.changed')` com guarda de `rev` e átomo de erro de abertura.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T028 painel atualiza ao vivo e mostra erro de abertura`.
+- **Notes (T022):** (1) worker ocioso é morto após 300 s (N1 da revisão): o painel faz um batimento `specs.list` a cada ~60 s (ou a T024 acha outra saída), com teste; (2) o `rev` também recomeça em 0 quando o Orca mata o worker por ociosidade, não só na recarga: o `epoch`/regra de descarte do painel deve cobrir; (3) o tempo-limite de `plugin.request` do painel precisa ficar bem acima de `LIST_WAIT_MS` (1,5 s) + partida a frio do worker (padrão do Orca 30 s: não baixar); (4) limitação conhecida: o `setSubscribed(true)` do primeiro `specs.list` nunca é desligado (o Orca não avisa o fechamento do painel; só `ctx.signal` por pedido), custo = varredura de 2 s só para worktree com watcher falho.
 - **Notes (T021):** o `rev` do serviço recomeça em 0 a cada ativação do worker; o painel descarta respostas com `rev` menor que o exibido (ADR-4), então um painel que sobrevive a um reinício do worker ignoraria os dados novos até o `rev` passar o antigo. Cenário: reativação/remontagem zera o `rev` exibido (ou o painel só descarta `rev` menor dentro da mesma sessão do worker, p.ex. com um `epoch` no `specs.list`).
 
 **Phase 4 — Empacotamento e evidência**

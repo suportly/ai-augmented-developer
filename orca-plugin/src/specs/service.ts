@@ -230,6 +230,21 @@ export class SpecsService {
     while (this.reads.size > 0) await Promise.allSettled([...this.reads]);
   }
 
+  /**
+   * Waits for the queued events and the reads in flight, at most `ms` (by the service clock;
+   * `dispose()` releases the wait). Never rejects: on timeout the caller answers with what it has.
+   * Unlike `settled()` (tests), this is meant for production callers such as the worker's
+   * first `specs.list`.
+   */
+  async whenReady(ms: number): Promise<void> {
+    if (this.disposed) return;
+    try {
+      await withTimeout(this.settled(), ms, this.limitClock);
+    } catch {
+      // timed out or disposed: answer with the current snapshot
+    }
+  }
+
   /** Absolute path of a known local worktree, for the worker's own use (never for a DTO). */
   pathOf(workspaceId: string): string | undefined {
     const state = this.states.get(workspaceId);
