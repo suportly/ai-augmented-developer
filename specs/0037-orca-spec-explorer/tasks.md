@@ -328,7 +328,7 @@
 
 ### T020 — Serviço: troca de foco e de projeto
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T019
 - **Files:**
   - modify: `orca-plugin/src/specs/service.ts`
@@ -460,6 +460,7 @@
   - [ ] Minimum implementation makes the test pass: `plugin.on('specs.changed')` com guarda de `rev` e átomo de erro de abertura.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T028 painel atualiza ao vivo e mostra erro de abertura`.
+- **Notes (T021):** o `rev` do serviço recomeça em 0 a cada ativação do worker; o painel descarta respostas com `rev` menor que o exibido (ADR-4), então um painel que sobrevive a um reinício do worker ignoraria os dados novos até o `rev` passar o antigo. Cenário: reativação/remontagem zera o `rev` exibido (ou o painel só descarta `rev` menor dentro da mesma sessão do worker, p.ex. com um `epoch` no `specs.list`).
 
 **Phase 4 — Empacotamento e evidência**
 

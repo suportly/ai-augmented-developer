@@ -5,7 +5,15 @@ import type { FileSystem } from "../vendor/io/filesystem";
 import type { DirExists, HostPort, Watcher } from "./ports";
 import { resolveScope } from "./scope";
 import type { Scope, ScopeWorktree } from "./scope";
-import { buildWorktreeSnapshot, capResponse, markCurrent } from "./snapshot";
+import {
+  MAX_BRANCH_CHARS,
+  MAX_NAME_CHARS,
+  buildWorktreeSnapshot,
+  capResponse,
+  markCurrent,
+  shortBranch,
+  truncate,
+} from "./snapshot";
 import { WatchCoordinator } from "./watch";
 import type { Clock } from "./watch";
 
@@ -18,11 +26,35 @@ export const DIR_EXISTS_TIMEOUT_MS = 2000;
 /** A `workspace.readContext` + `workspace.list` round trip slower than this counts as unresolvable. */
 export const HOST_TIMEOUT_MS = 10_000;
 
+/** A `sync` that timed out is repeated once after this delay (the event that triggered it is lost). */
+export const SYNC_RETRY_MS = 5000;
+
 /** A worktree read slower than this is given up on: the previous rows stay. */
 export const READ_TIMEOUT_MS = 10_000;
 
 /** Ceiling for a serialized `specs.list` response; Orca rejects answers over 1 MiB. */
 export const MAX_RESPONSE_BYTES = 900 * 1024;
+
+/**
+ * `name` and `branch` come from the host and have no natural bound; cut like the spec rows. An
+ * over-long branch loses a leading `refs/heads/` first (the order of `shortBranch`), so the cut
+ * value still equals the truncated `SpecRow.branch` that `markCurrent` compares it with.
+ */
+function limitNames(scope: Scope): Scope {
+  return {
+    ...scope,
+    worktrees: scope.worktrees.map((wt) => {
+      const limited: ScopeWorktree = { ...wt, name: truncate(wt.name, MAX_NAME_CHARS) };
+      if (wt.branch !== undefined) {
+        limited.branch =
+          wt.branch.length > MAX_BRANCH_CHARS
+            ? truncate(shortBranch(wt.branch), MAX_BRANCH_CHARS)
+            : wt.branch;
+      }
+      return limited;
+    }),
+  };
+}
 
 const realClock: Clock = {
   setTimeout: (fn, ms) => setTimeout(fn, ms),
@@ -67,6 +99,11 @@ export interface SpecsServiceDeps {
   clock?: Clock;
   /** Directory probe for the coordinator. Default: `nodeDirExists`. */
   dirExists?: DirExists;
+  /**
+   * Called when the visible snapshot changed, with the new `rev`. A hint only (ADR-4): the
+   * panel calls `specs.list` for the data. A throwing or rejecting callback is contained.
+   */
+  onChanged?: (event: { rev: number }) => void;
 }
 
 interface WorktreeState {
@@ -87,8 +124,9 @@ interface WorktreeState {
  * missing ones are dropped and their watcher closed, the rest are left alone. Events run one
  * at a time, in arrival order.
  *
- * Extension points: T020 handles `workspace.changed` in `handleHostEvent` (`sync` already
- * takes the project-switch flag); T021 computes `rev` and notifies in `changed()`.
+ * `rev` only moves when the visible snapshot differs from the last published one (compared
+ * structurally in `changed()`, which every mutation of the scope or of the rows calls); each
+ * move notifies `onChanged` once. `workspace.changed` (focus) re-syncs with project switching.
  */
 export class SpecsService {
   private readonly host: HostPort;
@@ -104,10 +142,17 @@ export class SpecsService {
   /** Pending time limits (handle -> its timeout callback), so `dispose()` can release them. */
   private readonly limits = new Map<unknown, () => void>();
   private readonly limitClock: Clock;
+  private readonly onChanged: ((event: { rev: number }) => void) | undefined;
+  /** Monotonic: bumped only when the visible snapshot differs from the last one published. */
+  private rev = 0;
+  /** Stable JSON of the last published snapshot (without `rev`); the empty one at first. */
+  private lastKey: string;
 
   constructor(deps: SpecsServiceDeps) {
     this.host = deps.host;
     this.fs = deps.fs;
+    this.onChanged = deps.onChanged;
+    this.lastKey = this.snapshotKey();
     const clock = deps.clock ?? realClock;
     this.clock = clock;
     this.limitClock = {
@@ -156,8 +201,8 @@ export class SpecsService {
       case "workspace.removed":
         return this.enqueue(() => this.sync(false));
       case "workspace.changed":
-        // T020: focus moved. Call `this.enqueue(() => this.sync(true))` (project switch allowed).
-        return Promise.resolve();
+        // The focus moved: the only event that may switch the shown project.
+        return this.enqueue(() => this.sync(true));
       default:
         return Promise.resolve();
     }
@@ -173,9 +218,8 @@ export class SpecsService {
       remote: wt.remote,
       specs: this.states.get(wt.id)?.rows ?? [],
     }));
-    // `rev` is fixed at 0 until T021.
     return capResponse(
-      { rev: 0, groups: markCurrent(groups, this.scope), truncated: this.scope.truncated },
+      { rev: this.rev, groups: markCurrent(groups, this.scope), truncated: this.scope.truncated },
       MAX_RESPONSE_BYTES,
     );
   }
@@ -197,9 +241,10 @@ export class SpecsService {
    * nothing once disposed. Never rejects; a failed or too slow read keeps the previous rows.
    */
   refreshWorktree(workspaceId: string): Promise<void> {
-    const read = this.read(workspaceId);
+    // `read` never rejects by design; the catch is a net so a surprise cannot strand `reads`.
+    const read = this.read(workspaceId).catch(() => {});
     this.reads.add(read);
-    void read.then(() => this.reads.delete(read));
+    void read.finally(() => this.reads.delete(read));
     return read;
   }
 
@@ -237,27 +282,61 @@ export class SpecsService {
    * Rebuilds the worktree set from the host. An unresolvable scope (host failure, nothing
    * focused) keeps the current state instead of wiping it. Unless `allowProjectSwitch`, a scope
    * of another project than the one shown is ignored: the focus moved, which only
-   * `workspace.changed` (T020) may act on.
+   * `workspace.changed` may act on. A sync that times out is repeated once after
+   * `SYNC_RETRY_MS`, with the same permission: its event would otherwise be lost.
    */
-  private async sync(allowProjectSwitch: boolean): Promise<void> {
+  private async sync(allowProjectSwitch: boolean, retry = true): Promise<void> {
     if (this.disposed) return;
     let next: Scope;
     try {
       next = await withTimeout(resolveScope(this.host), HOST_TIMEOUT_MS, this.limitClock);
     } catch {
-      return; // the host did not answer in time (or the service was disposed): unresolvable
+      // The host did not answer in time (or the service was disposed): unresolvable.
+      if (retry && !this.disposed) {
+        // Dispose fires this callback too; `sync` returns at once when disposed.
+        this.limitClock.setTimeout(() => {
+          void this.enqueue(() => this.sync(allowProjectSwitch, false));
+        }, SYNC_RETRY_MS);
+      }
+      return;
     }
-    if (this.disposed || next.projectId === undefined) return;
+    if (this.disposed) return;
+    // Worktrees that left the host go whatever the focus (a removed worktree can have had it).
+    if (next.listedIds) this.prune(new Set(next.listedIds));
+    if (next.projectId === undefined) return;
     const shown = this.scope.projectId;
     if (!allowProjectSwitch && shown !== undefined && next.projectId !== shown) return;
     this.reconcile(next);
   }
 
-  /** Applies `next`. New worktrees are watched and read in the background, off the queue. */
-  private reconcile(next: Scope): void {
-    const wanted = new Set(next.worktrees.map((wt) => wt.id));
+  /** Drops the worktrees (group and watcher) whose id is not in `listed`, the complete host list. */
+  private prune(listed: Set<string>): void {
+    let dropped = false;
     for (const id of [...this.states.keys()]) {
-      if (wanted.has(id)) continue;
+      if (listed.has(id)) continue;
+      this.states.delete(id);
+      this.coordinator.unwatch(id);
+      dropped = true;
+    }
+    if (!dropped) return;
+    this.scope = { ...this.scope, worktrees: this.scope.worktrees.filter((wt) => listed.has(wt.id)) };
+    this.changed();
+  }
+
+  /**
+   * Applies `next`. New worktrees are watched and read in the background, off the queue. A
+   * worktree whose id stayed but whose path or host changed is rebound: its watcher closes, a
+   * new one opens on the new path and the rows are read again (the old rows were of another dir).
+   *
+   * Known window (accepted): the coordinator opens its watcher asynchronously (it probes
+   * `specs` first) while the first read starts at once, so a change that lands after the read
+   * listed the files but before the handle opens is seen only on the next event or scan.
+   */
+  private reconcile(next: Scope): void {
+    const wanted = new Map(next.worktrees.map((wt) => [wt.id, wt]));
+    for (const [id, state] of [...this.states]) {
+      const wt = wanted.get(id);
+      if (wt && wt.path === state.info.path && wt.remote === state.info.remote) continue;
       this.states.delete(id);
       this.coordinator.unwatch(id);
     }
@@ -268,7 +347,7 @@ export class SpecsService {
       this.coordinator.watch(wt.id, join(wt.path, SPECS_ROOT));
       void this.refreshWorktree(wt.id);
     }
-    this.scope = next;
+    this.scope = limitNames(next);
     this.changed();
   }
 
@@ -302,6 +381,25 @@ export class SpecsService {
 
   /** The snapshot may have changed: every mutation of `scope` or of a state's rows ends here. */
   private changed(): void {
-    // T021: compare with the last published snapshot, bump `rev`, notify `onChanged`.
+    if (this.disposed) return;
+    try {
+      const key = this.snapshotKey();
+      if (key === this.lastKey) return; // same visible snapshot: no bump, no notice
+      this.lastKey = key;
+      this.rev += 1;
+      const result: unknown = this.onChanged?.({ rev: this.rev });
+      // An async callback that rejects must not become an unhandled rejection.
+      if (result && typeof (result as PromiseLike<unknown>).then === "function") {
+        (result as PromiseLike<unknown>).then(undefined, () => {});
+      }
+    } catch {
+      // contained: a failing notice never breaks a read or the event queue
+    }
+  }
+
+  /** What `list()` would answer, without `rev`, as a stable string for structural comparison. */
+  private snapshotKey(): string {
+    const { groups, truncated } = this.list();
+    return JSON.stringify({ groups, truncated });
   }
 }

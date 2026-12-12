@@ -184,7 +184,7 @@ describe("SpecsService: worktrees created and removed (T019)", () => {
     await service.start();
     await service.settled();
     const { groups, rev, truncated } = service.list();
-    expect(rev).to.equal(0);
+    expect(rev).to.be.greaterThan(0); // T021: the scope and the rows each changed the snapshot
     expect(truncated).to.equal(false);
     expect(groups.map((g) => g.workspaceId)).to.deep.equal(["a", "b"]);
     expect(groups[0]).to.include({ name: "a", branch: "a", current: true, remote: false });
@@ -297,14 +297,14 @@ describe("SpecsService: worktrees created and removed (T019)", () => {
     expect(ids(service)).to.deep.equal(["a", "b"]);
   });
 
-  it("accepts workspace.changed and unknown events without touching the host (T020 extension point)", async () => {
+  it("ignores unknown events without touching the host (workspace.changed is covered by serviceFocus)", async () => {
     const { host, service } = setup();
     host.rows = [row("a")];
     await service.start();
     await service.settled();
     const calls = host.calls.length;
-    await service.handleHostEvent("workspace.changed", { anything: 1 });
     await service.handleHostEvent("workspace.nonsense");
+    await service.handleHostEvent("");
     expect(host.calls).to.have.length(calls);
     expect(ids(service)).to.deep.equal(["a"]);
   });
@@ -358,7 +358,7 @@ describe("SpecsService: worktrees created and removed (T019)", () => {
     await service.start();
     await service.settled();
     host.focusId = undefined; // nothing focused: resolveScope yields an empty scope
-    await service.start(); // same path workspace.changed (T020) will take
+    await service.start(); // same path workspace.changed takes (T020)
     expect(ids(service)).to.deep.equal(["a", "b"]);
   });
 
@@ -578,15 +578,26 @@ describe("WatchCoordinator.unwatch", () => {
     watcher.throwing = true;
     coord.setSubscribed(true);
     coord.watch("a", "/w/a/specs");
+    expect(clock.pending()).to.equal(1); // the scan is armed
     coord.unwatch("a");
+    expect(clock.pending()).to.equal(0); // unwatch cancels it at once
     coord.unwatch("never-watched");
     clock.advance(SCAN_INTERVAL_MS * 2);
     expect(rereads).to.deep.equal([]);
     expect(clock.pending()).to.equal(0);
   });
+
+  it("forgets the worktree: a later setSubscribed(true) arms no scan for it", () => {
+    const { clock, watcher, coord } = coordinator();
+    watcher.throwing = true; // the worktree falls back to scanning
+    coord.watch("a", "/w/a/specs");
+    coord.unwatch("a");
+    coord.setSubscribed(true);
+    expect(clock.pending()).to.equal(0);
+  });
 });
 
-/** Reaches the private `changed()` hook (T021 will hang its notification there). */
+/** Reaches the private `changed()` hook (`rev` and `onChanged` hang there). */
 function spyChanged(service: SpecsService): { count: number } {
   const spy = { count: 0 };
   (service as unknown as { changed: () => void }).changed = () => void spy.count++;

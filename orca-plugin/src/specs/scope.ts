@@ -22,12 +22,20 @@ export interface Scope {
   worktrees: ScopeWorktree[];
   /** The host cut the `workspace.list` answer short. */
   truncated: boolean;
+  /**
+   * Ids of every workspace in `workspace.list` (any project), only when the list was read and
+   * complete (an array, not truncated); absent otherwise. Lets the service drop the worktrees
+   * that left the host even when no focus resolves.
+   */
+  listedIds?: string[];
 }
 
 const WSL_PATH = /^\/\/wsl(\.localhost|\$)(\/|$)/i;
 
-function emptyScope(truncated = false): Scope {
-  return { worktrees: [], truncated };
+function emptyScope(truncated = false, listedIds?: string[]): Scope {
+  const scope: Scope = { worktrees: [], truncated };
+  if (listedIds) scope.listedIds = listedIds;
+  return scope;
 }
 
 /** Slash-normalized UNC form, so every spelling of a WSL share compares alike. */
@@ -69,16 +77,20 @@ function isRemote(hostId: unknown, path: string): boolean {
 export async function resolveScope(host: HostPort): Promise<Scope> {
   try {
     const focusId = str(await host.call("workspace.readContext"), "workspaceId");
-    if (!focusId) return emptyScope();
 
+    // The list is read even without a focus: `listedIds` still tells what left the host.
     const list = await host.call("workspace.list");
     const rows = prop(list, "workspaces");
     if (!Array.isArray(rows)) return emptyScope();
     const truncated = prop(list, "truncated") === true;
+    const listedIds = truncated
+      ? undefined
+      : rows.map((r) => str(r, "id")).filter((id): id is string => id !== undefined);
+    if (!focusId) return emptyScope(truncated, listedIds);
 
     const focusRow = rows.find((r) => str(r, "id") === focusId);
     const projectId = str(focusRow, "projectId");
-    if (!projectId) return emptyScope(truncated);
+    if (!projectId) return emptyScope(truncated, listedIds);
 
     const worktrees: ScopeWorktree[] = [];
     for (const r of rows) {
@@ -98,7 +110,9 @@ export async function resolveScope(host: HostPort): Promise<Scope> {
       if (branch !== undefined) wt.branch = branch;
       worktrees.push(wt);
     }
-    return { focusId, projectId, worktrees, truncated };
+    const scope: Scope = { focusId, projectId, worktrees, truncated };
+    if (listedIds) scope.listedIds = listedIds;
+    return scope;
   } catch {
     return emptyScope();
   }

@@ -11,11 +11,12 @@ const SPECS_ROOT = "specs";
 // bound; Orca caps a `specs.list` response at 1 MiB, so each is cut to a short length.
 export const MAX_TITLE_CHARS = 200;
 export const MAX_BRANCH_CHARS = 200;
+export const MAX_NAME_CHARS = 200;
 export const MAX_PARSE_ERROR_CHARS = 300;
 const ELLIPSIS = "…";
 
 /** Cut `text` to at most `max` UTF-16 units, ending in an ellipsis, never inside a surrogate pair. */
-function truncate(text: string, max: number): string {
+export function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
   let end = max - ELLIPSIS.length;
   const last = text.charCodeAt(end - 1);
@@ -171,7 +172,7 @@ export async function buildWorktreeSnapshot(
 const HEADS_PREFIX = "refs/heads/";
 
 /** Branch name without a leading `refs/heads/` (once); everything else is compared verbatim. */
-function shortBranch(branch: string | undefined): string {
+export function shortBranch(branch: string | undefined): string {
   if (branch === undefined) return "";
   return branch.startsWith(HEADS_PREFIX) ? branch.slice(HEADS_PREFIX.length) : branch;
 }

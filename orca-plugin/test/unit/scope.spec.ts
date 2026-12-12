@@ -254,6 +254,39 @@ describe("resolveScope", () => {
     expect(scope.worktrees.map((w) => w.id)).to.deep.equal(["w1"]);
   });
 
+  describe("listedIds (T020: prune without a resolvable focus)", () => {
+    it("lists the ids of every workspace of a complete list, whatever the project", async () => {
+      const scope = await resolveScope(host([row(), row({ id: "x", projectId: "p2" }), row({ id: 9 })]));
+      expect(scope.listedIds).to.deep.equal(["w1", "x"]);
+    });
+
+    it("is set even when nothing is focused or the focus is not in the list", async () => {
+      expect((await resolveScope(host([row()], ""))).listedIds).to.deep.equal(["w1"]);
+      expect((await resolveScope(host([row({ id: "o" })], "w1"))).listedIds).to.deep.equal(["o"]);
+      expect((await resolveScope(host([row({ projectId: undefined })]))).listedIds).to.deep.equal(["w1"]);
+    });
+
+    it("is absent for a truncated list, a malformed list or a failing host", async () => {
+      expect((await resolveScope(host([row()], "w1", { truncated: true }))).listedIds).to.equal(undefined);
+      expect((await resolveScope(host([row()], "", { truncated: true }))).listedIds).to.equal(undefined);
+      expect((await resolveScope(host("no"))).listedIds).to.equal(undefined);
+      const failing = new FakeHost({
+        "workspace.readContext": { workspaceId: "w1" },
+        "workspace.list": () => {
+          throw new Error("boom");
+        },
+      });
+      expect((await resolveScope(failing)).listedIds).to.equal(undefined);
+      const readFailing = new FakeHost({
+        "workspace.readContext": () => {
+          throw new Error("boom");
+        },
+        "workspace.list": { workspaces: [row()] },
+      });
+      expect((await resolveScope(readFailing)).listedIds).to.equal(undefined);
+    });
+  });
+
   it("only calls read methods", async () => {
     const h = host([row()]);
     await resolveScope(h);
