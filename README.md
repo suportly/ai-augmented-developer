@@ -33,11 +33,16 @@ aiadev install --preset django-drf-react  # full-stack web preset
 # or
 aiadev install --preset mobile-ops        # operational runbooks for Cloud Run + Expo
 
-# Pick your coding IDE with --platform. All five are wired:
-#   claude-code (default), cursor, codex, opencode, gemini.
+# Pick your coding IDE with --platform. All six are wired:
+#   claude-code (default), cursor, codex, opencode, gemini, antigravity.
+# Cursor is now called Grok Build; the target keeps the name `cursor`.
+# Gemini CLI stays for those who still use it; Google moved individual
+# access to Antigravity CLI. Per-agent versions checked:
+# docs/platform-compat.md
 aiadev install --preset lean --platform cursor
 aiadev install --preset lean --platform codex
 aiadev install --preset lean --platform gemini
+aiadev install --preset lean --platform antigravity
 
 # CI-friendly variant: every variable on the command line, no prompts.
 aiadev install --preset lean --non-interactive --vars PROJECT_NAME=MyApp
@@ -103,11 +108,20 @@ into your agent without creating an install manifest.
 
 ### Cursor
 
+Cursor is now called Grok Build; see [docs/platform-compat.md](docs/platform-compat.md).
+
 ```text
 /add-plugin https://github.com/suportly/ai-augmented-developer
 ```
 
 ### Gemini CLI
+
+Kept for those who still use it: Google moved free and Google AI Pro/Ultra
+access to Antigravity CLI, and the Gemini CLI stays maintained for enterprise
+Gemini Code Assist workflows. Existing Gemini installs are not migrated; for
+a new project use `--platform antigravity` (its check on the real agent is
+still pending). What was checked, and the known limits, is in
+[docs/platform-compat.md](docs/platform-compat.md).
 
 ```bash
 gemini extensions install https://github.com/suportly/ai-augmented-developer
@@ -139,6 +153,9 @@ Fetch and follow instructions from https://raw.githubusercontent.com/suportly/ai
 
 **Detailed docs:** [docs/README.opencode.md](docs/README.opencode.md)
 
+Which agent version each target was checked against is recorded in
+[docs/platform-compat.md](docs/platform-compat.md).
+
 ### Verify Installation
 
 Start a new session in your chosen platform and ask for something that should trigger a skill (for example, "help me plan this feature" or "let's debug this issue"). The agent should automatically invoke the relevant skill.
@@ -149,7 +166,7 @@ Start a new session in your chosen platform and ask for something that should tr
 root — the cross-tool convention that Claude Code, Cursor, Codex, and
 OpenCode all read natively (Gemini CLI keeps its own `GEMINI.md`, also
 generated as a thin wrapper). `CLAUDE.md`/`GEMINI.md` become ~3-line
-pointers instead of duplicating generated content, so the five
+pointers instead of duplicating generated content, so the six
 platforms can no longer silently diverge. Any manual content you
 already had in those files is preserved and merged into `AGENTS.md`'s
 migration block the first time `aiadev sync` runs against it (a

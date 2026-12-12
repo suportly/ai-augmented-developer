@@ -131,3 +131,55 @@ def test_opencode_row_shows_the_corrected_result_not_a_failure() -> None:
 def test_known_limitations_has_no_pending_decision() -> None:
     text = DOC.read_text(encoding="utf-8")
     assert "decisão pendente" not in text.lower()
+
+
+# --- README and OpenCode guide (task T010) ---------------------------------
+
+README = REPO_ROOT / "README.md"
+OPENCODE_GUIDE = REPO_ROOT / "docs" / "README.opencode.md"
+
+
+def test_readme_lists_antigravity_among_the_platform_values() -> None:
+    text = README.read_text(encoding="utf-8")
+    assert re.search(r"--platform antigravity", text)
+    assert re.search(r"#\s+.*\bopencode, gemini, antigravity\b", text)
+
+
+def test_readme_no_longer_says_five_platforms() -> None:
+    text = README.read_text(encoding="utf-8")
+    assert "All five" not in text
+    assert "five\nplatforms" not in text and "five platforms" not in text
+    assert "All six" in text
+    assert re.search(r"\bsix\s+platforms\b", text)
+
+
+def test_readme_describes_gemini_cli_as_kept_for_those_who_still_use_it() -> None:
+    text = README.read_text(encoding="utf-8")
+    section = text.split("### Gemini CLI", 1)[1].split("\n### ", 1)[0]
+    assert "still use" in section
+    assert "Antigravity CLI" in section
+    assert "not migrated" in section
+
+
+def test_readme_cites_grok_build_next_to_cursor() -> None:
+    text = README.read_text(encoding="utf-8")
+    assert re.search(r"Cursor[^\n]{0,80}Grok Build", text)
+
+
+def test_readme_links_to_the_compatibility_registry() -> None:
+    text = README.read_text(encoding="utf-8")
+    assert "docs/platform-compat.md" in text
+
+
+def test_opencode_guide_cites_the_checked_version_and_command_form() -> None:
+    text = OPENCODE_GUIDE.read_text(encoding="utf-8")
+    assert "1.18.30" in text
+    assert "/aia/<name>" in text
+    assert "/aia:<name>" not in text.replace("not `/aia:<name>`", "")
+
+
+def test_opencode_guide_states_the_rules_limitation_and_agents_without_tools() -> None:
+    text = OPENCODE_GUIDE.read_text(encoding="utf-8")
+    assert ".opencode/rules/" in text
+    assert "instructions" in text and "opencode.json" in text
+    assert "without the `tools`" in text

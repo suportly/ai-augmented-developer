@@ -190,7 +190,7 @@
 
 ### T010 — README e guia do OpenCode com o que foi conferido
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T009
 - **Files:**
   - modify: `README.md`
