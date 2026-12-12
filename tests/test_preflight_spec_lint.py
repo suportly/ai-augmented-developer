@@ -5,6 +5,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -302,3 +303,77 @@ def test_article_names_the_plan_lint_aborts_of_preflight_tasks() -> None:
     assert "Technical context" in section
     assert "English titles" in section
     assert "AIADEV_PREFLIGHT=warn" in section
+
+
+# --- T030: team.toml qualifier override and time budget through check("plan") --
+
+
+def _add_criteria(spec: Path, *sentences: str) -> None:
+    """Insert one bullet per sentence right under the Success criteria anchor."""
+    lines = spec.read_text(encoding="utf-8").splitlines()
+    at = next(i for i, ln in enumerate(lines) if "<!-- section: Success criteria -->" in ln)
+    lines[at + 1 : at + 1] = [f"- {sentence}" for sentence in sentences]
+    spec.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _vague_notes(issues) -> list[str]:
+    return [i.message for i in issues if "vague qualifier" in i.message]
+
+
+def test_team_override_replaces_the_language_list_through_plan(tmp_path: Path) -> None:
+    directory = feature(tmp_path)
+    _add_criteria(
+        directory / "spec.md", "O sistema deve ser rápido.", "O sistema deve ser turbinado."
+    )
+
+    # Control: with no override the default pt-BR list flags "rápido" and not "turbinado".
+    control = run("plan", directory)
+    before = _vague_notes(control)
+    assert any("rápido" in m for m in before)
+    assert not any("turbinado" in m for m in before)
+
+    # The override replaces the whole pt-BR list, so the result flips both ways.
+    config = tmp_path / "_aiadev"
+    config.mkdir()
+    (config / "team.toml").write_text(
+        '[lint.vague_qualifiers]\npt-BR = ["turbinado"]\n', encoding="utf-8"
+    )
+    issues = run("plan", directory)
+    after = _vague_notes(issues)
+    assert any("turbinado" in m for m in after)
+    assert not any("rápido" in m for m in after)
+    # A warning, never an abort, and no "skipped" note replaces it.
+    assert not any(i.would_abort for i in issues if "vague qualifier" in i.message)
+    assert messages(issues, abort=True) == messages(control, abort=True)
+    assert not any("skipped" in i.message for i in issues)
+
+
+def test_plan_on_a_300_line_spec_finishes_under_one_second(tmp_path: Path) -> None:
+    directory = feature(tmp_path)
+    spec = directory / "spec.md"
+    stories = []
+    for n in range(7, 27):
+        stories.append(
+            f"### Story {n} — Cenário {n} (P2)\n\n"
+            f"Como usuário, quero o item {n}.\n\n"
+            "**Acceptance scenarios** (≥ 3 per story):\n\n"
+            + "\n".join(
+                f"{i}. Given um estado {n}.{i}, When uma ação {n}.{i}, Then um resultado {n}.{i}."
+                for i in (1, 2, 3)
+            )
+            + "\n"
+        )
+    text = spec.read_text(encoding="utf-8")
+    anchor = "<!-- section: Clarifications -->"
+    spec.write_text(text.replace(anchor, "\n".join(stories) + "\n" + anchor, 1), encoding="utf-8")
+    lines = spec.read_text(encoding="utf-8").count("\n") + 1
+    assert lines >= 300
+
+    best = float("inf")
+    for _ in range(3):
+        started = time.perf_counter()
+        issues = run("plan", directory)
+        best = min(best, time.perf_counter() - started)
+    # A real, full pass: the spec is valid (no abort) and the lint did run on it.
+    assert messages(issues, abort=True) == []
+    assert best < 1.0, f"preflight plan took {best:.3f}s on {lines} lines"

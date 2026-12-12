@@ -483,7 +483,7 @@
 
 ### T030 — Asserts que faltavam nos cenários
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T028
 - **Files:**
   - test: `tests/test_preflight_spec_lint.py`
