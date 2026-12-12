@@ -109,6 +109,106 @@ ser confirmado em modo headless nesta máquina, porque nem o arquivo de
 controle entrou. A conferência do arquivo de instruções precisa de uma sessão
 interativa.
 
+Manifesto do plugin (cl-9, task T027). O Claude Code 2.1.346 rejeitava o
+manifesto `.claude-plugin/plugin.json` da época, que trazia
+`"agents": "./agents/"`, com a mensagem "must end with .md": ele espera uma
+lista de arquivos `.md`, e não um diretório. Por isso recusava carregar o
+plugin e rodar a suíte de evals. A derivação do manifesto
+(`src/aiadev/manifests.py`) agora grava a lista dos arquivos de agent, sem o
+`agents/README.md`:
+
+```json
+"agents": [
+  "./agents/code-reviewer.md",
+  "./agents/implementer.md",
+  "./agents/plan-document-reviewer.md",
+  "./agents/spec-document-reviewer.md"
+]
+```
+
+O manifesto do Cursor não mudou: o defeito não foi demonstrado nele.
+
+O comando local `claude plugin validate .`, rodado na raiz do repositório em
+2026-12-12 com o Claude Code 2.1.346 (sai com código 0), mostra os quatro
+agents e passa com avisos. O caminho do repositório está trocado por
+`<repo>`. Os avisos abaixo já existiam e não são tratados nesta spec: o
+`CLAUDE.md` na raiz do plugin, o `agents/README.md` sem frontmatter e a falta
+de ícone.
+
+```text
+Validating marketplace manifest: <repo>/.claude-plugin/marketplace.json
+
+Validating plugin: <repo>/CLAUDE.md
+
+⚠ Found 1 warning:
+
+  ❯ root: CLAUDE.md at the plugin root is not loaded as project context. To ship context with your plugin, use a skill (skills/<name>/SKILL.md) instead.
+
+Validating agent: <repo>/agents/README.md
+
+⚠ Found 1 warning:
+
+  ❯ frontmatter: No frontmatter block found. Add YAML frontmatter between --- delimiters at the top of the file to set description and other metadata.
+
+Provides:
+
+  ❯ skills: ai-augmented-developer:analyze
+  ❯ skills: ai-augmented-developer:checklist
+  ❯ skills: ai-augmented-developer:clarify
+  ❯ skills: ai-augmented-developer:constitution
+  ❯ skills: ai-augmented-developer:design
+  ❯ skills: ai-augmented-developer:find-skills
+  ❯ skills: ai-augmented-developer:finishing-a-branch
+  ❯ skills: ai-augmented-developer:implement
+  ❯ skills: ai-augmented-developer:plan
+  ❯ skills: ai-augmented-developer:product
+  ❯ skills: ai-augmented-developer:requesting-code-review
+  ❯ skills: ai-augmented-developer:specify
+  ❯ skills: ai-augmented-developer:systematic-debugging
+  ❯ skills: ai-augmented-developer:task-context
+  ❯ skills: ai-augmented-developer:tasks
+  ❯ skills: ai-augmented-developer:test-driven-development
+  ❯ commands: ai-augmented-developer:analyze
+  ❯ commands: ai-augmented-developer:checklist
+  ❯ commands: ai-augmented-developer:clarify
+  ❯ commands: ai-augmented-developer:constitution
+  ❯ commands: ai-augmented-developer:design
+  ❯ commands: ai-augmented-developer:finishing-a-branch
+  ❯ commands: ai-augmented-developer:implement
+  ❯ commands: ai-augmented-developer:lang
+  ❯ commands: ai-augmented-developer:plan
+  ❯ commands: ai-augmented-developer:product
+  ❯ commands: ai-augmented-developer:requesting-code-review
+  ❯ commands: ai-augmented-developer:specify
+  ❯ commands: ai-augmented-developer:sync
+  ❯ commands: ai-augmented-developer:systematic-debugging
+  ❯ commands: ai-augmented-developer:tasks
+  ❯ commands: ai-augmented-developer:test-driven-development
+  ❯ agents: ai-augmented-developer:code-reviewer
+  ❯ agents: ai-augmented-developer:implementer
+  ❯ agents: ai-augmented-developer:plan-document-reviewer
+  ❯ agents: ai-augmented-developer:spec-document-reviewer
+
+Hosts not read for: skills (16), commands (16)
+
+Plugin directory checks for <repo>. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+⚠ Found 1 plugin directory warning:
+
+  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.
+    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.
+
+About these checks:
+
+  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.
+
+These plugin directory checks do not change the result below.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+✔ Validation passed with warnings
+```
+
 ### Codex
 
 O Codex não está instalado nesta máquina (`which codex` não acha o

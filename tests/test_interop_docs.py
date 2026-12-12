@@ -59,3 +59,12 @@ def test_agent_skills_interop_doc_exists_and_covers_key_topics() -> None:
 def test_readme_mentions_agents_md() -> None:
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "AGENTS.md" in readme
+
+
+def test_interop_doc_per_platform_table_has_the_antigravity_row() -> None:
+    # Spec 0038, ADR-3: rules are rewritten to the Antigravity frontmatter.
+    doc = (REPO_ROOT / "docs" / "agent-skills-interop.md").read_text(encoding="utf-8")
+    section = doc.split("### Per-platform propagation", 1)[1].split("\n## ", 1)[0]
+    row = next(line for line in section.splitlines() if line.startswith("| Antigravity"))
+    assert "trigger: glob" in row and "globs" in row
+    assert "trigger: always_on" in row

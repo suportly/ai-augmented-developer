@@ -266,3 +266,42 @@ def test_customization_documents_the_vague_qualifiers_override() -> None:
     lower = text.lower()
     assert "replaced whole" in lower or "replaces the language's list" in lower
     assert "empty list" in lower
+
+
+# --- plugin manifest fix and validator evidence (task T029) -----------------
+
+
+def _claude_code_section() -> str:
+    text = DOC.read_text(encoding="utf-8")
+    return text.split("### Claude Code", 1)[1].split("\n### ", 1)[0]
+
+
+def test_claude_code_section_records_the_plugin_manifest_fix() -> None:
+    # cl-9: 2.1.346 rejected `"agents": "./agents/"`; the manifest lists the files.
+    section = _claude_code_section()
+    assert '"agents": "./agents/"' in section
+    assert "must end with .md" in section
+    assert "cl-9" in section
+    assert "./agents/implementer.md" in section
+
+
+def test_claude_code_section_shows_the_validator_command_and_its_output() -> None:
+    section = _claude_code_section()
+    assert "claude plugin validate ." in section
+    assert "Validation passed with warnings" in section
+    assert "agents: ai-augmented-developer:implementer" in section
+    assert "<repo>" in section
+
+
+def test_compat_doc_has_no_local_path_or_personal_data() -> None:
+    text = DOC.read_text(encoding="utf-8")
+    for needle in ("/Users/", "/home/", "alairjt", "@gmail.com"):
+        assert needle not in text, needle
+
+
+def test_known_limitations_say_antigravity_installs_no_commands() -> None:
+    # Story 1, scenario 8.
+    text = DOC.read_text(encoding="utf-8")
+    section = " ".join(text.split("## Limitações conhecidas", 1)[1].split("\n## ", 1)[0].split())
+    assert "Antigravity: não há diretório de comandos" in section
+    assert "comandos não são instalados" in section

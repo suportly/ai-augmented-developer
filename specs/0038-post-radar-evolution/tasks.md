@@ -465,7 +465,7 @@
 
 ### T029 — Documentação que faltava e evidência do validador
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T028
 - **Files:**
   - modify: `docs/articles/preflight.md`

@@ -265,3 +265,40 @@ def test_import_order_has_no_cycle(code: str) -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT
     )
     assert done.returncode == 0, done.stderr
+
+
+# --- docs/articles/preflight.md (task T029) ----------------------------------
+
+ARTICLE = ROOT / "docs" / "articles" / "preflight.md"
+
+
+def _article_checks() -> str:
+    text = ARTICLE.read_text(encoding="utf-8")
+    return text.split("## What it checks", 1)[1].split("\n## ", 1)[0]
+
+
+def test_article_names_the_spec_lint_aborts_of_preflight_plan() -> None:
+    section = " ".join(_article_checks().split())
+    assert "preflight plan" in section
+    assert "template text" in section
+    assert "fewer than 3" in section
+    assert "Given" in section and "When" in section and "Then" in section
+
+
+def test_article_names_the_vague_qualifier_warning_and_its_override() -> None:
+    section = " ".join(_article_checks().split())
+    assert "vague qualifier" in section
+    assert "templates/lint/vague-qualifiers.toml" in section
+    assert "[lint.vague_qualifiers]" in section
+    assert "_aiadev/team.toml" in section
+    assert "does not abort" in section
+
+
+def test_article_names_the_plan_lint_aborts_of_preflight_tasks() -> None:
+    section = " ".join(_article_checks().split())
+    assert "preflight tasks" in section
+    assert "Constitution Check" in section
+    assert "Status" in section
+    assert "Technical context" in section
+    assert "English titles" in section
+    assert "AIADEV_PREFLIGHT=warn" in section
