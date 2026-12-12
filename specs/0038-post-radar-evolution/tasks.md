@@ -236,7 +236,7 @@
 
 ### T013 — Lint de stories e cenários
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T012
 - **Files:**
   - modify: `src/aiadev/spec_lint.py`

@@ -227,3 +227,224 @@ def test_numbered_marker_alone_counts_as_empty() -> None:
     spec = "<!-- section: Problem -->\n## Problem\n\n1.\n"
     issues = spec_lint.check_required_sections(spec)
     assert any("Problem" in i.message and i.would_abort for i in issues)
+
+
+# --- T013: stories and scenarios (ADR-9) -------------------------------------
+
+LABEL = "**Acceptance scenarios** (≥ 3 per story):"
+VALID = "Given a state, When an action, Then a result."
+
+
+def _story(n: int, scenarios: list[str], label: str | None = LABEL) -> str:
+    parts = [f"### Story {n} — Title {n} (P1)\n", f"As a user, I want {n}.\n"]
+    if label is not None:
+        parts.append(label + "\n")
+    parts.extend(f"{i}. {text}" for i, text in enumerate(scenarios, 1))
+    return "\n".join(parts) + "\n"
+
+
+def _stories_spec(*stories: str) -> str:
+    return _spec({"User stories": "\n".join(stories)})
+
+
+def _story_items(*stories: str) -> list[str]:
+    return _aborting(spec_lint.check_stories_and_scenarios(_stories_spec(*stories)))
+
+
+def test_three_valid_scenarios_yield_no_item() -> None:
+    assert spec_lint.check_stories_and_scenarios(_stories_spec(_story(1, [VALID] * 3))) == []
+
+
+def test_two_scenarios_abort_and_name_the_story() -> None:
+    items = spec_lint.check_stories_and_scenarios(
+        _stories_spec(_story(1, [VALID] * 3), _story(2, [VALID] * 2))
+    )
+    assert len(items) == 1
+    assert items[0].would_abort is True
+    assert "Story 2" in items[0].message
+    assert "Story 1" not in items[0].message
+
+
+def test_story_without_scenarios_label_counts_zero() -> None:
+    items = _story_items(_story(1, [VALID] * 3, label=None))
+    assert len(items) == 1 and "Story 1" in items[0]
+
+
+@pytest.mark.parametrize(
+    ("scenario", "missing"),
+    [
+        ("When an action, Then a result.", "Given"),
+        ("Given a state, Then a result.", "When"),
+        ("Given a state, When an action.", "Then"),
+    ],
+)
+def test_scenario_missing_a_clause_names_story_and_number(scenario: str, missing: str) -> None:
+    items = _story_items(_story(3, [VALID, scenario, VALID]))
+    assert len(items) == 1
+    assert "Story 3" in items[0] and "scenario 2" in items[0]
+    assert missing in items[0]
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "Then a result, When an action, Given a state.",
+        "When an action, Given a state, Then a result.",
+        "Given a state, Then a result, When an action.",
+    ],
+)
+def test_scenario_out_of_order_names_story_and_number(scenario: str) -> None:
+    items = _story_items(_story(2, [VALID, VALID, scenario]))
+    assert len(items) == 1
+    assert "Story 2" in items[0] and "scenario 3" in items[0]
+    assert "order" in items[0]
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "Dado um estado, Quando uma ação, Então um resultado.",
+        "dado um estado, quando uma ação, então um resultado.",
+        "GIVEN a state, WHEN an action, THEN a result.",
+        "given a state, when an action, then a result.",
+        "Dado um estado, When an action, Então um resultado.",
+        "Given a state, When an action, Then a result, And more, E ainda.",
+    ],
+)
+def test_accepted_spellings(scenario: str) -> None:
+    assert _story_items(_story(1, [scenario] * 3)) == []
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "Given a state, Whenever it changes, Then a result.",
+        "Given a state, When an action, Thence a result.",
+        "Dados um estado, Quando uma ação, Então um resultado.",
+        "Given a state, Quandoquer, Then a result.",
+    ],
+)
+def test_clauses_match_whole_words_only(scenario: str) -> None:
+    items = _story_items(_story(1, [VALID, VALID, scenario]))
+    assert len(items) == 1 and "scenario 3" in items[0]
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "**Acceptance scenarios** (≥ 3 per story):",
+        "**Acceptance scenarios** (Given / When / Then, ≥ 3 per story):",
+        "**Acceptance scenarios:**",
+        "**Acceptance scenarios**:",
+        "**Acceptance scenarios**",
+        "Acceptance scenarios (≥ 3 per story)",
+        "#### Acceptance scenarios",
+        "#### Acceptance scenarios (≥ 3 per story)",
+        "**Cenários de aceite** (≥ 3 por story):",
+        "**Cenários de aceitação:**",
+    ],
+)
+def test_label_variants_are_recognised(label: str) -> None:
+    assert _story_items(_story(1, [VALID] * 2, label=label))  # 2 scenarios: found, too few
+    assert _story_items(_story(1, [VALID] * 3, label=label)) == []
+
+
+def test_scenario_may_span_lines_and_sub_bullets() -> None:
+    body = (
+        "### Story 1 — Multi (P1)\n\n"
+        f"{LABEL}\n\n"
+        "1. Given a state\n"
+        "   that takes two lines,\n"
+        "   When an action happens,\n"
+        "   Then a result follows.\n"
+        "2. Given a state,\n"
+        "   - When an action happens,\n"
+        "   - Then a result follows.\n"
+        "   - And another thing.\n"
+        "3. Given a state\n"
+        "\n"
+        "   When an action happens after a blank line\n"
+        "   Then a result follows.\n"
+    )
+    assert _story_items(body) == []
+
+
+def test_numbered_sub_items_are_not_extra_scenarios() -> None:
+    body = _story(1, [VALID, VALID]) + "   1. Given a, When b, Then c.\n"
+    items = _story_items(body)
+    assert len(items) == 1 and "Story 1" in items[0]
+
+
+def test_trailing_paragraph_is_not_part_of_the_last_scenario() -> None:
+    body = (
+        _story(1, [VALID, VALID, "Given a state, When an action."])
+        + "\nWhen reviewed, Then this note must not rescue scenario 3.\n"
+    )
+    items = _story_items(body)
+    assert len(items) == 1 and "scenario 3" in items[0] and "Then" in items[0]
+
+
+def test_text_after_the_list_does_not_become_a_scenario() -> None:
+    body = _story(1, [VALID] * 3) + "\nA nota final fala dos cenários 1 a 3.\n\n10. not a scenario\n"
+    assert _story_items(body) == []
+
+
+def test_each_story_is_judged_on_its_own_scenarios() -> None:
+    # Story 1 carries 3 valid scenarios; Story 2's label is missing; Story 3 is fine.
+    items = _story_items(
+        _story(1, [VALID] * 3), _story(2, [VALID] * 3, label=None), _story(3, [VALID] * 3)
+    )
+    assert len(items) == 1 and "Story 2" in items[0]
+
+
+def test_comments_inside_stories_are_ignored() -> None:
+    body = (
+        "### Story 1 — Title <!-- optional -->\n\n"
+        f"{LABEL}\n\n"
+        "1. Given a, <!-- When x --> Then c.\n"
+        "2. Given a, When b, Then c.\n"
+        "3. Given a, When b, Then c.\n"
+    )
+    items = _story_items(body)
+    assert len(items) == 1 and "scenario 1" in items[0] and "When" in items[0]
+
+
+def test_only_the_user_stories_section_is_linted() -> None:
+    spec = _spec(
+        {
+            "Problem": _story(1, [VALID]),
+            "Success criteria": "1. nothing at all",
+            "User stories": _story(1, [VALID] * 3),
+        }
+    )
+    assert spec_lint.check_stories_and_scenarios(spec) == []
+
+
+def test_stories_after_the_section_ends_are_not_linted() -> None:
+    spec = _spec({"User stories": _story(1, [VALID] * 3), "Clarifications": _story(2, [VALID])})
+    assert spec_lint.check_stories_and_scenarios(spec) == []
+
+
+def test_missing_user_stories_section_is_not_this_rules_business() -> None:
+    spec = "<!-- section: Problem -->\n## Problem\n\nSomething.\n"
+    assert spec_lint.check_stories_and_scenarios(spec) == []
+    assert spec_lint.check_stories_and_scenarios(_spec({"User stories": ""})) == []
+    assert spec_lint.check_stories_and_scenarios(_spec({"User stories": "No headings."})) == []
+
+
+def test_lint_spec_includes_the_stories_rule() -> None:
+    items = spec_lint.lint_spec(_stories_spec(_story(2, [VALID] * 2)), _template())
+    assert any(i.would_abort and "Story 2" in i.message for i in items)
+
+
+@pytest.mark.parametrize("slug", SLUGS)
+def test_frozen_fixtures_have_no_abort_from_any_rule(slug: str) -> None:
+    text = (FIXTURES / slug / "spec.md").read_text(encoding="utf-8")
+    items = spec_lint.lint_spec(text, _template())
+    assert [i.message for i in items if i.would_abort] == []
+
+
+def test_fixtures_actually_contain_stories_the_rule_reads() -> None:
+    for slug in SLUGS:
+        text = (FIXTURES / slug / "spec.md").read_text(encoding="utf-8")
+        assert spec_lint.story_scenarios(text), slug
