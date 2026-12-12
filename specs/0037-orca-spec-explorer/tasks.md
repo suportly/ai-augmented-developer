@@ -523,7 +523,7 @@
 
 ### T032 — Seção de release no `RELEASING.md`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T031
 - **Files:**
   - modify: `docs/RELEASING.md`

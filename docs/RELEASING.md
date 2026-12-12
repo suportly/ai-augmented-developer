@@ -12,6 +12,11 @@ and the npm package `@aiadev/smart-mcp-proxy`
 (`.github/workflows/smart-mcp-proxy.yml`, npm registry, `NPM_TOKEN` secret;
 see [npm: smart-mcp-proxy](#npm-smart-mcp-proxy) at the end).
 
+The Orca plugin (`orca-plugin/`) is the exception: no workflow publishes it.
+It is distributed through `orca-catalog.json` and released by hand, in two
+commits (see [Releasing the Orca plugin](#releasing-the-orca-plugin) at the
+end).
+
 This document covers the **one-time setup** (per-maintainer), the
 **routine release flow** (every release), and the most common
 **failure modes**.
@@ -245,3 +250,116 @@ token, missing scope) can simply be re-run from the Actions tab or by pushing
 `main` again. If a tag was pushed by hand before the publish succeeded,
 delete it (`git push origin :refs/tags/smart-mcp-proxy-v<version>`) or push
 the tag again to take the manual re-cut path.
+
+## Releasing the Orca plugin
+
+The Orca plugin `suportly.aiadev-spec-explorer` (`orca-plugin/`, spec 0037)
+is not uploaded anywhere. Orca reads `orca-catalog.json` at the root of this
+repository (`source.ref: "main"`, `source.path: "orca-plugin"`) and installs
+the release pinned in the entry's `releases`. A release is therefore an
+entry in that file, not a package.
+
+### What was measured, and what was not
+
+- `orca plugin validate .` at the repository root exits 2 with exactly one
+  complaint, `plugins[0]: releases: is required` (Orca 1.4.305, spec 0037
+  task T030; `orca-plugin/test/unit/catalog.spec.ts` asserts it). Orca
+  requires at least one pinned release per plugin.
+- `orca plugin release-entry <dir>` (read from its `--help`) validates the
+  plugin like `orca plugin validate`, hashes the files of the **committed
+  `HEAD`**, not the working tree, and prints the `releases` entry to paste
+  into `orca-catalog.json` (plus `source.path` when the plugin is a
+  subdirectory). It is offline and read-only. It fails with exit 2
+  (`plugin_invalid`) when the folder is invalid and with `invalid_argument`
+  when the folder is not committed in a Git repository or `HEAD` has no
+  installable release. Uncommitted changes are left out, with a note.
+- Not exercised yet: a real run of `release-entry`, installing from the
+  catalog in Orca, and whether CI notices an entry that is out of date with
+  the content of `orca-plugin/`. The CI catalog check only validates the
+  format.
+
+### Rules
+
+- **The entry pins a full 40-character commit, never a tag or branch.** Paste
+  the output of the command; do not write the commit or the `contentHash` by
+  hand.
+- The commit has to be already on `main` (the catalog's `ref`) when the entry
+  is generated. This is inferred, not read from `--help`: spec 0037 task T030
+  concluded it, and `release-entry` being offline and local-Git-only fits it
+  (it hashes the committed `HEAD`). With a squash merge the feature-branch
+  commit does not exist on `main`, so generate the entry after the merge.
+- The hash only exists after the plugin commit does, so the entry cannot be
+  part of the same commit as the plugin change. A later commit updates the
+  catalog entry.
+- Until that later commit lands, `orca-catalog.json` on `main` is invalid for
+  Orca (`plugins[0]: releases: is required`). Say so in the PR that first
+  merges the catalog, and do not leave `main` in that state longer than
+  needed. Until the entry exists, the catalog step of
+  `.github/workflows/orca-plugin.yml` is informational
+  (`continue-on-error: true`); it does not gate the merge.
+
+### Routine release
+
+1. On a feature branch, bump `version` in `orca-plugin/orca-plugin.json`
+   (keep `orca-plugin/package.json` equal) and move the
+   `orca-plugin/CHANGELOG.md` `[Unreleased]` entries to a `## [X.Y.Z]`
+   block. For the first release, also replace the "no release yet" notes in
+   `orca-plugin/README.md` and `orca-plugin/CHANGELOG.md` with the version,
+   and describe only the install route that was actually exercised in Orca.
+   Everything under `orca-plugin/` that ships must be in this PR, before the
+   tag. Open a PR, get review, merge to `main`.
+2. Tag the merge commit on `main` and push the tag:
+
+   ```bash
+   git checkout main && git pull
+   git tag -a orca-plugin-v<version> -m "Orca plugin <version> — <one line summary>"
+   git push origin orca-plugin-v<version>
+   ```
+
+3. From a clean checkout of that commit, generate the entry (do not run it
+   from a branch whose `HEAD` is not on `main`):
+
+   ```bash
+   orca plugin release-entry orca-plugin
+   ```
+
+4. Paste the printed entry into `plugins[0].releases` of
+   `orca-catalog.json` and commit it on its own, as the later commit that
+   updates the catalog entry. The commit changes only `orca-catalog.json`,
+   outside `source.path`. Open a PR.
+5. On the branch of that PR, **before merging**, check the result at the
+   repository root:
+
+   ```bash
+   orca plugin validate .
+   ```
+
+   It must exit 0 with no complaints. If it does not, fix the entry; do not
+   move the tag. Merge only after it passes.
+
+To ship any change under `orca-plugin/` to users, repeat the routine with a
+new version, a new tag and a new entry: the pinned release does not follow
+`main`. Edits to tests or CI that are not meant to reach users (the checklist
+below) do not need a release, because the pinned commit stays what it is.
+
+### First release only: switch the catalog gate on
+
+The first entry also ends the "invalid catalog" period. Do this in a
+follow-up PR **after** the step 4 PR is merged (before that, the gate would
+fail). It touches `.github/` and the specs under `orca-plugin/test/`, not what
+the release installs:
+
+- [ ] In `.github/workflows/orca-plugin.yml`, remove `continue-on-error: true`
+  from the step "Validate the catalog root" and update the comment above it.
+- [ ] In `orca-plugin/test/unit/ciWorkflow.spec.ts`, invert the assertion that
+  today expects `continue-on-error` on that step.
+- [ ] In `orca-plugin/test/unit/catalog.spec.ts`, change the last test to
+  expect `orca plugin validate .` to exit 0 with an empty list of complaints
+  (today it expects exit 2 and the single `releases` complaint).
+- [ ] Update `orca-plugin/test/unit/releasing.spec.ts`, which asserts the
+  text of this section and that the catalog step still has
+  `continue-on-error`.
+
+If the maintainers decide not to publish a release yet, leave the checklist
+undone: the catalog gate stays informational and `main` stays invalid for
+Orca, as described above.
