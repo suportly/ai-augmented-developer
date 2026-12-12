@@ -26,7 +26,7 @@ The plugin runs as a trusted worker: a Node process that runs as your user and r
 - `workspace:read`: to list the worktrees of the focused project and read which one is in focus (the workspace context).
 - `workspace:write`: because Orca requires it for opening a file in the editor and for showing the worktree you clicked. Orca's approval prompt describes this access much more broadly, as "Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands". The plugin only calls Orca's open-workspace and open-file-in-editor methods; it does not rename or hide anything, focus a terminal or run a command, but the permission itself would allow it.
 
-It uses no network and never writes to your repository. It does not send anything to a terminal or launch agents. It does not log the content of your specs.
+It uses no network and never writes to your repository. It does not send anything to a terminal or launch agents. It does not log the content of your specs. The one piece of spec text that is not a log line is the value of a `**Status:**` line the parser could not read: it travels in the data sent to the panel and is shown there (cut at 120 characters) as `unknown status (...)`, on your machine only.
 
 ## Limitations
 
@@ -34,7 +34,9 @@ It uses no network and never writes to your repository. It does not send anythin
 - Read-only: the panel does not edit specs or run skills.
 - Opening a file does not jump to a line: Orca's editor API takes only a path.
 - Windows is not tested; it was developed and measured on macOS. Path handling on Windows and file watching on Linux are unverified.
-- A spec whose `**Status:**` value is outside the known vocabulary (`draft`, `in review`, `approved`, `implemented`, `pr open`, `merged`) is shown with the status `unknown`. A known value followed by an HTML comment or by a suffix after ` — `, ` - ` or ` (` (for example `PR Open — #34`) counts as that value. This follows the VS Code extension on purpose, so both clients agree.
+- A spec whose `**Status:**` value is outside the known vocabulary (`draft`, `in review`, `approved`, `implemented`, `pr open`, `merged`) is shown with the status `unknown`. A known value followed by an HTML comment or by a suffix after ` — `, ` - ` or ` (` (for example `PR Open — #34`) counts as that value. This follows the VS Code extension's parser on purpose, but the two clients agree only once the extension is released with the same fix: it is still under Unreleased in the extension changelog, so until then the extension published today shows `Unknown` for these values where this plugin shows the status.
+- Specs are read from files you may not have written, so the reader is bounded: a file over 512 KiB is not read (the spec is listed as unknown, with the reason), and a line over 4096 characters is ignored by the parsers instead of being cut, so a task on such a line is not counted and a `**Status:**` line that long reads as `unknown`. The panel also keeps the tree under Orca's limits (item count and size of the data, 400 KiB here) by cutting the tail of each worktree, which ends in a note such as `… 12 more specs not shown`. Not covered: with more than about 950 worktrees the worktree rows alone exceed Orca's limit, and the number of specs read per worktree has no cap (only what is drawn is cut).
+- The panel is about 258 px wide (see `specs/0037-orca-spec-explorer/evidence/panel.png`, taken on Orca 1.4.305), and Orca cuts text that does not fit: for specs with tasks the title and the tail of the description are cut, and the status, which comes last in the description, is the part most often lost. The capture predates the status parsing fix, so it still shows `unknown` for many specs.
 
 ## Side effect to know about
 

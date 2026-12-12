@@ -95,6 +95,26 @@ describe("orca-plugin README", () => {
     expect(flat).to.match(/`\*\*Status:\*\*`[^.]*`unknown`/);
   });
 
+  it("says the clients agree on Status only after the extension is released with the fix, and that the panel cuts text", () => {
+    expect(flat).to.match(/agree only once the extension is released/i);
+    expect(flat).to.match(/258 px/);
+    expect(flat).to.match(/title and the tail of the description are cut/i);
+    expect(flat).to.not.match(/so both clients agree/i);
+  });
+
+  it("says plainly that a status the parser could not read reaches the panel but never the logs", () => {
+    expect(flat).to.match(/does not log the content of your specs/i);
+    expect(flat).to.match(/cut at 120 characters/i);
+  });
+
+  it("states the read bounds and what they do not cover", () => {
+    expect(flat).to.match(/over 512 KiB is not read/i);
+    expect(flat).to.match(/over 4096 characters is ignored by the parsers instead of being cut/i);
+    expect(flat).to.match(/more than about 950 worktrees/i);
+    expect(flat).to.match(/no cap/i);
+    expect(flat).to.not.match(/5 MiB/);
+  });
+
   it("describes the focus side effect as observed on a real Orca, with what the evidence does not show", () => {
     expect(flat).to.match(/not the focused (one|worktree)/i);
     expect(flat).to.match(/asks Orca to show that worktree/i);

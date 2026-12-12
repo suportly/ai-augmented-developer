@@ -137,6 +137,7 @@
 
 - **Status:** done
 - **Depends on:** T007
+- **Nota (revisão do code review, 2026-12-12):** o teto de leitura de arquivo era 5 MiB e caiu para **512 KiB** (`MAX_FILE_BYTES` em `nodeFileSystem.ts`; o maior `.md` de `specs/` neste repositório tem 63 KB); um arquivo acima disso é recusado como antes e a spec aparece desconhecida, com o motivo. A Note herdada da T011 foi atualizada. Ver a T036.
 - **Files:**
   - create: `orca-plugin/src/specs/nodeFileSystem.ts`
   - test: `orca-plugin/test/unit/nodeFileSystem.spec.ts`
@@ -191,7 +192,7 @@
   - [ ] No other existing test regresses.
   - [x] Commit message: `feat(orca-plugin): T011 snapshot por worktree`.
 - **Notes:** Herdado da revisão da T010: `title`, `parseError` e `branch` não têm teto de tamanho e vêm de uma linha do arquivo do usuário; um `title` de 1 MB estoura o limite de 1 MiB da resposta `specs.list` (provado por probe). Truncar a ~200–500 caracteres no `toSpecRow` ou no snapshot, com teste.
-  Herdado da revisão da T008: `NodeFileSystem` propaga erros (arquivo > 5 MiB, EACCES, symlink recusado); com `spec.md`/`tasks.md` ilegível, `buildSpecModels` rejeita a lista inteira, e um diretório de spec com chmod 000 faz o `findFiles` inteiro lançar. Para isolar o erro por spec, a T011 precisa tratar o erro do `findFiles` e/ou ler por spec, não só chamar `buildSpecModels` uma vez; incluir teste com `FileSystem` falso que lança.
+  Herdado da revisão da T008: `NodeFileSystem` propaga erros (arquivo acima do teto, que era 5 MiB e hoje é 512 KiB; ver a T008, EACCES, symlink recusado); com `spec.md`/`tasks.md` ilegível, `buildSpecModels` rejeita a lista inteira, e um diretório de spec com chmod 000 faz o `findFiles` inteiro lançar. Para isolar o erro por spec, a T011 precisa tratar o erro do `findFiles` e/ou ler por spec, não só chamar `buildSpecModels` uma vez; incluir teste com `FileSystem` falso que lança.
 
 ### T012 — Escopo: worktrees locais do projeto em foco
 
@@ -582,9 +583,28 @@
   - [ ] Minimum implementation makes the test pass: `orca plugin dev load orca-plugin` num projeto com pelo menos 2 worktrees; **a aprovação das capabilities (`--approve <fingerprint>`) é da pessoa, o implementer pede e não aprova sozinho**; gerar o PNG com `orca plugin shot` e salvar as saídas.
   - [ ] No other existing test regresses.
   - [x] Commit message: `docs(orca-plugin): T034 evidência do painel no Orca real`.
-- **Nota (revisão, 2026-12-12):** a caixa "Minimum implementation" fica `[ ]`: `evidence/panel.png` e `evidence/commands.txt` existem e `evidence.spec.ts` passa, mas a linha `latency-e2e:` mede só o lado do worker (salvar `tasks.md` até `specs.list` trazer novo `rev`, 492 ms no pior de 3, com ~200 ms de espera do CLI), não "até o painel mudar" como a Acceptance pede; o `post` e o redesenho não foram cronometrados, e o nome `latency-e2e` supera o medido (`evidence.spec.ts` só confere que há um número). `commands.txt` também não registra os 9 cenários do `orca plugin check` de hoje (só 5), nem `orca plugin test`. Além disso, o `open-nonfocused` está provado pela resposta e pela mudança de `current`, sem captura da aba.
+- **Nota (revisão, 2026-12-12):** a caixa "Minimum implementation" fica `[ ]`: `evidence/panel.png` e `evidence/commands.txt` existem e `evidence.spec.ts` passa, mas a linha `latency-e2e:` mede só o lado do worker (salvar `tasks.md` até `specs.list` trazer novo `rev`, 492 ms no pior de 3, com ~200 ms de espera do CLI), não "até o painel mudar" como a Acceptance pede; o `post` e o redesenho não foram cronometrados, e o nome `latency-e2e` supera o medido (`evidence.spec.ts` só confere que há um número). `commands.txt` também não registra os cenários do `orca plugin check` (9 na data desta nota, 10 hoje, com `huge long titles`; só 5 no arquivo), nem `orca plugin test`. Além disso, o `open-nonfocused` está provado pela resposta e pela mudança de `current`, sem captura da aba.
+- **Nota (revisão do code review, 2026-12-12):** `evidence/panel.png` e `evidence/commands.txt` são **anteriores** à correção do parser (T036): no PNG, 24 das 36 specs do repositório aparecem com `unknown` (por exemplo `0029` a `0024`), e a descrição de cada linha termina com o status no meio do corte do painel de ~258 px. Não foram regenerados nesta revisão; serão refeitos (PNG e saídas de `orca plugin dev load`, `check`, `test` e `shot`) se o foco permitir, e até lá a evidência descreve o painel de antes da T036.
 - **Notes (T015):** acrescentar a `commands.txt` o cenário "apagar `spec.md` depois da listagem e clicar": o painel deve mostrar o aviso de arquivo ausente e a lista deve atualizar.
 - **Notes:** Herdado do T003: com 2 worktrees reais, abrir um artefato de um worktree que NÃO está em foco e registrar em `commands.txt` o que o Orca faz (mostra o worktree, abre a aba, recusa); o ADR-5 da versão 2 do plano assume `workspace.open` antes de `editor.open` e é reaberto se o comportamento for outro. O repositório deste projeto tinha 1 worktree no Orca na T001, então esse passo exige criar um segundo worktree por decisão da pessoa.
+
+### T036 — Ler `**Status:**` com sufixo e comentário, e mostrar o status no painel (registro posterior)
+
+- **Status:** done
+- **Depends on:** T034
+- **Files:**
+  - modify: `vscode-extension/src/parser/spec.ts`, `vscode-extension/src/parser/types.ts`, `vscode-extension/src/views/specTreeProvider.ts`, `vscode-extension/CHANGELOG.md`
+  - modify (correção de arquivo hostil): `vscode-extension/src/parser/{tasks,clarifications}.ts`; create: `vscode-extension/src/parser/limits.ts`
+  - modify: `orca-plugin/src/vendor/parser/{spec,types,tasks,clarifications}.ts` e create `orca-plugin/src/vendor/parser/limits.ts` (cópias geradas por `sync-vendor.mjs`), `orca-plugin/src/panelModel.ts`, `orca-plugin/src/panelFixtures.ts`, `orca-plugin/src/panel.check.ts`, `orca-plugin/src/specs/nodeFileSystem.ts`, `orca-plugin/CHANGELOG.md`, `orca-plugin/README.md`
+  - test: `vscode-extension/test/unit/parser/{spec,tasks,clarifications}.spec.ts`, `vscode-extension/test/unit/types.spec.ts`, `vscode-extension/test/unit/views/specTreeProvider.spec.ts`, `orca-plugin/test/unit/panelModel.spec.ts`, `orca-plugin/test/unit/panelStates.spec.ts`, `orca-plugin/test/unit/panelCheck.spec.ts`, `orca-plugin/test/unit/nodeFileSystem.spec.ts`, `orca-plugin/test/unit/snapshotWorktree.spec.ts`, `orca-plugin/test/unit/workerLogs.spec.ts`
+- **Spec scenarios:** Story 1 scenario 4; Success criterion #1
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o parser lê `Draft <!-- ... -->` como `draft`, `PR Open — #34` como `pr open`, `Merged` como `merged`, e continua dando `unknown` para `Approved by legal` e `Drafting`; a descrição de cada spec no painel termina no status.
+  - [x] Minimum implementation makes the test pass: a regra de sufixo e comentário em `normaliseStatus`, o valor `merged`, e o status movido para o fim da descrição.
+  - [ ] No other existing test regresses.
+  - [x] Commit message: `fix(parser): status com sufixo/comentário e status no painel do Orca`.
+- **Notes:** tarefa **registrada depois do código** (Art. I): o commit `5cab852` foi feito antes de existir tarefa, emenda na spec ou ADR; a emenda de 2026-12-12 da spec e o ADR-12 do plano o descrevem. Motivo medido: 24 das 36 specs do repositório eram `unknown`. Toca a extensão VS Code (fora do plugin), então depende de um release dela para a paridade entre os dois clientes. A **correção de arquivo hostil** (abaixo) é uma segunda mudança da mesma tarefa, feita depois do `5cab852`: ver a Nota seguinte.
+- **Nota (correção do ReDoS e do orçamento de bytes, feita no código):** registrada sem hash de commit. (1) Os parsers da extensão e a cópia vendorizada ficaram sem regex quadrático: varredura linear em clarificações, `**Status:**`, título, caixa de tarefa e linha de tabela; `limits.ts` define `MAX_INTERPRETED_LINE = 4096`, e uma linha maior **não é interpretada** como chave, título, caixa, item de Status ou linha de tabela (é ignorada, não cortada); uma linha de `**Status:**` acima disso vira `unknown` com `Missing **Status:** header`, por decisão. (2) `MAX_FILE_BYTES` do worker: 512 KiB (era 5 MiB). (3) O `Tree` ganhou orçamento de bytes, `MAX_TREE_BYTES` = 400 KiB, medido como o Orca mede (512 KiB do parser em UTF-16, 640 KiB em UTF-8 no host), com a cena `huge long titles` no `orca plugin check`; o corte de `key` e `label` não parte mais pares substitutos. (4) **Não coberto:** acima de ~950 worktrees só as linhas de grupo estouram o limite do `Tree`; a leitura de specs por worktree não tem teto; um arquivo acima de 512 KiB deixa a spec ilegível; uma tarefa numa linha acima de 4096 unidades não é contada. Os tempos dos parsers (de 1 a 15 s para menos de 10 ms numa linha de 1 MB) vêm do changelog da extensão e não foram remedidos nesta revisão de texto. As caixas de vermelho seguem `[ ]`.
 
 ## Parallelization hints
 
