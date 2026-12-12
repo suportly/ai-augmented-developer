@@ -12,7 +12,41 @@
         "path": "orca-plugin"
       },
       "description": "Browse specs/NNNN-* pipeline state per worktree and open spec, plan and tasks.",
-      "categories": ["productivity"]
+      "categories": [
+        "productivity"
+      ],
+      "releases": [
+        {
+          "version": "0.1.0",
+          "commit": "f63860407d3f783ffa30e701f477a8ae6bf4bf1d",
+          "contentHash": "1958c7fabddb939ab6d0ad1cf35aa002ecd1a428e9d0a5fbef6f125fe8735d4d",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.259",
+          "name": "AI-Augmented Developer specs",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "Specs"
+            },
+            {
+              "kind": "events",
+              "name": "workspace.created"
+            },
+            {
+              "kind": "events",
+              "name": "workspace.removed"
+            },
+            {
+              "kind": "events",
+              "name": "workspace.changed"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write"
+          ]
+        }
+      ]
     }
   ]
 }
