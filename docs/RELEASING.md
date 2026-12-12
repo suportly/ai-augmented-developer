@@ -261,10 +261,12 @@ entry in that file, not a package.
 
 ### What was measured, and what was not
 
-- `orca plugin validate .` at the repository root exits 2 with exactly one
-  complaint, `plugins[0]: releases: is required` (Orca 1.4.305, spec 0037
-  task T030; `orca-plugin/test/unit/catalog.spec.ts` asserts it). Orca
-  requires at least one pinned release per plugin.
+- `orca plugin validate .` at the repository root exits 0 with no complaints
+  since the first release entry landed, and
+  `orca-plugin/test/unit/catalog.spec.ts` asserts it (plus the single pinned
+  0.1.0 release). Before it, the command exited 2 with exactly one complaint,
+  `plugins[0]: releases: is required` (Orca 1.4.305, spec 0037 task T030).
+  Orca requires at least one pinned release per plugin.
 - `orca plugin release-entry <dir>` (read from its `--help`) validates the
   plugin like `orca plugin validate`, hashes the files of the **committed
   `HEAD`**, not the working tree, and prints the `releases` entry to paste
@@ -273,10 +275,11 @@ entry in that file, not a package.
   (`plugin_invalid`) when the folder is invalid and with `invalid_argument`
   when the folder is not committed in a Git repository or `HEAD` has no
   installable release. Uncommitted changes are left out, with a note.
-- Not exercised yet: a real run of `release-entry`, installing from the
-  catalog in Orca, and whether CI notices an entry that is out of date with
-  the content of `orca-plugin/`. The CI catalog check only validates the
-  format.
+- `release-entry` was run for real on f638604 (tag `orca-plugin-v0.1.0`) and
+  produced the 0.1.0 entry now in `orca-catalog.json`.
+- Not exercised yet: installing from the catalog in Orca, and whether CI
+  notices an entry that is out of date with the content of `orca-plugin/`.
+  The CI catalog check only validates the format.
 
 ### Rules
 
@@ -291,12 +294,10 @@ entry in that file, not a package.
 - The hash only exists after the plugin commit does, so the entry cannot be
   part of the same commit as the plugin change. A later commit updates the
   catalog entry.
-- Until that later commit lands, `orca-catalog.json` on `main` is invalid for
-  Orca (`plugins[0]: releases: is required`). Say so in the PR that first
-  merges the catalog, and do not leave `main` in that state longer than
-  needed. Until the entry exists, the catalog step of
-  `.github/workflows/orca-plugin.yml` is informational
-  (`continue-on-error: true`); it does not gate the merge.
+- History: the first release (0.1.0) was recorded on 2026-12-12 in commit
+  d154a6f; since then the catalog step of `.github/workflows/orca-plugin.yml`
+  gates the PR. A change that leaves `orca-catalog.json` invalid for Orca now
+  fails CI, so validate the entry on the PR branch (step 5) before merging.
 
 ### Routine release
 
@@ -341,23 +342,26 @@ To ship any change under `orca-plugin/` to users, repeat the routine with a
 new version, a new tag and a new entry: the pinned release does not follow
 `main`. Edits to tests or CI that are not meant to reach users (the checklist
 below) do not need a release, because the pinned commit stays what it is.
+Likewise, edits to `orca-plugin/README.md` or `orca-plugin/CHANGELOG.md`
+after a release do not change what users install: the 0.1.0 entry pins
+f638604, whose README is the one users get until the next release.
 
 ### First release only: switch the catalog gate on
 
-The first entry also ends the "invalid catalog" period. Do this in a
+The first entry also ended the "invalid catalog" period. This was done in a
 follow-up PR **after** the step 4 PR is merged (before that, the gate would
-fail). It touches `.github/` and the specs under `orca-plugin/test/`, not what
-the release installs:
+have failed). It touched `.github/` and the specs under `orca-plugin/test/`,
+not what the release installs:
 
-- [ ] In `.github/workflows/orca-plugin.yml`, remove `continue-on-error: true`
+- [x] In `.github/workflows/orca-plugin.yml`, remove `continue-on-error: true`
   from the step "Validate the catalog root" and update the comment above it.
-- [ ] In `orca-plugin/test/unit/ciWorkflow.spec.ts`, invert the assertion that
-  today expects `continue-on-error` on that step.
-- [ ] In `orca-plugin/test/unit/catalog.spec.ts`, change the last test to
+- [x] In `orca-plugin/test/unit/ciWorkflow.spec.ts`, invert the assertion that
+  expected `continue-on-error` on that step (now neither validator step has it).
+- [x] In `orca-plugin/test/unit/catalog.spec.ts`, change the last test to
   expect `orca plugin validate .` to exit 0 with an empty list of complaints
-  (today it expects exit 2 and the single `releases` complaint).
-- [ ] Update `orca-plugin/test/unit/releasing.spec.ts`, which asserts the
-  text of this section and that the catalog step still has
+  (it expected exit 2 and the single `releases` complaint).
+- [x] Update `orca-plugin/test/unit/releasing.spec.ts`, which asserts the
+  text of this section and used to assert that the catalog step had
   `continue-on-error`.
 - [x] `orca-plugin/test/unit/repoDocs.spec.ts` (the `[Unreleased]` and
   "no release yet" anchors for the root CHANGELOG and README) is updated in
@@ -365,6 +369,5 @@ the release installs:
   wording changes there; do not loosen the anchors. Nothing to do in this
   follow-up.
 
-If the maintainers decide not to publish a release yet, leave the checklist
-undone: the catalog gate stays informational and `main` stays invalid for
-Orca, as described above.
+Done for 0.1.0. Later releases do not repeat this checklist: the gate stays
+on, which is why step 5 validates the entry before the merge.

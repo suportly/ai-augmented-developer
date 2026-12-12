@@ -5,8 +5,8 @@ import { spawnSync } from "node:child_process";
 
 // The catalog is how this repository distributes the plugin: Orca reads orca-catalog.json at the
 // repository root and installs only the directory named by source.path. The release entry
-// (full commit + contentHash) is added later by the release task because it needs a published
-// commit, so these tests deliberately assert that no `releases` exist yet.
+// (full commit + contentHash) was added after the plugin commit landed on main (it needs a published
+// commit); the first release, 0.1.0, is recorded in d154a6f, so the catalog is valid as a whole.
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
 const catalogPath = path.join(repoRoot, "orca-catalog.json");
 const ORCA_CLI = "/Applications/Orca.app/Contents/Resources/bin/orca";
@@ -66,12 +66,19 @@ describe("orca-catalog.json", () => {
     expect(id?.slice(id.indexOf(".") + 1)).to.equal(manifest.id);
   });
 
-  it("is valid in every respect except the release that the release task adds", function () {
-    // The Orca validator requires at least one pinned release per plugin, and a release needs a
-    // published commit and contentHash, so this catalog is intentionally incomplete until the
-    // release task (T032) pastes `orca plugin release-entry orca-plugin` into `releases`. Until
-    // then exit 2 with that single complaint proves everything else about the format is right.
-    // T032 flips this to exit 0 with no complaint.
+  it("pins exactly one release, 0.1.0, to a full 40-character commit with a contentHash", () => {
+    const { releases } = entry();
+    expect(releases, "releases is a list").to.be.an("array");
+    const list = releases as Array<{ version?: string; commit?: string; contentHash?: string }>;
+    expect(list, "exactly one release").to.have.length(1);
+    expect(list[0].version).to.equal("0.1.0");
+    expect(list[0].commit, "commit is a full SHA, never a tag or branch").to.match(/^[0-9a-f]{40}$/);
+    expect(list[0].contentHash, "contentHash is present").to.be.a("string").and.to.match(/^[0-9a-f]{64}$/);
+  });
+
+  it("is valid as a whole: orca plugin validate . exits 0 with no complaints", function () {
+    // The release entry (T032) exists, so the root validation must pass. A complaint here, such as a
+    // stale or malformed `releases` entry, fails the test with the validator's own output.
     this.timeout(70000);
     if (!fs.existsSync(ORCA_CLI)) {
       console.log(`      (skipped: Orca CLI not found at ${ORCA_CLI})`);
@@ -83,11 +90,11 @@ describe("orca-catalog.json", () => {
       cwd: repoRoot,
     });
     const out = `stdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
-    expect(r.status, `orca plugin validate exited ${r.status}\n${out}`).to.equal(2);
     const problems = `${r.stdout}\n${r.stderr}`
       .split("\n")
       .filter((line) => line.startsWith("- "))
       .map((line) => line.trim());
-    expect(problems, out).to.deep.equal(["- plugins[0]: releases: is required"]);
+    expect(problems, out).to.deep.equal([]);
+    expect(r.status, `orca plugin validate exited ${r.status}\n${out}`).to.equal(0);
   });
 });

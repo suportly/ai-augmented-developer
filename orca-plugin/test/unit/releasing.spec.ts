@@ -5,7 +5,8 @@ import * as path from "node:path";
 // Asserts the release procedure for the Orca plugin written in docs/RELEASING.md (spec 0037,
 // T032). The release entry in orca-catalog.json needs a commit already present on `main`, so it
 // is a manual step after the merge; this spec pins the documentation of that step and the
-// state of the repository that depends on it. It does not run the Orca CLI.
+// state of the repository that depends on it (the first release, 0.1.0, is recorded in d154a6f
+// and the catalog step of the CI gates the PR since then). It does not run the Orca CLI.
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
 const releasingPath = path.join(repoRoot, "docs", "RELEASING.md");
 const validatePath = path.join(repoRoot, ".github", "workflows", "validate.yml");
@@ -70,10 +71,16 @@ describe("docs/RELEASING.md: Orca plugin section", () => {
     expect(s).to.match(/squash/i);
   });
 
-  it("states that main's catalog is invalid for Orca until the release entry exists", () => {
+  it("records the history: the first release was recorded in d154a6f and the catalog step has gated the PR since", () => {
     const s = flat(section());
+    expect(s).to.match(
+      /the first release \(0\.1\.0\) was recorded on 2026-12-12 in commit d154a6f; since then the catalog step.{0,80}gates the PR/,
+    );
+    // The complaint stays as the measured "before" state, not as the current one.
     expect(s).to.include("plugins[0]: releases: is required");
-    expect(s).to.match(/invalid for Orca/i);
+    expect(s).to.match(/before (it|the first release)[^.]*exited 2/i);
+    expect(s, "main's catalog is no longer described as invalid").to.not.match(/is invalid for Orca/i);
+    expect(s).to.not.match(/Until that later commit lands/i);
   });
 
   it("lists the follow-ups to do once the entry exists, in the real files", () => {
@@ -85,8 +92,10 @@ describe("docs/RELEASING.md: Orca plugin section", () => {
     expect(flat(s)).to.match(/exit 0/);
   });
 
-  it("states that until then the catalog gate in CI is informational", () => {
-    expect(flat(section())).to.match(/informational/i);
+  it("no longer calls the catalog gate in CI informational", () => {
+    const s = flat(section());
+    expect(s).to.not.match(/informational/i);
+    expect(s).to.not.match(/it does not gate the merge/i);
   });
 
   it("only mentions files that exist (the follow-up checklist is not made up)", () => {
@@ -102,12 +111,25 @@ describe("docs/RELEASING.md: Orca plugin section", () => {
     expect(s).to.include("orca-catalog.json");
   });
 
-  it("is honest about what was not exercised", () => {
+  it("is honest about what was and was not exercised", () => {
     const s = flat(section());
-    expect(s).to.include("Not exercised yet");
-    expect(s, "names the real release-entry run as unexercised").to.match(
-      /Not exercised yet: a real run of `release-entry`/,
+    expect(s, "the real release-entry run is recorded as exercised").to.match(
+      /`release-entry` was run for real on f638604.{0,60}produced the 0\.1\.0 entry/,
     );
+    expect(s).to.include("Not exercised yet");
+    expect(s, "installing from the catalog inside Orca is still unexercised").to.match(
+      /Not exercised yet: installing from the catalog in Orca, and whether CI notices an entry that is out of date with the content of `orca-plugin\/`/,
+    );
+    expect(s, "the CI only validates the format").to.match(/The CI catalog check only validates the format/);
+    expect(s, "no longer lists the release-entry run as unexercised").to.not.match(
+      /Not exercised yet: a real run of/,
+    );
+  });
+
+  it("says that README and CHANGELOG edits after a release do not change what users install", () => {
+    const s = flat(section());
+    expect(s).to.match(/do not change what users install/i);
+    expect(s, "because the entry pins the release commit").to.include("f638604");
   });
 
   it("marks the 'commit already on main' rule as inferred, not read from --help", () => {
@@ -149,10 +171,16 @@ describe("docs/RELEASING.md: Orca plugin section", () => {
     );
   });
 
-  it("is consistent with the workflow it asks to edit: the catalog step still has continue-on-error", () => {
-    // If someone removes the flag, this section (checklist item) must be revisited.
+  it("has the whole 'First release only' checklist done, matching the workflow: the catalog step no longer has continue-on-error", () => {
+    const s = section();
+    const checklist = s.slice(s.indexOf("### First release only"));
+    expect(checklist, "no open item").to.not.match(/^- \[ \]/m);
+    expect((checklist.match(/^- \[x\]/gm) ?? []).length, "five items, all done").to.equal(5);
+    // Each item is true of the repository: the step exists and does not carry the flag.
     const wf = read(orcaWorkflowPath);
-    expect(wf).to.match(/Validate the catalog root[^\n]*\n\s+continue-on-error: true/);
+    expect(wf).to.match(/- name: Validate the catalog root\n/);
+    expect(wf).to.not.match(/Validate the catalog root[^\n]*\n\s+continue-on-error/);
+    expect(wf).to.not.match(/^\s*continue-on-error:/m);
   });
 });
 

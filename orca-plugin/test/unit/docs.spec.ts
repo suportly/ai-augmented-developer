@@ -64,18 +64,20 @@ describe("orca-plugin README", () => {
     expect(install).to.not.match(/Unreleased/);
   });
 
-  it("describes the catalog route as available only once the 0.1.0 catalog entry is merged, and not yet exercised", () => {
-    expect(flat).to.match(/available once the catalog entry for 0\.1\.0 is merged/i);
-    expect(flat).to.match(/not yet exercised end to end/i);
+  it("says the 0.1.0 catalog entry is on main and that installing from the catalog was not exercised end to end", () => {
+    expect(flat).to.match(/the catalog entry for 0\.1\.0 is on main/i);
+    expect(flat).to.match(/installing from the catalog was not exercised end to end/i);
+    expect(flat).to.not.match(/available once the catalog entry/i);
+    expect(flat).to.not.match(/not yet exercised end to end/i);
     // No claim that the catalog install works.
     expect(flat).to.not.match(/catalog (install|route) (works|was verified|has been verified)/i);
   });
 
-  it("names the catalog route with this repository's URL, flagged as not yet exercised", () => {
+  it("names the catalog route with this repository's URL, flagged as not exercised end to end", () => {
     const line = readme.split("\n").find((l) => l.includes("Catalog sources")) ?? "";
     expect(line).to.include("Settings > Plugins > Add plugin > Catalog sources");
     expect(line).to.include(REPO_URL);
-    expect(line).to.match(/not yet exercised end to end/i);
+    expect(line).to.match(/was not exercised end to end/i);
     expect(line).to.match(/`main`/);
   });
 
@@ -144,9 +146,9 @@ describe("orca-plugin README", () => {
     expect(explanationFor("workspace:write")).to.match(/does not rename or hide anything/i);
   });
 
-  it("says the catalog install was not exercised and that the release entry is a manual step after the merge", () => {
-    expect(flat).to.match(/installing from the catalog[\s\S]{0,80}not yet exercised end to end/i);
-    expect(flat).to.match(/added by hand after the merge/i);
+  it("says the catalog install was not exercised and that the release entry was added by hand after the merge", () => {
+    expect(flat).to.match(/installing from the catalog[\s\S]{0,80}was not exercised end to end/i);
+    expect(flat).to.match(/was added by hand after the merge/i);
     expect(flat).to.include("docs/RELEASING.md");
     expect(flat).to.match(/orca plugin dev load orca-plugin/);
   });
