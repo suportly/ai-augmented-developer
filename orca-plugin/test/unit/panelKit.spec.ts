@@ -2,12 +2,14 @@ import { expect } from "chai";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
+import { parseTestReport } from "../helpers/testReport";
 
 // Runs the panel's own tests (src/panel.test.tsx, written against Orca's `orca/testing` kit) through
 // `orca plugin test --json`: the kit presses real Tree items on Orca's own runtime, which neither
 // mocha nor `orca plugin check` can do. The exit code alone could hide a test that never ran, so the
-// spec also reads the runner's TAP output (stderr with --json) and requires every test of the file,
-// and a fixed list of key behaviours, to be reported as `ok`. Skips when the Orca CLI is not
+// spec also reads the runner's report (stderr with --json) and requires every test of the file, and a
+// fixed list of key behaviours, to be reported as passed. The report format is Node's choice, not
+// ours (TAP or `spec` by version, and `orca plugin test` cannot fix it), so parseTestReport reads both. Skips when the Orca CLI is not
 // installed (like manifest.spec.ts and panelCheck.spec.ts), which is always the case in CI.
 const pluginRoot = path.resolve(__dirname, "..", "..");
 const ORCA_CLI = "/Applications/Orca.app/Contents/Resources/bin/orca";
@@ -59,6 +61,7 @@ describe("panel.test.tsx through `orca plugin test`", () => {
   let result: { code?: number; files?: string[] };
   let ok: string[];
   let notOk: string[];
+  let skipped: string[];
 
   before(function () {
     this.timeout(70000);
@@ -66,15 +69,14 @@ describe("panel.test.tsx through `orca plugin test`", () => {
     const r = spawnSync(ORCA_CLI, ["plugin", "test", pluginRoot, "--json"], { encoding: "utf8", timeout: 60000 });
     status = r.status;
     result = (JSON.parse(r.stdout) as { result: { code?: number; files?: string[] } }).result;
-    const tap = r.stderr.split("\n");
-    ok = tap.flatMap((line) => /^ok \d+ - (.+)$/.exec(line)?.[1] ?? []);
-    notOk = tap.flatMap((line) => /^not ok \d+ - (.+)$/.exec(line)?.[1] ?? []);
+    ({ ok, notOk, skipped } = parseTestReport(r.stderr));
   });
 
   it("exits 0 with no failing test, and ran the panel's test file", () => {
     expect(status, "orca plugin test exit code").to.equal(0);
     expect(result.code).to.equal(0);
     expect(notOk).to.deep.equal([]);
+    expect(skipped, "no test skipped or todo").to.deep.equal([]);
     expect(result.files).to.include("src/panel.test.tsx");
   });
 
@@ -90,4 +92,68 @@ describe("panel.test.tsx through `orca plugin test`", () => {
       expect(ok.some((title) => title.includes(name)), `no passing test named like "${name}"`).to.equal(true);
     });
   }
+});
+
+describe("parseTestReport (the two reporter formats of `node --test`)", () => {
+  const tap = [
+    "TAP version 13",
+    "# Subtest: asks for specs.list once on mount (the open keys live in the panel)",
+    "ok 1 - asks for specs.list once on mount (the open keys live in the panel)",
+    "  ---",
+    "  duration_ms: 55.87425",
+    "  ...",
+    "not ok 2 - pressing a spec opens it",
+    "  ---",
+    "  error: 'boom'",
+    "  ...",
+    "ok 3 - heartbeat: a remount does not stack a second timer # SKIP not yet",
+    "ok 4 - later todo # TODO later",
+    "1..4",
+    "# tests 4",
+  ].join("\n");
+
+  const spec = [
+    "(node:5855) [DEP0205] DeprecationWarning: `module.register()` is deprecated.",
+    "\u001b[32m✔ asks for specs.list once on mount (the open keys live in the panel) (55.87425ms)\u001b[39m",
+    "\u001b[31m✖ pressing a spec opens it (13.955166ms)\u001b[39m",
+    "﹣ heartbeat: a remount does not stack a second timer (0.2ms) # SKIP not yet",
+    "✔ stale: an answer with the same rev is the same data (4ms)",
+    "ℹ tests 4",
+    "ℹ pass 2",
+    "",
+    "✖ failing tests:",
+    "",
+    "test at src/panel.test.tsx:10:1",
+    "✖ pressing a spec opens it (13.955166ms)",
+    "  AssertionError: boom",
+  ].join("\n");
+
+  it("reads TAP: ok, not ok and skip/todo directives, ignoring indented detail and the plan", () => {
+    expect(parseTestReport(tap)).to.deep.equal({
+      ok: ["asks for specs.list once on mount (the open keys live in the panel)"],
+      notOk: ["pressing a spec opens it"],
+      skipped: ["heartbeat: a remount does not stack a second timer", "later todo"],
+    });
+  });
+
+  it("reads the spec reporter: marks, colours, durations, skip, and a failure listed twice only once", () => {
+    expect(parseTestReport(spec)).to.deep.equal({
+      ok: ["asks for specs.list once on mount (the open keys live in the panel)", "stale: an answer with the same rev is the same data"],
+      notOk: ["pressing a spec opens it"],
+      skipped: ["heartbeat: a remount does not stack a second timer"],
+    });
+  });
+
+  it("does not take the failing tests header, summary lines or noise for tests", () => {
+    const r = parseTestReport("✖ failing tests:\nℹ pass 3\n- just a dash\n  ✔ nested (1ms)\n    ok 1 - nested tap\nrandom");
+    expect(r).to.deep.equal({ ok: [], notOk: [], skipped: [] });
+  });
+
+  it("gives the same names from both formats for the same run", () => {
+    const names = ["a", "b: c (d)", "e"];
+    const asTap = names.map((n, i) => `ok ${i + 1} - ${n}`).join("\n");
+    const asSpec = names.map((n, i) => `✔ ${n} (${i}.5ms)`).join("\n");
+    expect(parseTestReport(asTap).ok).to.deep.equal(names);
+    expect(parseTestReport(asSpec).ok).to.deep.equal(names);
+  });
 });
