@@ -225,7 +225,7 @@
 
 ### T014 — Abrir artefato: validação e `editor.open`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T003, T011
 - **Files:**
   - create: `orca-plugin/src/specs/openArtifact.ts`
