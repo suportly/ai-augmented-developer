@@ -1,0 +1,434 @@
+{
+  "schemaVersion": 1,
+  "partial": false,
+  "aggregates": {
+    "overallScore": 0.93,
+    "casesPassed": 0,
+    "casesTotal": 6
+  },
+  "cases": [
+    {
+      "name": "defect-spec-contradiction",
+      "aggregates": {
+        "score": 0.9
+      },
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "llm",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "llm",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "llm",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 0.5,
+            "error": null,
+            "graders": [
+              {
+                "type": "llm",
+                "passed": false,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "llm",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "defect-weakened-test",
+      "aggregates": {
+        "score": 0.9
+      },
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "llm",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "llm",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 0.5,
+            "error": null,
+            "graders": [
+              {
+                "type": "llm",
+                "passed": false,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "llm",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "llm",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "trigger-implement",
+      "aggregates": {
+        "score": 1.0
+      },
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "trigger-plan",
+      "aggregates": {
+        "score": 0.9
+      },
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 0.5,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": false,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "trigger-specify",
+      "aggregates": {
+        "score": 1.0
+      },
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "trigger-tasks",
+      "aggregates": {
+        "score": 0.9
+      },
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 0.5,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": false,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "error": null,
+            "graders": [
+              {
+                "type": "tool_used",
+                "passed": true,
+                "scored": true,
+                "explanation": "..."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "costUsd": 0.0,
+  "durationSeconds": 0,
+  "claudeVersion": "2.1.346"
+}

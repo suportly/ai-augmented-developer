@@ -330,7 +330,7 @@
 
 ### T019 — evals_record: grava k de n e nunca grava registro parcial
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T018
 - **Files:**
   - create: `scripts/evals_record.py`
