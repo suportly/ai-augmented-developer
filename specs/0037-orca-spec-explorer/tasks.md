@@ -194,7 +194,7 @@
 
 ### T012 — Escopo: worktrees locais do projeto em foco
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T003, T005
 - **Files:**
   - create: `orca-plugin/src/specs/ports.ts`

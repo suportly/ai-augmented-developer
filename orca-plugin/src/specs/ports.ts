@@ -26,3 +26,8 @@ export interface Watcher {
 
 /** Whether a directory exists; may be async. */
 export type DirExists = (path: string) => boolean | Promise<boolean>;
+
+/** Calls Orca host methods (read-only use here); `params` is passed through as is. */
+export interface HostPort {
+  call(method: string, params?: unknown): Promise<unknown>;
+}
