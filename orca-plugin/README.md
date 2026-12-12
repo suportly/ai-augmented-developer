@@ -1,0 +1,56 @@
+# AI-Augmented Developer specs (Orca plugin)
+
+A panel for [Orca](https://github.com/stablyai/orca) that shows the state of the [AI-Augmented Developer](https://github.com/suportly/ai-augmented-developer) pipeline for the project in focus. It is the Orca counterpart of the VS Code Spec Explorer extension and reads the same `specs/NNNN-*` folders with the same parsers.
+
+## What it does
+
+- Groups the specs by worktree of the focused project, with the worktree name and branch.
+- Lists each `specs/*/spec.md` with its title, status, pipeline state, tasks done over total, and open clarifications, newest id first.
+- Opens `spec.md`, `plan.md` or `tasks.md` in an Orca editor tab when you click it.
+- Updates when files are saved, with a periodic rescan as a fallback when file watching is not available. It does not promise a fixed latency.
+
+## Install
+
+There is no release yet: the manifest version is `0.0.0` (Unreleased), and the catalog entry in this repository has no pinned release. Installing from the catalog becomes available once the first release is published.
+
+Until then, load the plugin for local development from a clone of the repository with `orca plugin dev load orca-plugin`. Orca shows the requested capabilities and you approve them (see Access below).
+
+Once a release exists, the catalog route is Settings > Plugins > Add plugin > Catalog sources, with Git URL `https://github.com/suportly/ai-augmented-developer` and Git ref `main` (per the Orca UI strings, not yet exercised end to end).
+
+The plugin lives in the `orca-plugin` folder of that repository. It needs Orca 1.4.259 or newer.
+
+## Access
+
+The plugin runs as a trusted worker: a Node process that runs as your user and reads files on your disk, so Orca asks for full-access approval at install time. It requests exactly these capabilities:
+
+- `workspace:read`: to list the worktrees of the focused project and read which one is in focus (the workspace context).
+- `workspace:write`: because Orca requires it for opening a file in the editor and for showing the worktree you clicked.
+
+It uses no network and never writes to your repository. It does not send anything to a terminal or launch agents. It does not log the content of your specs.
+
+## Limitations
+
+- Local workspaces only. Worktrees on SSH, WSL or another host show a warning instead of a list.
+- Read-only: the panel does not edit specs or run skills.
+- Opening a file does not jump to a line: Orca's editor API takes only a path.
+- Windows is not tested; it was developed and measured on macOS. Path handling on Windows and file watching on Linux are unverified.
+- A spec whose `**Status:**` value is outside the known vocabulary (`draft`, `in review`, `approved`, `implemented`, `pr open`) is shown with the status `unknown`. This follows the VS Code extension on purpose, so both clients agree.
+
+## Side effect to know about
+
+When you open an artifact of a worktree that is not the focused one, the plugin asks Orca to show that worktree before opening the file. This is expected to move Orca's focus to that worktree, as if you had clicked it in the sidebar (to be confirmed on a real second worktree). Opening an artifact of the focused worktree only opens the editor tab.
+
+## Development
+
+```bash
+cd orca-plugin
+npm install
+npm test
+npm run typecheck
+```
+
+The parsers under `src/vendor` are copies of the extension's; `npm run sync-vendor` refreshes them and a test fails if they drift.
+
+## License
+
+See the repository [LICENSE](https://github.com/suportly/ai-augmented-developer/blob/main/LICENSE).

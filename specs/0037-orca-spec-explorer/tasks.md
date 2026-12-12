@@ -475,7 +475,7 @@
 
 ### T029 — README e CHANGELOG do plugin
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T024
 - **Files:**
   - create: `orca-plugin/README.md`
