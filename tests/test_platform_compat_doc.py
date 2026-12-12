@@ -183,3 +183,67 @@ def test_opencode_guide_states_the_rules_limitation_and_agents_without_tools() -
     assert ".opencode/rules/" in text
     assert "instructions" in text and "opencode.json" in text
     assert "without the `tools`" in text
+
+
+# --- CHANGELOG, CONTRIBUTING and customization (task T021) ------------------
+
+CHANGELOG = REPO_ROOT / "CHANGELOG.md"
+CONTRIBUTING = REPO_ROOT / "CONTRIBUTING.md"
+CUSTOMIZATION = REPO_ROOT / "docs" / "customization.md"
+
+
+def _unreleased() -> str:
+    text = CHANGELOG.read_text(encoding="utf-8")
+    return text.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+
+
+def test_unreleased_cites_0038_with_keep_a_changelog_sections() -> None:
+    section = _unreleased()
+    assert "0038" in section
+    for heading in ("### Added", "### Changed", "### Fixed"):
+        assert heading in section, heading
+
+
+def test_unreleased_records_the_antigravity_target() -> None:
+    section = _unreleased()
+    assert "antigravity" in section
+    assert ".agents/" in section
+    assert "AGENTS.md" in section
+
+
+def test_unreleased_records_the_new_preflight_aborts_as_a_behaviour_change() -> None:
+    section = _unreleased()
+    assert "preflight plan" in section and "preflight tasks" in section
+    assert "AIADEV_PREFLIGHT=warn" in section
+    assert "behaviour change" in section.lower()
+    assert "[lint.vague_qualifiers]" in section
+
+
+def test_unreleased_records_the_evals_suite_and_the_opencode_fix() -> None:
+    section = _unreleased()
+    assert "evals" in section.lower()
+    assert "evals_check.py --check" in section
+    assert "evals-record-check" in section
+    assert "OpenCode" in section and "tools" in section
+
+
+def test_contributing_says_when_the_evals_record_is_re_recorded_and_by_whom() -> None:
+    text = CONTRIBUTING.read_text(encoding="utf-8")
+    assert "evals_check.py --check" in text
+    section = text.split("evals", 1)[1]
+    lower = section.lower()
+    assert "coverage.yaml" in text
+    assert "evals_record.py" in text
+    assert "maintainer" in lower
+    assert "paid" in lower
+    assert "ask in the pr" in lower
+
+
+def test_customization_documents_the_vague_qualifiers_override() -> None:
+    text = CUSTOMIZATION.read_text(encoding="utf-8")
+    assert "[lint.vague_qualifiers]" in text
+    assert "_aiadev/team.toml" in text
+    assert "templates/lint/vague-qualifiers.toml" in text
+    lower = text.lower()
+    assert "replaced whole" in lower or "replaces the language's list" in lower
+    assert "empty list" in lower

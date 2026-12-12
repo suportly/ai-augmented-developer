@@ -20,6 +20,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   catalog's `validate-catalog.yml` for the CI structure. The plugin's own history is in
   `orca-plugin/CHANGELOG.md`.
 
+- Spec **0038 — post-radar-evolution**, Story 1. A new install target,
+  `antigravity` (`aiadev install --platform antigravity`, also kept in step by
+  `aiadev sync`): skills, agents and rules go to `.agents/skills|agents|rules`,
+  the MCP configuration to `.agents/mcp_config.json`, and the project
+  instructions to a root `AGENTS.md`. The target has no commands directory, so
+  the commands role is skipped (a new optional handler hook, `role_supported`).
+  A second optional hook, `install_notes()`, lets a target declare limits of
+  the host agent; `aiadev install` and `aiadev sync` print them (OpenCode 3,
+  Cursor 1, Gemini 1, Antigravity 3). New `docs/platform-compat.md`: one row per
+  target with the agent version, the date, what was exercised and the evidence.
+  The Antigravity row is pending the maintainer's check on the real agent;
+  Codex and Cursor were not checked on the real agent; Claude Code and Gemini
+  CLI are partial.
+- Spec 0038, Story 2. A deterministic lint of `spec.md` and `plan.md`
+  (`src/aiadev/spec_lint.py`) run by the preflight; see Changed for what aborts.
+  A vague-qualifier warning (never an abort) flags words such as "fast" or
+  "easy" in a success criterion or a scenario sentence that carries no number.
+  The list is per language in `templates/lint/vague-qualifiers.toml` and a
+  project replaces it with `[lint.vague_qualifiers]` in `_aiadev/team.toml`
+  (see `docs/customization.md`).
+- Spec 0038, Story 3. A behaviour-eval suite under `evals/`: six cases (four
+  skill-trigger cases, two reviewer defect-detection cases) and
+  `evals/coverage.yaml`, which binds each case to the files it exercises and a
+  minimum `k` of `n` passing runs. `python scripts/evals_check.py --check` is
+  deterministic (no agent, no network) and runs in CI as the job
+  `evals-record-check`: it fails when `evals/record.json` is missing, when a
+  covered file or a case file changed since the recording, or when a recorded
+  `k` is below the minimum. `scripts/evals_record.py` makes the recording; it is
+  paid usage (`claude plugin eval`, `n` of at least 5, default cost cap 15 USD,
+  the script always passes `--no-publish`, so the report stays off claude.ai), is run by the maintainer, and
+  never writes a partial record. The first recording is a later task.
+
+### Changed
+
+- **Behaviour change in `aiadev preflight plan` and `aiadev preflight tasks`.**
+  Both now abort on content the earlier versions let through. `preflight plan`
+  aborts when a required section of `spec.md` is empty or still the template
+  text, when a user story has fewer than 3 acceptance scenarios, or when a
+  scenario lacks Given, When and Then in that order (Dado, Quando and Então are
+  accepted). `preflight tasks` aborts when a required section of `plan.md` is
+  empty or still the template text, when a Constitution Check row has an empty
+  or template Status, or when the Constitution Check marks no article. An
+  existing project whose specs or plans were approved under the old rules may
+  now be stopped. While you fix the spec or the plan, run with
+  `AIADEV_PREFLIGHT=warn`: it downgrades every preflight abort, these
+  included, to a warning.
+- Spec 0032 (`specs/0032-find-skills/spec.md`) had a scenario with no When clause; the
+  wording was completed so it passes the new lint. Wording only.
+
+### Fixed
+
+- OpenCode: agents are now written without the `tools` field. OpenCode 1.18.30
+  refused the whole configuration when an agent carried it. As a consequence
+  the reviewer agents are not restricted to read-only tools on OpenCode; the
+  install prints a note that says so.
+
 ## [0.30.0] - 2026-11-06
 
 ### Changed

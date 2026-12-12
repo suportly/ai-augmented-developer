@@ -360,7 +360,7 @@
 
 ### T021 — CHANGELOG, CONTRIBUTING e documentação de customização
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T010, T016, T020
 - **Files:**
   - modify: `CHANGELOG.md`

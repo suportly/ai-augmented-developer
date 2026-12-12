@@ -59,6 +59,28 @@ Templates (`templates/*.md`) and presets (`presets/<name>/`) need:
 - for presets, a `preset.yaml` listing the variables to substitute during install,
 - test coverage once the CLI ships: a round-trip that runs `aiadev install --preset <name>` in a throwaway directory and asserts the resulting structure.
 
+### Behaviour evals
+
+`evals/` holds six behaviour cases (skills that must trigger, reviewers that
+must catch a planted defect). `evals/coverage.yaml` binds each case to the
+files it exercises (`covers`) and to a minimum number of passing runs
+(`min_k`). `evals/record.json` is the recorded result, with a hash of those
+files.
+
+CI runs `python scripts/evals_check.py --check` (job `evals-record-check`). It
+calls no agent and no network: it recomputes the hashes and fails when
+`evals/record.json` is missing, when a covered file or a file of a case changed
+since the recording, or when a recorded `k` is below `min_k`. So a PR that edits
+a skill or an agent listed under `covers` in `evals/coverage.yaml`, or a file
+under `evals/<case>/`, needs the record regenerated with
+`python scripts/evals_record.py`.
+
+That command is paid usage (it runs every case at least 5 times against a real
+agent, with a default cost cap of 15 USD, and it always passes `--no-publish`, which keeps the report
+off claude.ai), so the maintainer runs it, not the contributor. If you do not
+have access, say so and ask in the PR: the maintainer re-records it. The
+script never writes a partial record.
+
 ### Bundled agents
 
 The `agents/` catalog is imported from upstream projects (see `CREDITS.md`). **Do not** hand-edit files there; open an issue so we can track drift with the source.
