@@ -558,7 +558,7 @@
 
 ### T034 — Evidência no Orca real
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T028, T032, T033
 - **Files:**
   - create: `specs/0037-orca-spec-explorer/evidence/panel.png`
