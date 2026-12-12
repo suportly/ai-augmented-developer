@@ -316,7 +316,7 @@
 
 ### T018 — evals_check: registro confere com o conteúdo e com os mínimos
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T017
 - **Files:**
   - create: `scripts/evals_check.py`

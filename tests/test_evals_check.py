@@ -151,3 +151,331 @@ def test_defect_cases_check_reviewer_dispatch_and_an_llm_verdict() -> None:
         assert all(s in str(dispatch[0].get("input_match", "")) for s in stems), (
             f"{case}: input_match must name {sorted(stems)}"
         )
+
+
+# --- evals_check.py: the record matches content and minimums (T018) ----------
+
+import ast
+import hashlib
+import importlib.util
+import json
+import subprocess
+
+import pytest
+
+SCRIPT = ROOT / "scripts" / "evals_check.py"
+
+
+@pytest.fixture(scope="module")
+def ec():
+    spec = importlib.util.spec_from_file_location("evals_check", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(text.encode("utf-8"))
+
+
+@pytest.fixture
+def repo(tmp_path, ec):
+    """A tiny repo: two cases, one covered file each, a valid record."""
+    _write(tmp_path / "skills/a/SKILL.md", "skill a\n")
+    _write(tmp_path / "agents/b.md", "agent b\n")
+    for case in ("case-a", "case-b"):
+        _write(tmp_path / f"evals/{case}/prompt.md", f"prompt {case}\n")
+        _write(tmp_path / f"evals/{case}/graders/g.md", f"grader {case}\n")
+    _write(tmp_path / "evals/results/run.json", "{}")  # agent output: ignored
+    _write(
+        tmp_path / "evals/coverage.yaml",
+        "cases:\n"
+        "  case-a:\n    covers: [skills/a/SKILL.md]\n    min_k: 3\n"
+        "  case-b:\n    covers: [agents/b.md]\n    min_k: 3\n",
+    )
+    _record(tmp_path, ec)
+    return tmp_path
+
+
+def _record(root: Path, ec, **override) -> None:
+    cov = ec.load_coverage(root)
+    hashes = ec.compute_hashes(cov, root)
+    cases = {
+        name: {
+            "k": 4, "n": 5, "min_k": 3, "date": "2026-12-12",
+            "agent_version": "2.1.0", "hash": hashes[name],
+        }
+        for name in cov
+    }
+    for name, fields in override.items():
+        name = name.replace("_", "-")
+        cases[name].update(fields)
+    _write(root / "evals/record.json", json.dumps({"version": 1, "cases": cases}))
+
+
+def _run(ec, root: Path, capsys) -> tuple[int, str]:
+    code = ec.main(["--check", "--root", str(root)])
+    return code, capsys.readouterr().out
+
+
+def test_matching_record_passes(ec, repo, capsys) -> None:
+    code, out = _run(ec, repo, capsys)
+    assert code == 0, out
+    assert out.startswith("OK") and "2 cases" in out and "FAIL" not in out
+
+
+def test_changed_covered_file_fails_and_names_the_case(ec, repo, capsys) -> None:
+    _write(repo / "skills/a/SKILL.md", "skill a, edited\n")
+    code, out = _run(ec, repo, capsys)
+    assert code == 1
+    assert "case-a" in out and "hash mismatch" in out
+    assert "case-b" not in out
+
+
+def test_changed_case_file_fails_and_names_the_case(ec, repo, capsys) -> None:
+    _write(repo / "evals/case-b/graders/g.md", "grader edited\n")
+    code, out = _run(ec, repo, capsys)
+    assert code == 1
+    assert "case-b" in out and "hash mismatch" in out
+    assert "case-a" not in out
+
+
+def test_new_file_in_case_dir_fails(ec, repo, capsys) -> None:
+    _write(repo / "evals/case-a/graders/extra.md", "new grader\n")
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and "case-a" in out and "hash mismatch" in out
+
+
+def test_k_below_minimum_fails(ec, repo, capsys) -> None:
+    _record(repo, ec, case_a={"k": 2})
+    code, out = _run(ec, repo, capsys)
+    assert code == 1
+    assert "case-a" in out and "k=2" in out and "min_k=3" in out
+
+
+def test_minimum_comes_from_coverage_not_from_the_record(ec, repo, capsys) -> None:
+    # Record says min_k 3 and k=4; raising the minimum in coverage.yaml
+    # without re-recording must be caught.
+    text = (repo / "evals/coverage.yaml").read_text(encoding="utf-8")
+    _write(repo / "evals/coverage.yaml", text.replace("case-b:\n    covers: [agents/b.md]\n    min_k: 3",
+                                                      "case-b:\n    covers: [agents/b.md]\n    min_k: 5"))
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and "case-b" in out and "min_k=5" in out
+
+
+def test_case_without_record_entry_fails(ec, repo, capsys) -> None:
+    data = json.loads((repo / "evals/record.json").read_text(encoding="utf-8"))
+    del data["cases"]["case-b"]
+    _write(repo / "evals/record.json", json.dumps(data))
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and "case-b" in out and "no record entry" in out
+
+
+def test_record_entry_for_a_removed_case_fails(ec, repo, capsys) -> None:
+    data = json.loads((repo / "evals/record.json").read_text(encoding="utf-8"))
+    data["cases"]["case-gone"] = dict(data["cases"]["case-a"])
+    _write(repo / "evals/record.json", json.dumps(data))
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and "case-gone" in out and "no longer exists" in out
+
+
+@pytest.mark.parametrize("n,k", [(4, 4), (1, 1), (0, 0)])
+def test_n_below_five_fails(ec, repo, capsys, n, k) -> None:
+    _record(repo, ec, case_a={"n": n, "k": k})
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and "case-a" in out and "n=" in out
+
+
+def test_k_greater_than_n_fails(ec, repo, capsys) -> None:
+    _record(repo, ec, case_a={"k": 6, "n": 5})
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and "case-a" in out and "greater than n" in out
+
+
+def test_missing_record_fails(ec, repo, capsys) -> None:
+    (repo / "evals/record.json").unlink()
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and "record" in out and "missing" in out
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["", "not json", "[]", '{"version": 2, "cases": {}}', '{"version": 1}',
+     '{"version": 1, "cases": {"case-a": {"k": 4}}}',
+     '{"version": 1, "cases": {"case-a": {"k": "4", "n": 5, "min_k": 3, "date": "d", "agent_version": "v", "hash": "h"}}}'],
+)
+def test_malformed_record_fails_cleanly(ec, repo, capsys, content) -> None:
+    _write(repo / "evals/record.json", content)
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and out.startswith("FAIL record") and "Traceback" not in out
+
+
+def test_case_dir_without_coverage_entry_and_the_reverse_fail(ec, repo, capsys) -> None:
+    _write(repo / "evals/case-new/prompt.md", "p\n")
+    text = (repo / "evals/coverage.yaml").read_text(encoding="utf-8")
+    _write(repo / "evals/coverage.yaml", text + "  case-ghost:\n    covers: [agents/b.md]\n    min_k: 3\n")
+    code, out = _run(ec, repo, capsys)
+    assert code == 1
+    assert "case-new" in out and "no entry" in out
+    assert "case-ghost" in out and "no case directory" in out
+
+
+def test_covered_path_missing_on_disk_fails_naming_the_case(ec, repo, capsys) -> None:
+    (repo / "agents/b.md").unlink()
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and "case-b" in out and "agents/b.md" in out
+
+
+def test_malformed_coverage_fails(ec, repo, capsys) -> None:
+    _write(repo / "evals/coverage.yaml", "cases: [1, 2]\n")
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and "coverage" in out
+
+
+def test_results_dir_is_not_a_case_and_not_hashed(ec, repo, capsys) -> None:
+    _write(repo / "evals/results/run.json", '{"changed": true}')
+    code, out = _run(ec, repo, capsys)
+    assert code == 0, out
+
+
+def test_crlf_checkout_does_not_invalidate_the_record(ec, repo, capsys) -> None:
+    for path in [*repo.glob("skills/**/*.md"), *repo.glob("agents/*.md"), *repo.glob("evals/case-*/**/*.md")]:
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    code, out = _run(ec, repo, capsys)
+    assert code == 0, out
+
+
+def test_hash_matches_documented_definition(ec, repo) -> None:
+    # Independent re-implementation of the format documented in the module
+    # docstring: T019 relies on this exact byte stream. Many files (covers and
+    # nested case files) so that a missing sort cannot pass by luck of the
+    # hash seed.
+    covers = []
+    for i in range(6):
+        rel = f"skills/s{i}/SKILL.md"
+        _write(repo / rel, f"skill {i}\n")
+        covers.append(rel)
+    covers.append("agents/b.md")
+    for i in range(6):
+        _write(repo / f"evals/case-a/graders/sub{i}/g{i}.md", f"grader {i}\n")
+    _write(repo / "evals/case-a/data/deep/er/x.md", "x\n")
+    _write(repo / "evals/case-a/Zed.md", "z\n")
+    covers = list(reversed(covers))
+
+    expected = sorted({
+        *covers,
+        "evals/case-a/prompt.md", "evals/case-a/graders/g.md", "evals/case-a/data/deep/er/x.md",
+        "evals/case-a/Zed.md", *(f"evals/case-a/graders/sub{i}/g{i}.md" for i in range(6)),
+    })
+    assert len(expected) >= 12
+    assert ec.hashed_paths("case-a", covers, repo) == expected
+    assert ec.hashed_paths("case-a", covers, repo) == sorted(ec.hashed_paths("case-a", covers, repo))
+    stream = b""
+    for rel in expected:
+        data = (repo / rel).read_bytes()
+        stream += f"{rel}\n{len(data)}\n".encode() + data + b"\n"
+    assert ec.case_hash("case-a", covers, repo) == hashlib.sha256(stream).hexdigest()
+
+
+def test_hash_changes_on_rename_and_is_boundary_safe(ec, repo) -> None:
+    before = ec.case_hash("case-a", ["skills/a/SKILL.md"], repo)
+    (repo / "evals/case-a/graders/g.md").rename(repo / "evals/case-a/graders/h.md")
+    assert ec.case_hash("case-a", ["skills/a/SKILL.md"], repo) != before
+
+    # Moving a byte from one file into its neighbour keeps the concatenated
+    # content identical but must change the hash.
+    _write(repo / "evals/case-a/graders/h.md", "ab")
+    _write(repo / "evals/case-a/prompt.md", "cd")
+    first = ec.case_hash("case-a", ["skills/a/SKILL.md"], repo)
+    _write(repo / "evals/case-a/graders/h.md", "abc")
+    _write(repo / "evals/case-a/prompt.md", "d")
+    assert ec.case_hash("case-a", ["skills/a/SKILL.md"], repo) != first
+
+
+def test_hash_is_independent_of_the_order_covers_are_listed(ec, repo) -> None:
+    assert ec.case_hash("case-a", ["skills/a/SKILL.md", "agents/b.md"], repo) == ec.case_hash(
+        "case-a", ["agents/b.md", "skills/a/SKILL.md"], repo
+    )
+
+
+def test_real_coverage_loads_and_every_case_hash_is_computable(ec) -> None:
+    # No record exists yet (first recording is a paid, manual step): only the
+    # inputs of the hash are exercised against the real repo here.
+    cov = ec.load_coverage(ROOT)
+    first = ec.compute_hashes(cov, ROOT)
+    assert set(first) == set(cov) == set(ec.list_case_dirs(ROOT))
+    assert all(len(h) == 64 for h in first.values())
+    assert ec.compute_hashes(cov, ROOT) == first
+
+
+def test_script_spawns_no_process_and_does_not_import_subprocess(ec, repo, capsys, monkeypatch) -> None:
+    def boom(*a, **k):
+        raise AssertionError("evals_check must not spawn a process")
+
+    for name in ("run", "Popen", "call", "check_call", "check_output"):
+        monkeypatch.setattr(subprocess, name, boom)
+    monkeypatch.setattr("os.system", boom)
+    code, out = _run(ec, repo, capsys)
+    assert code == 0, out
+
+    tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+    imported = {
+        alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names
+    } | {node.module.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module}
+    assert not imported & {"subprocess", "os", "socket", "urllib", "http", "requests"}, imported
+
+
+def test_cli_without_check_flag_is_a_usage_error(ec) -> None:
+    with pytest.raises(SystemExit) as exc:
+        ec.main([])
+    assert exc.value.code == 2
+
+
+# --- fix iteration: robust readers, error text, dotfiles, booleans -----------
+
+
+@pytest.mark.parametrize("target", ["evals/coverage.yaml", "evals/record.json"])
+def test_non_utf8_file_fails_cleanly(ec, repo, capsys, target) -> None:
+    (repo / target).write_bytes(b"\xff\xfe")
+    code, out = _run(ec, repo, capsys)
+    label = "coverage" if target.endswith(".yaml") else "record"
+    assert code == 1 and out.startswith(f"FAIL {label}:"), out
+
+
+def test_deeply_nested_record_fails_cleanly(ec, repo, capsys) -> None:
+    (repo / "evals/record.json").write_bytes(b"[" * 100000)
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and out.startswith("FAIL record:"), out
+
+
+def test_unreadable_case_file_names_the_case_once(ec, repo, capsys, monkeypatch) -> None:
+    real = Path.read_bytes
+
+    def flaky(self):
+        if self.name == "prompt.md" and "case-a" in self.parts:
+            raise PermissionError("denied")
+        return real(self)
+
+    monkeypatch.setattr(Path, "read_bytes", flaky)
+    code, out = _run(ec, repo, capsys)
+    assert code == 1
+    assert "FAIL case-a: cannot read evals/case-a/prompt.md" in out
+    assert "case-a: case-a:" not in out
+
+
+def test_dotfile_in_a_case_dir_does_not_change_the_hash(ec, repo, capsys) -> None:
+    _write(repo / "evals/case-a/.DS_Store", "junk")
+    _write(repo / "evals/case-a/graders/.hidden.md", "junk")
+    code, out = _run(ec, repo, capsys)
+    assert code == 0, out
+
+
+@pytest.mark.parametrize("field", ["k", "n"])
+def test_boolean_count_in_record_is_rejected(ec, repo, capsys, field) -> None:
+    data = json.loads((repo / "evals/record.json").read_text(encoding="utf-8"))
+    data["cases"]["case-a"][field] = True
+    _write(repo / "evals/record.json", json.dumps(data))
+    assert '"%s": true' % field in (repo / "evals/record.json").read_text(encoding="utf-8")
+    code, out = _run(ec, repo, capsys)
+    assert code == 1 and out.startswith("FAIL record:") and "case-a" in out, out
