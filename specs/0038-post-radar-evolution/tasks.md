@@ -429,7 +429,7 @@
 
 ### T024 — Verificação final
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T008, T021, T022, T023
 - **Files:**
   - test: `tests/test_instruction_budget.py`
