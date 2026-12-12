@@ -1,6 +1,6 @@
 // View model of the panel tree (T025). Pure: no `orca` import, no I/O, never mutates its input.
 // The panel (T027) feeds `buildTree` into the Orca `Tree` and resolves presses with `buildActions`.
-import type { ArtifactKind, SpecRow, SpecsListResponse, WorktreeGroup } from "./protocol";
+import type { ArtifactKind, ArtifactOpenResponse, SpecRow, SpecsListResponse, WorktreeGroup } from "./protocol";
 
 /**
  * Tree node, structurally the same as Orca's `TreeItem` (`key`, `label`, `description?`, `icon?`,
@@ -228,4 +228,111 @@ export function buildActions(snapshot: SpecsListResponse): ReadonlyMap<string, N
   const targets = new Map<string, NodeTarget>();
   build(snapshot, () => true, Infinity, (node, target) => targets.set(node.key, target));
   return targets;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Panel state (T026). Which of the screens the panel draws, as a discriminated union. Every text a
+// state carries is fixed in this file: never a path, spec content or exception message (Art. VI).
+// ---------------------------------------------------------------------------------------------
+
+export const EMPTY_MESSAGE = "No specs found under `specs/`";
+export const REMOTE_MESSAGE = "Only local workspaces are read";
+export const TRUNCATED_NOTICE = "The list was cut to fit the response limit; some specs are not shown";
+export const CLIPPED_NOTICE = "The list is too long for the panel; some specs are not shown";
+export const UNAVAILABLE_MESSAGE = "The spec list could not be displayed";
+
+/** Why the last `artifact.open` failed: the `reason` of `ArtifactOpenResponse`, or one the model does not know. */
+export type OpenFailureReason = Extract<ArtifactOpenResponse, { opened: false }>["reason"] | "unknown";
+export type ErrorReason = OpenFailureReason | "unavailable";
+
+/** The states that are not an error: what the panel shows when nothing failed to open. */
+export type BaseViewState =
+  | { kind: "tree"; tree: TreeResult; notices: readonly string[] }
+  | { kind: "truncated"; tree: TreeResult; notices: readonly string[] }
+  | { kind: "empty"; message: string }
+  | { kind: "remote"; message: string };
+
+export type ViewState =
+  | BaseViewState
+  // `base` is the view underneath (absent when the snapshot is unusable), so the list stays visible.
+  | { kind: "error"; reason: ErrorReason; message: string; base?: BaseViewState };
+
+/** Compile-time exhaustiveness: it stops compiling when the protocol gains a reason the switch below lacks. */
+function unknownReason(_unhandled: never): "unknown" {
+  return "unknown";
+}
+
+/**
+ * One fixed message per reason; a `switch` (not a lookup table) so `constructor` and `__proto__` are
+ * plain strings. `raw` is untrusted: the cast lets the compiler check every protocol reason is
+ * handled, while at run time the `default` still catches whatever else arrives.
+ */
+function openFailure(raw: string): { reason: OpenFailureReason; message: string } {
+  const reason = raw as Extract<ArtifactOpenResponse, { opened: false }>["reason"];
+  switch (reason) {
+    case "missing":
+      return { reason, message: "That file no longer exists; the list was refreshed" };
+    case "host":
+      return { reason, message: "Orca could not open the file" };
+    case "invalid":
+      return { reason, message: "That spec is no longer in the list; the list was refreshed" };
+    default:
+      return { reason: unknownReason(reason), message: "The file could not be opened" };
+  }
+}
+
+/** `null`, `undefined`, `""` and `false` mean "nothing failed"; anything else is a failure. */
+function parseOpenError(value: unknown): { reason: OpenFailureReason; message: string } | undefined {
+  if (value === undefined || value === null || value === "" || value === false) return undefined;
+  return openFailure(typeof value === "string" ? value : "");
+}
+
+/**
+ * `undefined` when the snapshot cannot be drawn (malformed: anything the builder trips over, even
+ * `null`); never throws and never keeps the cause.
+ */
+function baseState(snapshot: SpecsListResponse, expanded: ReadonlySet<string> | undefined): BaseViewState | undefined {
+  try {
+    const { groups } = snapshot;
+    // Decision: a remote worktree in focus hides the other groups' tree too. The panel says what it
+    // cannot do (read remote workspaces) rather than mix a partial list into that message; a project
+    // does not mix local and remote worktrees in practice.
+    if (groups.some((g) => g.current === true && g.remote === true)) {
+      return { kind: "remote", message: REMOTE_MESSAGE };
+    }
+    const tree = buildTree(snapshot, expanded);
+    const notices = tree.clipped ? [CLIPPED_NOTICE] : [];
+    if (snapshot.truncated === true) {
+      return { kind: "truncated", tree, notices: [TRUNCATED_NOTICE, ...notices] };
+    }
+    if (groups.every((g) => g.specs.length === 0)) return { kind: "empty", message: EMPTY_MESSAGE };
+    return { kind: "tree", tree, notices };
+  } catch {
+    return undefined; // a row the builder cannot read: the exception message is not shown
+  }
+}
+
+/**
+ * Pick the screen. Pure: never throws, never mutates, never echoes its inputs. Precedence:
+ *
+ * 1. `error`: the last open failed (`missing`, `host`, `invalid`, anything else is `unknown`); it
+ *    carries the view underneath as `base`.
+ * 2. `remote`: the worktree in focus is remote (shown instead of an empty list).
+ * 3. `truncated`: the host cut the list (carries the tree that fits; also holds the `clipped` note).
+ * 4. `empty`: no group has a spec.
+ * 5. `tree`, with the `clipped` note when `buildTree` cut specs.
+ *
+ * A snapshot that cannot be drawn is `error` / `unavailable` (or, when an open error is also
+ * present, that open error without a `base`). `expanded` goes to `buildTree`.
+ */
+export function viewState(
+  snapshot: SpecsListResponse,
+  openError: unknown,
+  expanded?: ReadonlySet<string>,
+): ViewState {
+  const base = baseState(snapshot, expanded);
+  const failure = parseOpenError(openError);
+  if (failure) return base ? { kind: "error", ...failure, base } : { kind: "error", ...failure };
+  if (base) return base;
+  return { kind: "error", reason: "unavailable", message: UNAVAILABLE_MESSAGE };
 }
