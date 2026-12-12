@@ -175,7 +175,7 @@
 
 ### T009 — Registro de compatibilidade dos alvos
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T007, T025, T026
 - **Files:**
   - create: `docs/platform-compat.md`
