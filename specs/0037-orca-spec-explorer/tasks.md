@@ -343,7 +343,7 @@
 
 ### T021 — Serviço: `rev` monotônico e `specs.changed`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T019
 - **Files:**
   - modify: `orca-plugin/src/specs/service.ts`
