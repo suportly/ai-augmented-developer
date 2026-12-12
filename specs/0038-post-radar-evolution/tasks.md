@@ -390,10 +390,28 @@
   - [ ] Commit message: `docs(platforms): T022 Antigravity conferido no agente real`.
 - **Notes:** ação do mantenedor (cl-5). O `implement` não instala o `agy`: para aqui, pede a instalação e a conferência, e registra o que o mantenedor informar. O PR não é aberto sem esta task concluída.
 
+### T027 — Manifesto do plugin aceito pelo Claude Code atual
+
+- **Status:** done
+- **Depends on:** T019
+- **Files:**
+  - modify: `src/aiadev/manifests.py`
+  - modify: `.claude-plugin/plugin.json`
+  - modify: `scripts/evals_record.py`
+  - test: `tests/test_manifests.py`
+  - test: `tests/test_evals_record.py`
+- **Spec scenarios:** Story 1 scenario 2, Story 3 scenario 5
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: o manifesto derivado para o Claude Code não traz `agents` como diretório; todo caminho em `agents` termina em `.md`, existe e não é o `README.md`; `evals_record.py` recusa gravar, deixando o registro anterior intacto, quando o resultado traz um plugin com `problem`.
+  - [ ] Minimum implementation makes the test pass (ADR-17); `aiadev manifests --check` sai com 0.
+  - [ ] Conferido no agente real: `claude plugin validate .` não acusa erro no `plugin.json` nem no `marketplace.json`; a saída vai no relato.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `fix(manifest): T027 agents do plugin em forma aceita pelo Claude Code`.
+
 ### T023 — Primeira gravação do registro de evals
 
 - **Status:** pending
-- **Depends on:** T019
+- **Depends on:** T019, T027
 - **Files:**
   - create: `evals/record.json`
   - modify: `evals/coverage.yaml`

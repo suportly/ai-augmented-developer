@@ -137,6 +137,7 @@ Como mantenedor, quero casos que rodam um agente de verdade e contam em quantas 
 - **cl-6** (2026-12-12, mantenedor): a conferência no OpenCode 1.18.30 real mostrou que os agents revisores, gravados com `tools` em texto, fazem o OpenCode recusar a configuração inteira. O handler do OpenCode é corrigido nesta branch: grava os agents sem o campo `tools`, e a perda da restrição de só-leitura dos revisores vira nota de instalação.
 - **cl-7** (2026-12-12, mantenedor): no Gemini CLI 0.46.0 os mesmos agents não carregam (`tools` em texto, ele espera lista). A instalação do Gemini não muda (cenário 9); a falha é declarada no registro e numa nota de instalação do alvo.
 - **cl-8** (2026-12-12, mantenedor): duas conferências ficam parciais no registro, com o motivo escrito: no Gemini CLI só a descoberta de skills e agents (o produto recusa sessão headless de conta individual); no Claude Code, skills, comandos e agents, sem a leitura do `CLAUDE.md` (não observável via `claude -p` na máquina da conferência).
+- **cl-9** (2026-12-12, achado da sonda de evals autorizada pelo mantenedor): o Claude Code 2.1.346 rejeita o manifesto do plugin (`agents: "./agents/"` — "must end with .md") e por isso recusa rodar os casos de eval. O manifesto é corrigido nesta branch, na derivação (`src/aiadev/manifests.py`), e conferido com `claude plugin validate`.
 
 <!-- section: Data touched -->
 ## Data touched

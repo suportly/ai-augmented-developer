@@ -33,7 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def test_claude_plugin_manifest_matches_derivation():
     sources = read_sources(REPO_ROOT)
-    expected = render_json(derive_plugin_manifest(sources.version, sources.pyproject))
+    expected = render_json(derive_plugin_manifest(sources.version, sources.pyproject, sources.agents))
     actual = (REPO_ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")
     assert actual == expected, (
         ".claude-plugin/plugin.json is out of sync with the derivation; "
@@ -77,6 +77,7 @@ def test_plugin_manifest_skills_and_agents_paths_exist():
         (REPO_ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")
     )
     skills_dir = REPO_ROOT / manifest["skills"]
-    agents_dir = REPO_ROOT / manifest["agents"]
     assert skills_dir.is_dir(), f"{manifest['skills']} does not exist on disk"
-    assert agents_dir.is_dir(), f"{manifest['agents']} does not exist on disk"
+    # T027: agents is a list of .md files (the form Claude Code accepts).
+    for rel in manifest["agents"]:
+        assert (REPO_ROOT / rel).is_file(), f"{rel} does not exist on disk"

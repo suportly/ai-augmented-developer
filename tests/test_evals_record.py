@@ -98,6 +98,7 @@ def make_agent(
     help_text: str = HELP_OK,
     errors: dict[str, list] | None = None,
     mutate: Path | None = None,
+    suite_plugins: list[dict] | None = None,
 ) -> tuple[Path, Path]:
     """A fake ``claude``. Returns (executable, argv log)."""
     scores = scores if scores is not None else {name: [1.0] * 5 for name in CASES}
@@ -112,6 +113,7 @@ def make_agent(
         "help_text": help_text,
         "errors": errors or {},
         "mutate": str(mutate) if mutate else None,
+        "suite_plugins": suite_plugins,
     }
     bindir = tmp_path / "bin"
     bindir.mkdir(parents=True, exist_ok=True)
@@ -155,6 +157,8 @@ def make_agent(
                             for name, s in cfg["scores"].items()
                         ]
                         doc = {{"schemaVersion": 1, "partial": cfg["partial"], "cases": cases}}
+                        if cfg["suite_plugins"] is not None:
+                            doc["suite"] = {{"threshold": 0, "plugins": cfg["suite_plugins"]}}
                         open(path, "w").write(json.dumps(doc))
                 sys.exit(cfg["eval_exit"])
             sys.exit(64)
@@ -314,6 +318,10 @@ FAILURES = {
     "json-missing": ({"write_json": False}, "--json"),
     "json-malformed": ({"raw_json": "{not json"}, "not valid JSON"),
     "json-partial-flag": ({"partial": True}, "partial"),
+    "plugin-manifest-invalid": (
+        {"suite_plugins": [{"name": "ai-augmented-developer", "path": ".", "problem": "manifest_invalid"}]},
+        "manifest_invalid",
+    ),
     "case-missing": ({"scores": {"trigger-a": [1] * 5}}, "defect-b"),
     "fewer-runs-than-n": ({"scores": {"trigger-a": [1] * 5, "defect-b": [1] * 4}}, "defect-b"),
 }
@@ -341,6 +349,36 @@ def test_precondition_failures_leave_the_record_untouched(rec, tree, tmp_path, c
         assert record.read_bytes() == previous
     else:
         assert not record.exists()
+
+
+def test_plugin_problem_is_refused_naming_plugin_and_problem(rec, tree, tmp_path, capsys):
+    """T027 / cl-9: a refused probe run exits 0 with score-0 runs and a
+    ``suite.plugins[].problem``; recording it would write k = 0 as the truth."""
+    previous = write_old_record(tree)
+    problems = [
+        {"name": "ai-augmented-developer", "path": str(tree), "problem": "manifest_invalid"},
+    ]
+    # score 0 on every run, as the real refused run reported
+    agent, _ = make_agent(
+        tmp_path, scores={name: [0.0] * 5 for name in CASES}, suite_plugins=problems
+    )
+    before = snapshot(tree)
+
+    code = run(rec, tree, agent)
+
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "ai-augmented-developer" in err and "manifest_invalid" in err, err
+    assert snapshot(tree) == before
+    assert (tree / "evals" / "record.json").read_bytes() == previous
+    assert not [p for p in (tree / "evals").iterdir() if p.name.endswith(".tmp")]
+
+
+def test_plugins_without_problem_do_not_block_recording(rec, tree, tmp_path):
+    agent, _ = make_agent(
+        tmp_path, suite_plugins=[{"name": "ai-augmented-developer", "path": str(tree)}]
+    )
+    assert run(rec, tree, agent) == 0
 
 
 def test_exit_2_does_not_use_partial_json(rec, tree, tmp_path, capsys):
@@ -605,3 +643,19 @@ def test_fixture_is_marked_as_assembled_from_the_documentation():
     assert "2026-12-12" in readme
     assert "not captured" in readme.lower()
     assert "T023" in readme
+
+
+def test_plugin_problem_field_names_are_in_the_constants_block(rec):
+    # Observed in a refused probe run on 2026-12-12 (Claude Code 2.1.346).
+    assert (rec.F_SUITE, rec.F_SUITE_PLUGINS, rec.F_PLUGIN_NAME, rec.F_PLUGIN_PROBLEM) == (
+        "suite", "plugins", "name", "problem",
+    )
+    out = rec.parse_agent_output(
+        {
+            "schemaVersion": 1,
+            "partial": False,
+            "suite": {"plugins": [{"name": "p", "path": "/x", "problem": "manifest_invalid"}]},
+            "cases": [],
+        }
+    )
+    assert out.plugin_problems == (("p", "manifest_invalid"),)

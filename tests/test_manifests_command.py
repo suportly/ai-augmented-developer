@@ -40,6 +40,7 @@ def _build_minimal_workspace(dest: pathlib.Path) -> pathlib.Path:
     shutil.copy(REPO_ROOT / "pyproject.toml", dest / "pyproject.toml")
     (dest / "presets").mkdir(parents=True, exist_ok=True)
     shutil.copy(REPO_ROOT / "presets" / "catalog.json", dest / "presets" / "catalog.json")
+    shutil.copytree(REPO_ROOT / "agents", dest / "agents")  # read_sources lists agent files
     shutil.copytree(REPO_ROOT / ".claude-plugin", dest / ".claude-plugin")
     shutil.copytree(REPO_ROOT / ".cursor-plugin", dest / ".cursor-plugin")
     return dest

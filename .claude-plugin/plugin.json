@@ -17,5 +17,10 @@
     "skills"
   ],
   "skills": "./skills/",
-  "agents": "./agents/"
+  "agents": [
+    "./agents/code-reviewer.md",
+    "./agents/implementer.md",
+    "./agents/plan-document-reviewer.md",
+    "./agents/spec-document-reviewer.md"
+  ]
 }

@@ -75,6 +75,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refused the whole configuration when an agent carried it. As a consequence
   the reviewer agents are not restricted to read-only tools on OpenCode; the
   install prints a note that says so.
+- Claude Code plugin manifest: `.claude-plugin/plugin.json` declared `agents`
+  as the directory `./agents/`, which Claude Code 2.1.346 rejects (its own
+  validator says the value must end in `.md`). The manifest now lists each
+  `agents/*.md` file, and `aiadev manifests --check` derives that list.
 
 ## [0.30.0] - 2026-11-06
 

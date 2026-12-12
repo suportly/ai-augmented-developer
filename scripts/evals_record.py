@@ -28,7 +28,9 @@ The command it builds (target first, as the documentation requires, because
 
 Nothing is written unless every precondition holds: the command exists and
 its ``plugin eval --help`` lists ``--runs`` and ``--max-cost-usd``, ``evals/``
-is writable (checked before the paid run), the agent exits 0 (exit 2 is the cost ceiling or a
+is writable (checked before the paid run), the result lists no plugin with a
+``problem`` (a manifest the agent refuses to load makes it exit 0 with every
+run at score 0), the agent exits 0 (exit 2 is the cost ceiling or a
 rejected credential: a partial result), the ``--json`` file is well formed
 and has every case of ``evals/coverage.yaml`` with ``n`` completed runs, and
 the content of the cases did not change while the agent ran. The record is
@@ -90,10 +92,13 @@ ALLOW_TOOLS = ("Read", "Glob", "Grep", "Skill", "Agent")
 # ``parse_agent_output``. Documented at
 # https://code.claude.com/docs/en/plugin-evals.md ("JSON result"): F_SCHEMA_VERSION,
 # F_PARTIAL, F_CASES, F_CASE_NAME, F_ARMS/F_ARM_WITH, F_RUN_ERROR, F_RUN_ABORTED,
-# F_RUN_SKIPPED. NOT named by the page, assumed: F_RUN_SCORE (the page says "a
-# run's score is the fraction of its graders that passed"), and that
-# ``cases[].name`` equals the case directory name. Task T023 checks both
-# against a real capture.
+# F_RUN_SKIPPED. Confirmed by a refused probe run on 2026-12-12 (Claude Code
+# 2.1.346; its manifest did not load, so no case ran): F_RUN_SCORE, that
+# ``cases[].name`` equals the case directory name, and the plugin-level
+# F_SUITE / F_SUITE_PLUGINS / F_PLUGIN_NAME / F_PLUGIN_PROBLEM
+# (``suite.plugins[] = {name, path, problem}``; with ``problem`` set the exit
+# code is still 0 and every run reports score 0 and an ``error``). Still to be
+# checked against a full capture in T023: the shape of the per-grader entries.
 F_SCHEMA_VERSION = "schemaVersion"
 F_PARTIAL = "partial"
 F_PARTIAL_REASON = "partialReason"
@@ -101,10 +106,14 @@ F_CASES = "cases"
 F_CASE_NAME = "name"
 F_ARMS = "arms"
 F_ARM_WITH = "with"
-F_RUN_SCORE = "score"  # assumed
+F_RUN_SCORE = "score"
 F_RUN_ERROR = "error"
 F_RUN_ABORTED = "aborted"
 F_RUN_SKIPPED = "skippedPaidGraders"
+F_SUITE = "suite"
+F_SUITE_PLUGINS = "plugins"
+F_PLUGIN_NAME = "name"
+F_PLUGIN_PROBLEM = "problem"
 SUPPORTED_SCHEMA_VERSION = 1
 #: A run passes when every grader passed, that is, when its score is 1.0.
 PASS_SCORE = 1.0
@@ -130,6 +139,8 @@ class AgentOutput:
     partial: bool
     partial_reason: str
     cases: dict[str, list[Run]]
+    #: ``(plugin name, problem)`` for every ``suite.plugins[]`` entry with a problem.
+    plugin_problems: tuple[tuple[str, str], ...] = ()
 
 
 def _keys(obj: object) -> str:
@@ -176,10 +187,18 @@ def parse_agent_output(data: object) -> AgentOutput:
             passed = completed and run.get(F_RUN_ERROR) is None and score >= PASS_SCORE - 1e-9
             out.append(Run(completed=completed, passed=passed, errored=run.get(F_RUN_ERROR) is not None))
         parsed[name] = out
+    suite = data.get(F_SUITE)
+    plugins = suite.get(F_SUITE_PLUGINS) if isinstance(suite, dict) else None
+    problems = tuple(
+        (str(entry.get(F_PLUGIN_NAME) or "?"), str(entry[F_PLUGIN_PROBLEM]))
+        for entry in (plugins if isinstance(plugins, list) else [])
+        if isinstance(entry, dict) and entry.get(F_PLUGIN_PROBLEM)
+    )
     return AgentOutput(
         partial=bool(data.get(F_PARTIAL)),
         partial_reason=str(data.get(F_PARTIAL_REASON) or ""),
         cases=parsed,
+        plugin_problems=problems,
     )
 
 
@@ -254,6 +273,14 @@ def _read_output(json_path: Path, coverage: dict, runs: int) -> dict[str, list[R
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise RecordError(f"the agent's --json result is not valid JSON: {exc}") from exc
     output = parse_agent_output(data)
+    if output.plugin_problems:
+        # The agent exits 0 here and reports every run as score 0: recording
+        # that would write k = 0 as if the cases had failed (cl-9, ADR-17).
+        listed = "; ".join(f"plugin {name}: {problem}" for name, problem in output.plugin_problems)
+        raise RecordError(
+            f"the agent could not load the plugin under test ({listed}); the cases "
+            "did not run, nothing was recorded. Fix it (try `claude plugin validate .`) and rerun."
+        )
     if output.partial:
         raise RecordError(
             f"the agent's result is partial ({output.partial_reason or 'no reason given'}); "
