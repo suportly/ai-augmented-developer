@@ -4,7 +4,7 @@
 
 **Branch:** `feature/0038-post-radar-evolution`
 **Created:** 2026-12-12
-**Status:** Draft <!-- Draft | In review | Approved | Implemented -->
+**Status:** Implemented <!-- Draft | In review | Approved | Implemented -->
 **Spec ID:** 0038 <!-- auto-incrementing integer -->
 **Language:** pt-BR <!-- BCP-47 tag; downstream artifacts use it. -->
 **UI:** no <!-- yes if the feature adds or changes screens -->
@@ -58,7 +58,7 @@ Premissa conferida contra a missão (`specs/_product/mission.md`, *Out of scope*
 - **Fase 1.** Existe um registro versionado com uma linha por alvo (Claude Code, Codex, Cursor, OpenCode, Gemini): versão do agente testada, data, o que foi exercitado, resultado e a evidência. Codex, Cursor e Antigravity podem constar como não conferidos no agente real, com a fonte oficial lida (cl-5, cl-10). Todo artefato que a versão testada não carrega está corrigido no handler ou declarado como limitação no registro e avisado pelo `aiadev install` daquele alvo. Existe um alvo novo para o Antigravity CLI, com instalação, sincronização e remoção como nos demais, e o alvo Gemini continua disponível como legado.
 - **Fase 2.** `aiadev preflight plan` aborta para seção obrigatória só com texto de template, story com menos de 3 cenários e cenário sem Given/When/Then, nomeando o ponto; avisa, sem abortar, para qualificador vago em critério ou cenário. Rodado sobre as specs do repositório a partir da 0030 com status Approved ou Implemented, o lint não produz abort algum, e esse resultado fica gravado como caso de teste.
 - **Fase 3.** Existe uma suíte de evals no repositório que roda um agente contra casos de disparo de skill e de defeito plantado e registra o resultado como "k de n" por caso num arquivo versionado, com n de pelo menos 5; cada caso declara o seu mínimo de k. O CI falha quando um PR altera texto de skill, agent ou rule coberto por caso e o registro não corresponde ao conteúdo novo, ou quando algum caso está abaixo do seu mínimo.
-- **Em todas as fases.** Só a suíte de evals é opcional. Para todo projeto que atualizar mudam o aviso de limitação no `aiadev install` (fase 1) e os aborts novos do preflight (fase 2). `scripts/instruction_budget.py --check` passa, e todo teto de `docs/instruction-budget.json` que subir tem `reason` citando a 0038 e a autorização do mantenedor.
+- **Em todas as fases.** Só a suíte de evals é opcional. Para todo projeto que atualizar mudam o aviso de limitação no `aiadev install` (fase 1) e os aborts novos do preflight (fase 2); para quem instala no OpenCode mudam também os agents, gravados sem o campo `tools` (cl-6), e para quem usa o plugin do Claude Code muda o manifesto, que passa a listar os agents arquivo a arquivo (cl-9). `scripts/instruction_budget.py --check` passa, e todo teto de `docs/instruction-budget.json` que subir tem `reason` citando a 0038 e a autorização do mantenedor.
 
 <!-- section: Non-goals -->
 ## Non-goals
@@ -139,11 +139,14 @@ Como mantenedor, quero casos que rodam um agente de verdade e contam em quantas 
 - **cl-8** (2026-12-12, mantenedor): duas conferências ficam parciais no registro, com o motivo escrito: no Gemini CLI só a descoberta de skills e agents (o produto recusa sessão headless de conta individual); no Claude Code, skills, comandos e agents, sem a leitura do `CLAUDE.md` (não observável via `claude -p` na máquina da conferência).
 - **cl-9** (2026-12-12, achado da sonda de evals autorizada pelo mantenedor): o Claude Code 2.1.346 rejeita o manifesto do plugin (`agents: "./agents/"` — "must end with .md") e por isso recusa rodar os casos de eval. O manifesto é corrigido nesta branch, na derivação (`src/aiadev/manifests.py`), e conferido com `claude plugin validate`.
 - **cl-10** (2026-12-12, mantenedor): a conferência do Antigravity no agente real, exigida pela cl-5, é dispensada; o `agy` não é instalado para esta spec. A linha do Antigravity entra no registro como "não conferido no agente real", com a documentação oficial lida, como as de Codex e Cursor. O alvo novo vai para o merge conferido só contra a documentação e pelos testes de instalação.
+- **cl-11** (2026-12-12, mantenedor): depois do `analyze`, o mantenedor pediu a correção do drift na própria branch, antes do review. A spec passa a `Implemented` e as seções Success criteria, Data touched, Out-of-band effects e Open risks passam a citar o que cl-6 e cl-9 mudaram. Fica registrado também o aceite dado na conversa para o uso pago dos evals: sondas com teto de 2 USD cada e, depois, a gravação completa com teto de 15 USD; o gasto foi de cerca de 6 USD (sondas, somadas, perto de 2,40; gravação 3,69), e o relatório do comando não foi publicado. Esse aceite não cobre gravações futuras. As tasks T029 e T030, abertas por esta clarificação, fecham antes do review de branch.
 
 <!-- section: Data touched -->
 ## Data touched
 
 - Arquivos novos versionados: registro de compatibilidade dos alvos (fase 1), lista de qualificadores vagos (fase 2), casos e registro de evals (fase 3).
+- Arquivos existentes alterados fora do código do CLI: `.claude-plugin/plugin.json` (lista de agents, cl-9) e `specs/0032-find-skills/spec.md` (um cenário reescrito em Given/When/Then, para a spec passar no lint da fase 2).
+- Uma saída real do `claude plugin eval` fica versionada como amostra de teste em `tests/fixtures/evals/`, com os caminhos locais trocados por `<repo>` e `<tmp>`; ela traz custos e horários das execuções e também os textos fictícios dos casos e as respostas do agente e do juiz sobre eles; nenhum dado pessoal nem caminho local.
 - Nenhum dado pessoal, credencial ou dado de usuário final.
 
 <!-- section: Out-of-band effects -->
@@ -151,14 +154,16 @@ Como mantenedor, quero casos que rodam um agente de verdade e contam em quantas 
 
 - O Antigravity passa a aparecer como alvo na instalação e na documentação; quem usa o alvo Gemini não é migrado.
 - Projetos consumidores passam a ter `preflight plan` e `preflight tasks` abortando para spec ou plano sem conteúdo depois de atualizar; isso pede nota de mudança de comportamento no CHANGELOG.
-- Rodar a suíte de evals consome uso pago do agente na máquina de quem roda; o CI não a executa.
+- Rodar a suíte de evals consome uso pago do agente na máquina de quem roda; o CI não a executa. A primeira gravação e as sondas que a precederam já foram feitas, com o aceite registrado na cl-11.
+- No OpenCode, os agents revisores deixam de ter a restrição de só-leitura, porque o campo `tools` sai do arquivo instalado (cl-6); a instalação avisa.
+- O manifesto do plugin do Claude Code muda de `agents: "./agents/"` para a lista dos arquivos `.md` (cl-9); quem tem o plugin instalado recebe a mudança na atualização.
 - Depois de aprovada esta spec, as remodelagens do roadmap sugeridas no radar (R005, R006, R009, R011, R012, R013) são levadas ao `specs/_product/roadmap.md` pela skill `product`.
 
 <!-- section: Open risks -->
 ## Open risks
 
 - **Variância dos evals.** Com n pequeno, "k de n" oscila entre execuções; um mínimo mal escolhido num caso bloqueia PRs sem motivo ou não pega regressão. A spec fixa o n mínimo e a regra; o mínimo de cada caso é calibrado na primeira execução.
-- **Formato do comando de eval.** A página de referência do `claude plugin eval` não foi localizada na pesquisa; o formato dos casos tem de ser lido no próprio comando antes do plano.
+- **Formato do comando de eval.** Na pesquisa a página de referência do `claude plugin eval` não tinha sido localizada; ela foi achada durante a implementação (`https://code.claude.com/docs/en/plugin-evals.md`, citada em `tests/fixtures/evals/README.md`) e o formato dos casos foi conferido contra ela e contra o próprio comando. O risco que resta é o formato mudar numa versão futura do Claude Code; o script de gravação recusa uma saída que não reconhece.
 - **Falso positivo do lint.** Qualificador vago depende de idioma e contexto; por isso é aviso, não abort.
 - **Formato do Antigravity não conferido.** O radar não leu em fonte primária o manifesto nem os diretórios que o Antigravity CLI carrega; o plano começa por essa leitura, e o que ele não suportar vira limitação declarada, não improviso.
 - **Fatos de segunda mão.** O que o radar diz sobre OpenCode 2.x, a data de corte do Gemini CLI e o nome do Cursor vem de fontes secundárias; a fase 1 existe para conferir, não para agir sobre o relato.

@@ -125,6 +125,7 @@
   - [ ] Minimum implementation makes the test pass (ADR-5, ADR-6).
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(install): T007 notas de instalação para OpenCode e Cursor`.
+- **Notes:** a impressão das notas em `src/aiadev/commands/install.py` já tinha entrado no T005; o commit desta task não toca o arquivo.
 
 ### T008 — Alvo Gemini continua igual
 
@@ -170,6 +171,7 @@
   - [ ] Minimum implementation makes the test pass: só `install_notes()`; os arquivos gravados pela instalação do Gemini não mudam (os testes do T008 seguem verdes).
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(gemini): T026 nota de instalação sobre agents não carregados`.
+- **Notes:** o teste de "alvo sem nota" que usava o Gemini mudou para o Claude Code em `tests/test_install_e2e.py`; `tests/test_install_gemini.py` não precisou mudar.
 
 **Phase 2 — Registro de compatibilidade**
 
@@ -219,6 +221,7 @@
   - [ ] Minimum implementation makes the test pass: o cenário da spec 0032 ganha o When sem mudar o sentido (cl-4) e as cópias são congeladas depois da correção.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `test(lint): T011 fixtures 0030-0035 e When na spec 0032`.
+- **Notes:** o commit `e63d206` (sem id no título) pertence a esta task: faz `tests/test_no_terse_references.py`, `tests/test_no_dangling_removed_refs.py` e `tests/test_frontend_design_attribution.py` ignorarem `tests/fixtures/spec_lint/`, porque as cópias congeladas trazem de propósito termos que esses testes proíbem no resto do repositório (ADR-12).
 
 ### T012 — Lint de seções obrigatórias da spec
 
@@ -294,6 +297,7 @@
   - [ ] Pendências das revisões de T014 e T015 fechadas aqui, com teste: um `team.toml` malformado vira item visível do preflight, não traceback; um Constitution Check sem nenhuma linha com Status gera abort (Story 2, cenário 4).
   - [ ] No other existing test regresses (`pytest tests/test_preflight*.py`); `aiadev preflight plan --feature 0038-post-radar-evolution` e `aiadev preflight tasks --feature 0038-post-radar-evolution` continuam saindo com 0.
   - [ ] Commit message: `feat(preflight): T016 lint de spec e de plano no preflight`.
+- **Notes:** o commit também preenche `tests/fixtures/preflight/reference/plan.md`, o plano de referência dos testes do preflight, que passou a ser lido pelo lint de plano.
 
 **Phase 4 — Evals de comportamento**
 
@@ -409,6 +413,7 @@
   - [ ] Conferido no agente real: `claude plugin validate .` não acusa erro no `plugin.json` nem no `marketplace.json`; a saída vai no relato.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `fix(manifest): T027 agents do plugin em forma aceita pelo Claude Code`.
+- **Notes:** o commit também toca `src/aiadev/commands/manifests.py` (passa a lista de agents à derivação), `tests/test_manifests_command.py`, `tests/test_manifests_in_sync.py`, `tests/fixtures/evals/README.md` e o `CHANGELOG.md`. A saída do `claude plugin validate .` fica versionada em `docs/platform-compat.md` pela T029.
 
 ### T023 — Primeira gravação do registro de evals
 
@@ -425,7 +430,7 @@
   - [ ] A saída JSON real da primeira gravação substitui a amostra montada da documentação em `tests/fixtures/` (T019), e os nomes de campo lidos por `evals_record.py` são corrigidos se diferirem.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(evals): T023 primeira gravação do registro`.
-- **Notes:** consome uso pago do agente na máquina do mantenedor. O `implement` informa o teto de custo configurado e só roda depois do aceite explícito do mantenedor.
+- **Notes:** consome uso pago do agente na máquina do mantenedor. O `implement` informa o teto de custo configurado e só roda depois do aceite explícito do mantenedor. O aceite está na cl-11. As sondas mostraram que o caso de disparo de `specify` marcava 0 de 5 com a pergunta "pode já começar a codar?"; por isso o commit também reescreve o prompt desse caso, bloqueia a ferramenta `Agent` nos quatro casos de disparo e ajusta `scripts/evals_record.py`, `tests/test_evals_record.py`, `tests/fixtures/evals/` e o `CHANGELOG.md`.
 
 ### T024 — Verificação final
 
@@ -440,10 +445,60 @@
   - [ ] `pytest --cov=src/aiadev --cov-report=term --cov-fail-under=80` passa; a saída resumida é colada no corpo do PR.
   - [ ] Commit message: `chore: T024 verificação final da 0038` (só se houver ajuste a commitar).
 
+**Phase 6 — Correção do drift apontado pelo `analyze` (cl-11)**
+
+### T028 — Spec, plano e tasks sincronizados com cl-6 a cl-11
+
+- **Status:** done
+- **Depends on:** T024
+- **Files:**
+  - modify: `specs/0038-post-radar-evolution/spec.md`
+  - modify: `specs/0038-post-radar-evolution/plan.md`
+  - modify: `specs/0038-post-radar-evolution/tasks.md`
+- **Spec scenarios:** Success criterion #4
+- **Acceptance:**
+  - [ ] A spec está em `Implemented`, tem a cl-11 e cita, em Success criteria, Data touched, Out-of-band effects e Open risks, o que cl-6 e cl-9 mudaram.
+  - [ ] O plano cita cl-1 a cl-11, os quatro handlers com `install_notes()`, a forma escolhida no ADR-17 e, na estrutura e nas fases, os arquivos dos ADR-16 e ADR-17.
+  - [ ] `aiadev preflight plan`, `preflight tasks` e `preflight implement` saem com 0 para a feature.
+  - [ ] Commit message: `docs(0038): T028 spec, plano e tasks sincronizados com o analyze`.
+- **Notes:** só documentos da feature; não há teste que falhe antes (Artigo II não se aplica a prosa de spec).
+
+### T029 — Documentação que faltava e evidência do validador
+
+- **Status:** pending
+- **Depends on:** T028
+- **Files:**
+  - modify: `docs/articles/preflight.md`
+  - modify: `docs/agent-skills-interop.md`
+  - modify: `docs/platform-compat.md`
+  - test: `tests/test_platform_compat_doc.py`
+  - test: `tests/test_preflight_spec_lint.py`
+  - test: `tests/test_interop_docs.py`
+- **Spec scenarios:** Story 1 scenario 2, scenario 8; Story 2 scenario 1, scenario 4
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `docs/platform-compat.md` registra, na parte do Claude Code, a correção do manifesto do plugin (cl-9) com o comando `claude plugin validate .` e a saída dele; a seção de limitações do registro diz que o Antigravity não instala comandos (cenário 8); `docs/articles/preflight.md` nomeia os aborts novos de `preflight plan` e `preflight tasks` e o aviso de qualificador vago; `docs/agent-skills-interop.md` tem linha do Antigravity na tabela de `paths` por plataforma.
+  - [ ] Minimum implementation makes the test pass. A saída do `claude plugin validate .` é a real, rodada nesta máquina (comando local, sem custo), com caminhos locais trocados por `<repo>`.
+  - [ ] markdownlint sem achado nos arquivos tocados; nenhum outro teste regride.
+  - [ ] Commit message: `docs: T029 preflight, interop e evidência do validador do plugin`.
+
+### T030 — Asserts que faltavam nos cenários
+
+- **Status:** pending
+- **Depends on:** T028
+- **Files:**
+  - test: `tests/test_preflight_spec_lint.py`
+- **Spec scenarios:** Story 2 scenario 6; plano, orçamento de desempenho
+- **Acceptance:**
+  - [ ] Teste novo: com `[lint.vague_qualifiers]` válido em `_aiadev/team.toml` trocando a lista do idioma, `preflight.check("plan")` muda o resultado nos dois sentidos (um termo da lista padrão deixa de avisar; um termo novo passa a avisar).
+  - [ ] Teste novo: `preflight.check("plan")` sobre uma spec de 300 linhas termina abaixo de 1 s (medido com `time.perf_counter`, melhor de três execuções).
+  - [ ] Os dois testes são vistos falhando por mutação temporária (override ignorado; limite reduzido), e a mutação é desfeita antes do commit; nenhum código de produção muda. Se algum deles revelar defeito real, o `implement` para e relata.
+  - [ ] Commit message: `test(preflight): T030 override de qualificadores e orçamento de tempo pelo preflight`.
+
 ## Parallelization hints
 
 - Parallel group A (arquivos disjuntos, sem dependência entre si): T001, T011, T017.
-- Dentro de cada fase as tasks são seriais, na ordem do arquivo; as fases 1, 3 e 4 não dependem uma da outra.
+- Dentro de cada fase as tasks seguem as dependências declaradas; as fases 1, 3 e 4 não dependem uma da outra. Na execução, T020 fechou antes de T019, e T027 e T023 antes de T022, sem violar dependência.
+- T029 e T030 tocam o mesmo arquivo de teste e rodam em série.
 
 ## Post-task checklist
 
