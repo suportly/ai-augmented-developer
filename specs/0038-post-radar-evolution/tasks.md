@@ -76,7 +76,7 @@
 
 ### T005 — Alvo antigravity no install, com instalação e remoção de ponta a ponta
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T002, T004
 - **Files:**
   - modify: `src/aiadev/install_engine.py`

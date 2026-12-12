@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 
@@ -275,6 +276,87 @@ def test_codex_platform_round_trip(
     assert not (project / "AGENTS.md").exists()
     assert not (project / ".codex").exists()
     assert not (project / ".aiadev").exists()
+
+
+def test_antigravity_platform_round_trip(
+    aiadev_root_env: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
+    """Install lean for Antigravity end-to-end; layout, notes, and uninstall."""
+    # The isolated framework copy carries no ``rules/``; bring the real one
+    # so the rules role is exercised too.
+    shutil.copytree(
+        pathlib.Path(__file__).resolve().parents[1] / "rules",
+        aiadev_root_env / "rules",
+    )
+    project = tmp_path / "antigravity-project"
+    project.mkdir()
+    # A hand-made skill that the framework did not install.
+    handmade = project / ".agents" / "skills" / "mine" / "SKILL.md"
+    handmade.parent.mkdir(parents=True)
+    handmade.write_text("---\nname: mine\n---\nhand made\n", encoding="utf-8")
+    runner = CliRunner()
+
+    install = _invoke_install(
+        runner,
+        project,
+        "--preset",
+        "lean",
+        "--platform",
+        "antigravity",
+        "--non-interactive",
+        "--vars",
+        "PROJECT_NAME=AgyDemo",
+    )
+    assert install.exit_code == 0, install.output
+
+    assert (project / "AGENTS.md").is_file()
+    assert (project / ".agents" / "skills" / "specify" / "SKILL.md").is_file()
+    assert (project / ".agents" / "agents" / "code-reviewer.md").is_file()
+    assert (project / ".agents" / "rules" / "code-style.md").is_file()
+    # No agent-specific directory of another platform, no command file.
+    for other in (".claude", ".gemini", ".cursor", ".opencode", ".codex"):
+        assert not (project / other).exists(), other
+    assert not list(project.rglob("commands"))
+
+    # The target's limitations are printed as warnings.
+    output = " ".join(install.output.split())
+    assert "no commands directory" in output
+    assert "/<skill-name>" in output
+    assert ".agents/skills/" in output and "other agents" in output
+    assert "without `tools` and `model`" in output
+
+    uninstall = _invoke_install(
+        runner, project, "--preset", "lean", "--platform", "antigravity", "--uninstall"
+    )
+    assert uninstall.exit_code == 0, uninstall.output
+    assert not (project / "AGENTS.md").exists()
+    assert not (project / ".agents" / "skills" / "specify").exists()
+    assert not (project / ".agents" / "agents").exists()
+    assert not (project / ".agents" / "rules").exists()
+    assert not (project / ".aiadev").exists()
+    # Only what the framework installed is removed.
+    assert handmade.read_text(encoding="utf-8") == "---\nname: mine\n---\nhand made\n"
+
+
+def test_platform_without_notes_prints_no_extra_warning(
+    aiadev_root_env: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
+    """A handler with no ``install_notes`` adds no target warning."""
+    project = tmp_path / "gemini-project"
+    project.mkdir()
+    result = _invoke_install(
+        CliRunner(),
+        project,
+        "--preset",
+        "lean",
+        "--platform",
+        "gemini",
+        "--non-interactive",
+        "--vars",
+        "PROJECT_NAME=GeminiDemo",
+    )
+    assert result.exit_code == 0, result.output
+    assert "no commands directory" not in result.output
 
 
 def test_user_scope_round_trip_with_fake_home(

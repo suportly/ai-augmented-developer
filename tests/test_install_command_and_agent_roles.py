@@ -13,7 +13,7 @@ import pathlib
 import pytest
 
 from aiadev.platforms import claude_code as cc
-from aiadev.platforms import codex, cursor, gemini, opencode
+from aiadev.platforms import antigravity, codex, cursor, gemini, opencode
 
 
 class TestResolveTargetCommand:
@@ -42,6 +42,7 @@ class TestResolveTargetAgent:
             (codex, pathlib.Path(".codex") / "agents" / "code-reviewer.md"),
             (opencode, pathlib.Path(".opencode") / "agents" / "code-reviewer.md"),
             (gemini, pathlib.Path(".gemini") / "agents" / "code-reviewer.md"),
+            (antigravity, pathlib.Path(".agents") / "agents" / "code-reviewer.md"),
         ],
     )
     def test_agent_lands_in_platform_dir(
@@ -57,6 +58,28 @@ class TestResolveTargetRejectsEmptyName:
         with pytest.raises(ValueError, match="non-empty name"):
             handler.resolve_target(role, "", tmp_path)
 
+    @pytest.mark.parametrize("role", ["agent", "rule"])
+    def test_antigravity_empty_name_raises(self, tmp_path: pathlib.Path, role: str) -> None:
+        with pytest.raises(ValueError, match="non-empty name"):
+            antigravity.resolve_target(role, "", tmp_path)
+
+
+class TestAntigravityHasNoCommands:
+    """Antigravity is the documented exception: commands are not installed."""
+
+    def test_command_role_is_not_supported(self) -> None:
+        assert antigravity.role_supported("command") is False
+
+    def test_command_has_no_target(self, tmp_path: pathlib.Path) -> None:
+        with pytest.raises(ValueError, match="command"):
+            antigravity.resolve_target("command", "specify", tmp_path)
+
+    def test_preset_commands_are_not_yielded(self, tmp_path: pathlib.Path) -> None:
+        (tmp_path / "commands").mkdir()
+        (tmp_path / "commands" / "baz.md").write_text("---\ndescription: x\n---\n", encoding="utf-8")
+        roles = [r for (r, _n, _p) in antigravity.iter_preset_artifacts(tmp_path)]
+        assert "command" not in roles
+
 
 class TestResolveTargetRule:
     @pytest.mark.parametrize(
@@ -67,6 +90,7 @@ class TestResolveTargetRule:
             (codex, pathlib.Path(".codex") / "rules" / "code-style.md"),
             (opencode, pathlib.Path(".opencode") / "rules" / "code-style.md"),
             (gemini, pathlib.Path(".gemini") / "rules" / "code-style.md"),
+            (antigravity, pathlib.Path(".agents") / "rules" / "code-style.md"),
         ],
     )
     def test_rule_lands_in_platform_dir(
@@ -80,6 +104,10 @@ class TestUserScopeSupportsNewRoles:
     @pytest.mark.parametrize("role", ["command", "agent", "skill", "rule"])
     def test_user_scope_supports_shareable_roles(self, handler, role: str) -> None:
         assert handler.user_scope_supported(role) is True
+
+    @pytest.mark.parametrize("role", ["agent", "skill", "rule"])
+    def test_antigravity_user_scope_supports_non_command_roles(self, role: str) -> None:
+        assert antigravity.user_scope_supported(role) is True
 
 
 class TestIterPresetArtifactsIncludesCommandsAndAgents:
@@ -106,6 +134,12 @@ class TestIterPresetArtifactsIncludesCommandsAndAgents:
         (tmp_path / "agents" / "qux.md").write_text("---\nname: qux\n---\n", encoding="utf-8")
         roles = [(r, n) for (r, n, _p) in handler.iter_preset_artifacts(tmp_path)]
         assert ("command", "baz") in roles
+        assert ("agent", "qux") in roles
+
+    def test_antigravity_yields_agents(self, tmp_path: pathlib.Path) -> None:
+        (tmp_path / "agents").mkdir()
+        (tmp_path / "agents" / "qux.md").write_text("---\nname: qux\n---\n", encoding="utf-8")
+        roles = [(r, n) for (r, n, _p) in antigravity.iter_preset_artifacts(tmp_path)]
         assert ("agent", "qux") in roles
 
 

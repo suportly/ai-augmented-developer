@@ -44,6 +44,18 @@ def role_supported(role: ArtifactRole) -> bool:
     return role != "command"
 
 
+def install_notes() -> Tuple[str, ...]:
+    """Limitations of this target, printed by ``aiadev install`` (ADR-4)."""
+    return (
+        "Antigravity has no commands directory, so commands are not installed; "
+        "each skill is invoked as `/<skill-name>` (there is no `/aia:<name>`).",
+        ".agents/skills/ is also read by other agents (OpenCode, Cursor/Grok "
+        "Build): installing two targets in one project shows the skills twice.",
+        "Agents are written without `tools` and `model`: Antigravity uses its "
+        "own tool and model names.",
+    )
+
+
 def user_scope_supported(role: ArtifactRole) -> bool:
     return role in _USER_SCOPE_ROLES
 

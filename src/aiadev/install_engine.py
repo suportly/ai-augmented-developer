@@ -38,7 +38,7 @@ from .install_manifest import (
     save as save_manifest,
 )
 from .placeholders import find_unresolved, substitute
-from .platforms import claude_code, codex, cursor, gemini, opencode
+from .platforms import antigravity, claude_code, codex, cursor, gemini, opencode
 
 # Stable order commands/agents/skills install in. Preserves the legacy
 # agent_file→constitution→skill order for manifests that already exist,
@@ -80,6 +80,7 @@ _PLATFORMS = {
     "codex": codex,
     "opencode": opencode,
     "gemini": gemini,
+    "antigravity": antigravity,
 }
 
 
