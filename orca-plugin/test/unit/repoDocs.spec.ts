@@ -89,13 +89,19 @@ describe("repository docs for the Orca plugin (T033, Art. VII)", () => {
   });
 
   // RELEASE STEP (done for 0.1.0, the first release): the "no release yet" anchors became "0.1.0 is the
-  // first version" plus "catalog install not yet exercised". The framework CHANGELOG keeps spec 0037
-  // under [Unreleased] because the framework is not versioned by the plugin.
+  // first version" plus "catalog install not yet exercised". The framework CHANGELOG recorded spec 0037
+  // under [Unreleased] until the framework release 0.31.0 moved the entry to its own section, so the
+  // entry is found by content: the one "## [...]" section that cites spec 0037, whatever its heading.
   describe("CHANGELOG.md", () => {
-    const unreleased = (): string => section(read("CHANGELOG.md"), /^## \[Unreleased\]/, 2);
+    const sections = (): string[] =>
+      read("CHANGELOG.md")
+        .split(/^(?=## \[)/m)
+        .filter((s) => /^## \[/.test(s));
+    const citing = (): string[] => sections().filter((s) => /\b0037\b/.test(s));
+    const unreleased = (): string => citing()[0] ?? "";
 
-    it("cites spec 0037 under [Unreleased]", () => {
-      expect(unreleased()).to.match(/\b0037\b/);
+    it("cites spec 0037 in exactly one section", () => {
+      expect(citing()).to.have.lengthOf(1);
     });
 
     it("says it is an Orca plugin, that 0.1.0 is its first version, and that catalog install is not yet exercised", () => {
@@ -109,7 +115,7 @@ describe("repository docs for the Orca plugin (T033, Art. VII)", () => {
       expect(flat).to.not.include("0.0.0");
     });
 
-    it("does not leak spec 0037 into a released section", () => {
+    it("does not repeat spec 0037 outside that section", () => {
       const rest = read("CHANGELOG.md").replace(unreleased(), "");
       expect(rest).to.not.match(/\b0037\b/);
     });

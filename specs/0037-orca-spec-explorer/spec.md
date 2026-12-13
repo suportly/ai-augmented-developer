@@ -4,7 +4,7 @@
 
 **Branch:** `feature/0037-orca-spec-explorer`
 **Created:** 2026-12-11
-**Status:** PR Open — #70
+**Status:** Implemented <!-- Draft | In review | Approved | Implemented -->
 **Spec ID:** 0037 <!-- auto-incrementing integer -->
 **Language:** pt-BR <!-- BCP-47 tag; downstream artifacts use it. -->
 **UI:** yes <!-- yes if the feature adds or changes screens -->
