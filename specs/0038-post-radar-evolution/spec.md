@@ -4,7 +4,7 @@
 
 **Branch:** `feature/0038-post-radar-evolution`
 **Created:** 2026-12-12
-**Status:** PR Open — #74
+**Status:** Implemented <!-- Draft | In review | Approved | Implemented -->
 **Spec ID:** 0038 <!-- auto-incrementing integer -->
 **Language:** pt-BR <!-- BCP-47 tag; downstream artifacts use it. -->
 **UI:** no <!-- yes if the feature adds or changes screens -->

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-12
+
 ### Added
 
 - Spec **0037 — orca-spec-explorer**. A new plugin for [Orca](https://github.com/stablyai/orca) in
