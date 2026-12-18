@@ -89,3 +89,58 @@ def test_tasks_done_commits_only_the_status_flip() -> None:
 def test_package_base_is_head_before_dispatch_and_head_after() -> None:
     text = SKILL.read_text(encoding="utf-8")
     assert "HEAD before" in text and "HEAD after" in text
+
+
+# --- T006: model-tier table and choice rule (Story 3 scenarios 1, 2, 3, 6) ---
+TIERS = (
+    pathlib.Path(__file__).resolve().parent.parent
+    / "skills" / "implement" / "references" / "model-tiers.md"
+)
+
+
+def _tier_table() -> dict[str, str]:
+    rows: dict[str, str] = {}
+    for line in TIERS.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+        if line.startswith("|") and len(cells) >= 2:
+            rows[cells[0]] = cells[1]
+    return rows
+
+
+def test_tier_table_maps_each_level_to_a_model() -> None:
+    table = _tier_table()
+    assert table["barato"] == "haiku"
+    assert table["intermediário"] == "sonnet"
+    assert table["capaz"] == "opus"
+
+
+def _rule() -> str:
+    return TIERS.read_text(encoding="utf-8").lower()
+
+
+def test_rule_mechanical_task_is_cheap() -> None:
+    rule = _rule()
+    assert "código completo" in rule and "1–2 arquivos" in rule
+
+
+def test_rule_integration_task_is_intermediate_and_reviewer_floor() -> None:
+    rule = _rule()
+    assert "integração entre arquivos" in rule
+    assert "piso do revisor por task" in rule
+
+
+def test_rule_branch_review_is_capable() -> None:
+    assert "revisão da branch" in _rule()
+
+
+def test_rule_late_fix_rounds_escalate() -> None:
+    rule = _rule()
+    assert "rodada 4 ou 5" in rule and "um nível acima" in rule
+
+
+def test_rule_non_resolving_targets_and_agent_model_param() -> None:
+    rule = _rule()
+    for target in ("antigravity", "codex", "gemini cli", "opencode"):
+        assert target in rule
+    assert "recomendação" in rule
+    assert "`model`" in rule
