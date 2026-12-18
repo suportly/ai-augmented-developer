@@ -4,7 +4,7 @@
 
 **Branch:** `feature/0039-orca-task-list`
 **Created:** 2026-12-18
-**Status:** Approved <!-- Draft | In review | Approved | Implemented -->
+**Status:** PR Open — #77 <!-- Draft | In review | Approved | Implemented -->
 **Spec ID:** 0039 <!-- auto-incrementing integer -->
 **Language:** pt-BR <!-- BCP-47 tag; downstream artifacts use it. -->
 **UI:** yes <!-- yes if the feature adds or changes screens -->
