@@ -37,6 +37,7 @@ For each task in declared order: read row → skip-if-done → dispatch implemen
 The **orchestrator** (you), not the implementer, owns every step that reads or mutates `tasks.md`; the subagent's file list never includes it. No parallel implementers on tasks touching the same files.
 
 0. **First call**, in parallel: `aiadev preflight implement --feature <slug> --format json` and `Read` of `tasks.md`, `plan.md`, `spec.md`. Paths come from JSON `docs`, test command from `test_command`. `ok: false` aborts.
+   Before dispatching the first task run `aiadev tasks scan --feature <slug>`; judge its table (task text vs plan, producer × consumer, tests vs code). A preflight block (same `modify`, no `Depends on`) is fixed before T001 in the artifacts (declare `Depends on` or adjust the task), not only in chat; scope decision: ask the user; warning: decide, record one line in the task's Notes; no pairs: proceed silently.
 1. **Read the row** with the rules of `aiadev.tasks_status` (owner of the `**Status:**` grammar). Malformed status, a value outside `pending|in_progress|blocked|done`, or a `done`-prefix violation: halt non-zero, surface the error verbatim, no auto-repair.
 2. **Skip if `done`** (resume guard). `in_progress` counts as `pending` (crashed run): re-dispatch.
 3. **Task context.** When `task_context: true` in `preset.yaml` or `--task-context`, read `references/task-context.md` and follow it; otherwise skip this step.

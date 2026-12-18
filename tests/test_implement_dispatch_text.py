@@ -309,3 +309,26 @@ def test_single_fix_wave_one_implementer_one_rereview() -> None:
 
 def test_clean_review_runs_review_package_clean() -> None:
     assert "aiadev review-package --feature <slug> --clean" in _rcr()
+
+
+# --- T015: conflict scan before the first task (Story 4 scenario 3) ---
+def _skill_text() -> str:
+    return SKILL.read_text(encoding="utf-8")
+
+
+def test_skill_runs_tasks_scan_before_first_task() -> None:
+    body = _skill_text()
+    assert "aiadev tasks scan --feature <slug>" in body
+    assert "Before dispatching the first task run `aiadev tasks scan" in body
+
+
+def test_skill_blocker_resolved_in_artifacts_before_t001() -> None:
+    body = _skill_text()
+    assert "before T001" in body
+    assert "`Depends on`" in body
+    assert "ask the user" in body
+
+
+def test_skill_warning_is_decided_and_recorded() -> None:
+    body = _skill_text()
+    assert "warning" in body and "one line in the task's Notes" in body
