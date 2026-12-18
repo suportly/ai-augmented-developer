@@ -190,7 +190,7 @@
 
 ### T012 — Leitor de `tasks.md`: Depends on, Files e Batch
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - create: `src/aiadev/tasks_graph.py`
