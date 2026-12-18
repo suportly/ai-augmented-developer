@@ -257,6 +257,9 @@ def test_code_reviewer_has_short_rereview_mode() -> None:
     assert "only the fix diff" in body
     assert "new breakage only inside" in body
     assert "do not redo the full passes" in body
+    assert "Read the whole fix diff" in body
+    assert "each `resolved` cites the `file:line` of the changed code" in body
+    assert "still MUST carry `### Why no issues`" in body
 
 
 def test_review_gate_covers_rereview() -> None:
