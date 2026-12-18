@@ -163,6 +163,57 @@ describe("orca-plugin README", () => {
     expect(flat).to.match(/periodic rescan/i);
   });
 
+  it("says the panel lists the tasks of an open spec, each with an icon and its status as text", () => {
+    const section = flat.slice(flat.indexOf("## Task list"), flat.indexOf("## Install"));
+    expect(section, "a '## Task list' section before Install").to.not.equal("");
+    expect(section).to.match(/tasks of an open spec/i);
+    expect(section).to.match(/icon/i);
+    expect(section).to.match(/status as text|status in text/i);
+    for (const status of ["pending", "in progress", "blocked", "done", "unknown"]) {
+      expect(section, status).to.include(`\`${status}\``);
+    }
+    expect(section).to.match(/pressing a task opens the `tasks\.md` of its spec/i);
+    expect(section).to.match(/does not jump to a line/i);
+    expect(readme.split("\n").some((l) => l.startsWith("- ") && /task list/i.test(l)), "Task list in What it does").to.equal(true);
+  });
+
+  it("states the task limits and the notices that say tasks were cut", () => {
+    expect(flat).to.match(/100 specs open at a time/i);
+    expect(flat).to.match(/200 tasks per spec/i);
+    expect(flat).to.include("… N more tasks not shown");
+    expect(flat).to.include("Some tasks are not shown");
+  });
+
+  it("states the limits that the cut and the budgets leave: hidden active task, byte budget, remote, extra request", () => {
+    const section = flat.slice(flat.indexOf("## Task list"), flat.indexOf("## Install"));
+    // (a) the cut keeps the first tasks of the file, with no filter by status
+    expect(section).to.match(/keeps the first tasks of `tasks\.md`/i);
+    expect(section).to.match(/no filter by status/i);
+    expect(section).to.match(/task that is `in progress` or `blocked`/i);
+    // (b) the worker answers within a byte budget, so many open specs mean fewer tasks each
+    expect(section).to.match(/byte budget per response/i);
+    expect(section).to.match(/a spec with 40 tasks can show fewer when many specs are open/i);
+    // (c) a remote worktree out of focus is not read
+    expect(section).to.match(/remote worktree out of focus/i);
+    expect(section).to.match(/remote workspace, not read/i);
+    expect(section).to.match(/shows no tasks/i);
+    // (d) one extra request, so the tasks come after the artifacts
+    expect(section).to.match(/one extra request/i);
+    expect(section).to.match(/a moment after the artifacts/i);
+  });
+
+  it("says the task list needs the updated plugin and degrades quietly otherwise", () => {
+    expect(flat).to.match(/old panel or an old worker/i);
+    expect(flat).to.match(/no tasks and no error/i);
+  });
+
+  it("keeps the panel read-only after the task list and promises no latency for it", () => {
+    const section = flat.slice(flat.indexOf("## Task list"), flat.indexOf("## Install"));
+    expect(section).to.match(/read-only/i);
+    expect(section).to.not.match(/\b\d+\s?(s|ms)\b/i);
+    expect(section).to.not.match(/instant/i);
+  });
+
   it("makes no unmeasured latency promise and does not mention the Marketplace", () => {
     expect(flat).to.not.match(/\b\d+\s?ms\b/i);
     expect(flat).to.not.match(/real[- ]time/i);
@@ -171,12 +222,24 @@ describe("orca-plugin README", () => {
 });
 
 describe("orca-plugin CHANGELOG", () => {
-  it("has an empty Unreleased section above the manifest version's release block, dated", () => {
+  it("keeps the heading order: Unreleased above the manifest version's dated release block", () => {
     const unreleased = changelog.indexOf("## [Unreleased]");
     const released = changelog.indexOf(`## [${manifest.version}] - 2026-12-12`);
     expect(unreleased, "[Unreleased] heading").to.be.greaterThan(-1);
     expect(released, "release heading for the manifest version").to.be.greaterThan(unreleased);
-    expect(changelog.slice(unreleased + "## [Unreleased]".length, released).trim(), "Unreleased is empty").to.equal("");
+  });
+
+  it("has a non-empty first entry under Unreleased that mentions the tasks", () => {
+    const unreleased = changelog.indexOf("## [Unreleased]");
+    const released = changelog.indexOf(`## [${manifest.version}] - 2026-12-12`);
+    const block = changelog.slice(unreleased + "## [Unreleased]".length, released);
+    expect(block.trim(), "Unreleased is not empty").to.not.equal("");
+    expect(block).to.match(/^### Added/m);
+    const entry = block.split("\n").find((l) => l.startsWith("- ")) ?? "";
+    expect(entry, "first list item under Unreleased").to.not.equal("");
+    expect(entry).to.match(/tasks/i);
+    // The release is out of scope: no version bump rides along with the entry.
+    expect(block).to.not.match(/^## \[/m);
   });
 
   it("keeps the entries under the release block and drops the pre-release wording", () => {

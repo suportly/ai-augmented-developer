@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
-import type { SpecRow, SpecsListResponse, WorktreeGroup } from "../protocol";
+import type { SpecRow, SpecsListResponse, TaskRow, WorktreeGroup } from "../protocol";
 import type { FileSystem } from "../vendor/io/filesystem";
 import type { DirExists, HostPort, Watcher } from "./ports";
 import { resolveScope } from "./scope";
@@ -9,10 +9,14 @@ import type { Scope, ScopeWorktree } from "./scope";
 import {
   MAX_BRANCH_CHARS,
   MAX_NAME_CHARS,
+  attachTasks,
   buildWorktreeSnapshot,
   capResponse,
+  fitTasks,
   markCurrent,
+  parseOpenSpecs,
   shortBranch,
+  tasksSig,
   truncate,
 } from "./snapshot";
 import { WatchCoordinator } from "./watch";
@@ -35,6 +39,9 @@ export const READ_TIMEOUT_MS = 10_000;
 
 /** Ceiling for a serialized `specs.list` response; Orca rejects answers over 1 MiB. */
 export const MAX_RESPONSE_BYTES = 900 * 1024;
+
+/** Ceiling for the tasks part of one `specs.list` response (ADR-3); the rest of the cap is for rows. */
+export const MAX_TASKS_BYTES = 256 * 1024;
 
 /**
  * `name` and `branch` come from the host and have no natural bound; cut like the spec rows. An
@@ -162,11 +169,22 @@ export interface SpecsServiceDeps {
   onError?: (info: ServiceErrorInfo) => void;
   /** Called once per applied worktree read, with counts only. Contained like `onError`. */
   onScan?: (info: ScanInfo) => void;
+  /** Ceiling of a serialized `specs.list` answer. Default: `MAX_RESPONSE_BYTES`. Tests only. */
+  maxResponseBytes?: number;
+  /** Ceiling of the tasks part of an answer. Default: `MAX_TASKS_BYTES`. Tests only. */
+  maxTasksBytes?: number;
 }
 
 interface WorktreeState {
   info: ScopeWorktree;
   rows: SpecRow[];
+  /** Cut tasks of each spec (by `specDirName`) of the last applied read; a spec without tasks has no entry. */
+  tasks: Map<string, TaskRow[]>;
+  /**
+   * `tasksSig` of each entry of `tasks`, computed once when the read is applied (never in
+   * `changed()`), so the snapshot key sees a status change the `done/total` counters do not.
+   */
+  taskSigs: Map<string, string>;
   /** Rereads started so far; each takes the next number. */
   started: number;
   /** Number of the newest reread applied; an older one that settles later is dropped. */
@@ -208,6 +226,8 @@ export class SpecsService {
   private readonly onChanged: ((event: { rev: number }) => void) | undefined;
   private readonly onError: ((info: ServiceErrorInfo) => void) | undefined;
   private readonly onScan: ((info: ScanInfo) => void) | undefined;
+  private readonly maxResponseBytes: number;
+  private readonly maxTasksBytes: number;
   /** Monotonic: bumped only when the visible snapshot differs from the last one published. */
   private rev = 0;
   /**
@@ -226,6 +246,8 @@ export class SpecsService {
     this.onChanged = deps.onChanged;
     this.onError = deps.onError;
     this.onScan = deps.onScan;
+    this.maxResponseBytes = deps.maxResponseBytes ?? MAX_RESPONSE_BYTES;
+    this.maxTasksBytes = deps.maxTasksBytes ?? MAX_TASKS_BYTES;
     this.lastKey = this.snapshotKey();
     const clock = deps.clock ?? realClock;
     this.clock = clock;
@@ -283,8 +305,14 @@ export class SpecsService {
     }
   }
 
-  /** Current `specs.list` answer: groups in host order, current feature marked, size capped. */
-  list(): SpecsListResponse {
+  /**
+   * Current `specs.list` answer: groups in host order, current feature marked, size capped.
+   * `open` is the panel's untrusted request (`SpecsListRequest.open`): the rows it names, and
+   * only existing rows of local worktrees, carry their tasks (cut per spec); anything else in it
+   * is ignored and it never throws. Without a usable `open` the answer has no `tasks`. Reads
+   * the stored state only: no disk access, and the `rev` does not depend on `open`.
+   */
+  list(open?: unknown): SpecsListResponse {
     const groups: WorktreeGroup[] = this.scope.worktrees.map((wt) => ({
       workspaceId: wt.id,
       name: wt.name,
@@ -293,10 +321,17 @@ export class SpecsService {
       remote: wt.remote,
       specs: this.states.get(wt.id)?.rows ?? [],
     }));
-    return capResponse(
-      { epoch: this.epoch, rev: this.rev, groups: markCurrent(groups, this.scope), truncated: this.scope.truncated },
-      MAX_RESPONSE_BYTES,
-    );
+    const marked = markCurrent(groups, this.scope);
+    const withTasks = attachTasks(marked, parseOpenSpecs(open), (id, dir) => this.states.get(id)?.tasks.get(dir));
+    const response: SpecsListResponse = {
+      epoch: this.epoch,
+      rev: this.rev,
+      groups: withTasks,
+      truncated: this.scope.truncated,
+    };
+    // The tasks are fitted to what the rows leave free first, so they never make the cap cut a
+    // spec; the cap is the last step, so it holds for the response as sent.
+    return capResponse(fitTasks(response, this.maxResponseBytes, this.maxTasksBytes), this.maxResponseBytes);
   }
 
   /** Resolves when the queued events are applied and no read is in flight. */
@@ -440,6 +475,8 @@ export class SpecsService {
       this.states.set(wt.id, {
         info: wt,
         rows: [],
+        tasks: new Map(),
+        taskSigs: new Map(),
         started: 0,
         applied: 0,
         failing: new Set(),
@@ -465,14 +502,15 @@ export class SpecsService {
     // The codes this read failed with: a worktree of broken files is one report, not many.
     const codes = new Set<string>();
     let rows: SpecRow[] | undefined;
+    let tasks = new Map<string, TaskRow[]>();
     try {
-      rows = await withTimeout(
+      ({ rows, tasks } = await withTimeout(
         buildWorktreeSnapshot(this.fs, { name: state.info.name, fsPath: state.info.path }, (code) =>
           codes.add(code),
         ),
         READ_TIMEOUT_MS,
         this.limitClock,
-      );
+      ));
     } catch (err) {
       codes.add(err instanceof TimeoutError ? "read_timeout" : (errnoCode(err) ?? "read_failed"));
     }
@@ -488,6 +526,8 @@ export class SpecsService {
     }
     state.applied = generation;
     state.rows = rows;
+    state.tasks = tasks;
+    state.taskSigs = new Map([...tasks].map(([dir, list]) => [dir, tasksSig(list)]));
     this.changed();
     this.reportScan();
   }
@@ -531,6 +571,9 @@ export class SpecsService {
   /** What `list()` would answer, without `rev`, as a stable string for structural comparison. */
   private snapshotKey(): string {
     const { groups, truncated } = this.list();
-    return JSON.stringify({ groups, truncated });
+    // The tasks are not in `list()` yet; their signatures (already computed) stand in for them,
+    // for every spec: the service does not know which ones a panel has open.
+    const sigs = this.scope.worktrees.map((wt) => [...(this.states.get(wt.id)?.taskSigs ?? [])]);
+    return JSON.stringify({ groups, truncated, sigs });
   }
 }

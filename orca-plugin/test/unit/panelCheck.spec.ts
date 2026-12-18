@@ -2,7 +2,9 @@ import { expect } from "chai";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
-import { CLIPPED_NOTICE, EMPTY_MESSAGE, REMOTE_MESSAGE, TRUNCATED_NOTICE, UNAVAILABLE_MESSAGE } from "../../src/panelModel";
+import { tasksClipped, withTasks } from "../../src/panelFixtures";
+import type { SpecsListResponse } from "../../src/protocol";
+import { CLIPPED_NOTICE, EMPTY_MESSAGE, REMOTE_MESSAGE, TASKS_CLIPPED_NOTICE, TRUNCATED_NOTICE, UNAVAILABLE_MESSAGE, buildTree, viewState } from "../../src/panelModel";
 
 // What the real panel DRAWS in each scenario of src/panel.check.ts, read from `orca plugin check
 // --json` (Orca's own renderer, offline). `orca plugin check` exits 0 for any panel that renders
@@ -27,6 +29,8 @@ interface Item {
   key: string;
   label: string;
   description?: string;
+  icon?: string;
+  disabled?: boolean;
   hasChildren?: boolean;
   children?: Item[];
 }
@@ -81,7 +85,20 @@ describe("panel.check.ts scenarios, as Orca draws them", () => {
 
   it("reports exactly the scenarios the file defines, all clean", () => {
     expect([...byScenario.keys()].sort()).to.deep.equal(
-      ["empty", "huge", "huge long titles", "list", "list after an Orca event", "remote", "remote out of focus", "restarted worker", "truncated", "unavailable"],
+      [
+        "empty",
+        "huge",
+        "huge long titles",
+        "list",
+        "list after an Orca event",
+        "remote",
+        "remote out of focus",
+        "restarted worker",
+        "tasks",
+        "tasks clipped",
+        "truncated",
+        "unavailable",
+      ],
     );
     for (const [name, result] of byScenario) {
       expect(result.issues, `${name}: issues`).to.deep.equal([]);
@@ -127,6 +144,32 @@ describe("panel.check.ts scenarios, as Orca draws them", () => {
     expect(items[0].description).to.equal(undefined);
   });
 
+  it("a remote worktree out of focus draws no task leaf", () => {
+    const leaves = treeOf("remote out of focus").flatMap((g) => g.children ?? []).flatMap((s) => s.children ?? []);
+    expect(leaves.filter((n) => n.icon !== undefined)).to.deep.equal([]);
+    expect(treeOf("remote out of focus")[1].children).to.equal(undefined);
+  });
+
+  // `orca plugin check` only renders: it cannot press a spec, and the panel's open keys live in a memory
+  // atom that `persisted` does not seed. So a scenario draws every spec CLOSED (lazy, `hasChildren`), even
+  // when the answer carries `tasks`. The five leaves and the cut note of the same fixtures are asserted
+  // below, on the model, with the specs open (and `panel.test.tsx` presses them in T011).
+  it("tasks: an answer that carries tasks draws cleanly, the specs closed, the counters on the rows", () => {
+    const specs = treeOf("tasks").flatMap((g) => g.children ?? []);
+    expect(specs.map((s) => s.label)).to.deep.equal(["0004 — Gizmo", "0005 — Cog"]);
+    expect(specs.map((s) => s.description)).to.deep.equal(["implementing · 2/6 tasks · approved", "spec · draft"]);
+    expect(specs.map((s) => s.hasChildren)).to.deep.equal([true, true]);
+    expect(specs.flatMap((s) => s.children ?? [])).to.deep.equal([]);
+    expect(texts("tasks")).to.deep.equal([]);
+  });
+
+  it("tasks clipped: a long answer draws cleanly, closed, and no notice yet (nothing is cut while it is closed)", () => {
+    const specs = treeOf("tasks clipped").flatMap((g) => g.children ?? []);
+    expect(specs.map((s) => s.description)).to.deep.equal(["implementing · 50/300 tasks · approved"]);
+    expect(specs[0].children).to.equal(undefined);
+    expect(texts("tasks clipped")).to.deep.equal([]);
+  });
+
   it("truncated: the notice above the list", () => {
     expect(texts("truncated")).to.include(TRUNCATED_NOTICE);
     expect(treeOf("truncated")).to.have.length(2);
@@ -157,5 +200,38 @@ describe("panel.check.ts scenarios, as Orca draws them", () => {
     expect(titles("unavailable", "EmptyState")).to.deep.equal([UNAVAILABLE_MESSAGE]);
     const buttons = walk(get("unavailable").tree).filter((n) => n.type === "Button");
     expect(buttons).to.have.length(1);
+  });
+});
+
+// The same fixtures the `tasks` and `tasks clipped` scenarios use, drawn by the model with every spec
+// open (what a scenario cannot do): no Orca CLI needed, so this runs on a clean clone too.
+describe("panel.check.ts task fixtures, drawn open by the model", () => {
+  const openAll = (s: SpecsListResponse) => new Set(s.groups.flatMap((g) => g.specs.map((r) => `${g.workspaceId}/${r.specDirName}`)));
+  const specsOf = (s: SpecsListResponse) => buildTree(s, openAll(s)).items.flatMap((g) => g.children ?? []);
+
+  it("withTasks: five leaves with the five statuses in words and the five distinct icons; counters on the row", () => {
+    const [gizmo, cog] = specsOf(withTasks);
+    expect(gizmo.description).to.equal("implementing · 2/6 tasks · approved");
+    const leaves = (gizmo.children ?? []).filter((n) => n.icon !== undefined);
+    expect(leaves.map((n) => n.description)).to.deep.equal(["done", "done", "in progress", "blocked", "pending", "unknown"]);
+    expect(leaves.map((n) => n.icon)).to.deep.equal(["check", "check", "play", "error", "more", "info"]);
+    expect(new Set(leaves.map((n) => n.icon)).size).to.equal(5);
+    expect(new Set(leaves.map((n) => n.description)).size).to.equal(5);
+    expect(gizmo.children!.slice(0, 3).map((n) => n.label)).to.deep.equal(["spec.md", "plan.md", "tasks.md"]);
+    // a spec without tasks.md: no task leaf, only what it has
+    expect(cog.description).to.equal("spec · draft");
+    expect((cog.children ?? []).filter((n) => n.icon !== undefined)).to.deep.equal([]);
+    const state = viewState(withTasks, undefined, openAll(withTasks));
+    expect(state.kind === "tree" ? state.notices : null).to.deep.equal([]);
+  });
+
+  it("tasksClipped: 200 leaves, `… 100 more tasks not shown` last and the panel notice", () => {
+    const [long] = specsOf(tasksClipped);
+    const kids = long.children!;
+    expect(kids.filter((n) => n.icon !== undefined)).to.have.length(200);
+    expect(kids[kids.length - 1].label).to.equal("… 100 more tasks not shown");
+    expect(kids[kids.length - 1].disabled).to.equal(true);
+    const state = viewState(tasksClipped, undefined, openAll(tasksClipped));
+    expect(state.kind === "tree" ? state.notices : null).to.deep.equal([TASKS_CLIPPED_NOTICE]);
   });
 });

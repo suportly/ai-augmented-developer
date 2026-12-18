@@ -435,6 +435,28 @@ describe("worker logs carry no spec content (T023, Art. VI)", () => {
     ]);
   });
 
+  it("a list(open) of a spec whose tasks carry a secret title and an absolute path logs the same lines as a plain list (0039 T005)", async () => {
+    const taskTitle = `${SECRET} ${path.join(root, "specs", "0001-readable", "private")}`;
+    fsNode.writeFileSync(
+      path.join(root, "specs", "0001-readable", "tasks.md"),
+      `### T777 — ${taskTitle}\n\n- **Status:** blocked\n\n### T002 — corpo do texto\n\n- **Status:** pending\n`,
+    );
+    const { orca, clock } = await boot();
+    const baseline = [...orca.logs];
+    const plain: SpecsListResponse = await orca.call(SPECS_LIST);
+    const withOpen: SpecsListResponse = await orca.call(SPECS_LIST, { open: [{ workspaceId: "a", specDirName: "0001-readable" }] });
+    clock.advance(5000);
+    await flushMany();
+    // The fixture really carried the hostile content to the response (otherwise the test proves nothing).
+    const tasks = withOpen.groups[0].specs.find((s) => s.specDirName === "0001-readable")!.tasks;
+    expect(tasks?.map((t) => t.id)).to.deep.equal(["T777", "T002"]);
+    expect(plain.groups[0].specs.every((s) => s.tasks === undefined)).to.equal(true);
+    expect(orca.logs).to.deep.equal(baseline);
+    expectNoLeak(orca.logs);
+    expect(orca.logs.join("\n")).to.not.contain("T777");
+    expect(orca.logs.join("\n")).to.not.contain("private");
+  });
+
   describe("no log storm", () => {
     // Each step also waits for the real-disk reads in flight (`specs.list` does), so a count is final.
     const tick = async (orca: FakeOrca, clock: FakeClock, ms: number) => {

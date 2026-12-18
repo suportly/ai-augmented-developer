@@ -96,7 +96,7 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[
 
 describe("buildWorktreeSnapshot (fake FileSystem)", () => {
   it("lista 0013-y antes de 0012-x (id decrescente) com as linhas ja mapeadas", async () => {
-    const rows = await buildWorktreeSnapshot(
+    const { rows } = await buildWorktreeSnapshot(
       fakeFs({
         files: {
           "/wt/specs/0012-x/spec.md": specText("X"),
@@ -121,12 +121,12 @@ describe("buildWorktreeSnapshot (fake FileSystem)", () => {
   });
 
   it("worktree sem nenhum spec.md devolve [] sem lancar", async () => {
-    const rows = await buildWorktreeSnapshot(fakeFs({ files: {} }), WT);
+    const { rows } = await buildWorktreeSnapshot(fakeFs({ files: {} }), WT);
     expect(rows).to.deep.equal([]);
   });
 
   it("findFiles lancando devolve [] sem lancar", async () => {
-    const rows = await buildWorktreeSnapshot(
+    const { rows } = await buildWorktreeSnapshot(
       fakeFs({ files: {}, findError: leaky("/wt/specs", "EACCES") }),
       WT,
     );
@@ -135,7 +135,7 @@ describe("buildWorktreeSnapshot (fake FileSystem)", () => {
 
   it("falha ao ler um spec.md: essa spec fica unknown com o motivo e as demais seguem", async () => {
     const bad = "/wt/specs/0013-y/spec.md";
-    const rows = await buildWorktreeSnapshot(
+    const { rows } = await buildWorktreeSnapshot(
       fakeFs({
         files: {
           "/wt/specs/0012-x/spec.md": specText("X"),
@@ -156,7 +156,7 @@ describe("buildWorktreeSnapshot (fake FileSystem)", () => {
 
   it("falha ao ler tasks.md: a spec continua listada, unknown, com o motivo", async () => {
     const tasks = "/wt/specs/0013-y/tasks.md";
-    const rows = await buildWorktreeSnapshot(
+    const { rows } = await buildWorktreeSnapshot(
       fakeFs({
         files: {
           "/wt/specs/0012-x/spec.md": specText("X"),
@@ -175,7 +175,7 @@ describe("buildWorktreeSnapshot (fake FileSystem)", () => {
 
   it("falha em exists (plan.md): a spec continua listada, unknown, com o motivo", async () => {
     const plan = "/wt/specs/0013-y/plan.md";
-    const rows = await buildWorktreeSnapshot(
+    const { rows } = await buildWorktreeSnapshot(
       fakeFs({
         files: { "/wt/specs/0013-y/spec.md": specText("Y") },
         existsErrors: { [plan]: leaky(plan, "EIO") },
@@ -196,7 +196,7 @@ describe("buildWorktreeSnapshot (fake FileSystem)", () => {
       `${bad} ${SENTINEL}`, // non-Error rejection
     ];
     for (const failure of cases) {
-      const rows = await buildWorktreeSnapshot(
+      const { rows } = await buildWorktreeSnapshot(
         fakeFs({
           files: { [bad]: specText("Y") },
           readErrors: { [bad]: failure },
@@ -236,7 +236,7 @@ describe("buildWorktreeSnapshot (fake FileSystem)", () => {
         return p in files;
       },
     };
-    const rows = await buildWorktreeSnapshot(fake, WT);
+    const { rows } = await buildWorktreeSnapshot(fake, WT);
     expect(rows.map((r) => r.specDirName)).to.deep.equal(["0014-z", "0013-y", "0012-x"]);
     expect(rows[1].status).to.equal("unknown");
     expect(rows[1].parseError).to.equal("Could not read spec.md (EACCES)");
@@ -257,14 +257,14 @@ describe("buildWorktreeSnapshot (fake FileSystem)", () => {
         return false;
       },
     };
-    expect(await buildWorktreeSnapshot(fake, WT)).to.deep.equal([]);
+    expect((await buildWorktreeSnapshot(fake, WT)).rows).to.deep.equal([]);
   });
 
   it("title de 1 MB e branch de 4000 caracteres no spec.md: o row serializado fica pequeno", async () => {
     const huge = "A".repeat(1024 * 1024);
     // A key line over 4 KiB is not read by the parser (see the next test); this one is just under.
     const longBranch = `feature/${"b".repeat(4000)}`;
-    const rows = await buildWorktreeSnapshot(
+    const { rows } = await buildWorktreeSnapshot(
       fakeFs({
         files: { "/wt/specs/0013-y/spec.md": specText(huge, "Approved", longBranch) },
       }),
@@ -276,7 +276,7 @@ describe("buildWorktreeSnapshot (fake FileSystem)", () => {
   });
 
   it("linha de chave com mais de 4 KiB no spec.md: nao e lida, e o resto da spec segue", async () => {
-    const rows = await buildWorktreeSnapshot(
+    const { rows } = await buildWorktreeSnapshot(
       fakeFs({
         files: { "/wt/specs/0013-y/spec.md": specText("Y", "Approved", `feature/${"b".repeat(5000)}`) },
       }),
@@ -377,7 +377,7 @@ describe("buildWorktreeSnapshot (NodeFileSystem real)", () => {
     }
     if (readable) this.skip(); // root or a filesystem that ignores chmod
 
-    const rows = await buildWorktreeSnapshot(new NodeFileSystem(), { name: "main", fsPath: dir });
+    const { rows } = await buildWorktreeSnapshot(new NodeFileSystem(), { name: "main", fsPath: dir });
     expect(rows.map((r) => r.specDirName)).to.deep.equal([
       "0015-good",
       "0012-unreadable",
@@ -412,7 +412,7 @@ describe("buildWorktreeSnapshot (NodeFileSystem real)", () => {
     }
     if (listable) this.skip();
 
-    const rows = await buildWorktreeSnapshot(new NodeFileSystem(), { name: "main", fsPath: dir });
+    const { rows } = await buildWorktreeSnapshot(new NodeFileSystem(), { name: "main", fsPath: dir });
     const by = Object.fromEntries(rows.map((r) => [r.specDirName, r]));
     expect(Object.keys(by)).to.include.members(["0015-good", "0013-denied", "0010-last"]);
     expect(by["0013-denied"].status).to.equal("unknown");
@@ -423,7 +423,7 @@ describe("buildWorktreeSnapshot (NodeFileSystem real)", () => {
 
   it("worktree sem specs/ devolve []", async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "orca-snap-"));
-    const rows = await buildWorktreeSnapshot(new NodeFileSystem(), { name: "main", fsPath: root });
+    const { rows } = await buildWorktreeSnapshot(new NodeFileSystem(), { name: "main", fsPath: root });
     expect(rows).to.deep.equal([]);
   });
 });

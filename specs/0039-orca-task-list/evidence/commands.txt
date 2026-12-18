@@ -1,0 +1,608 @@
+# T013 evidence (0039 orca-task-list): bytes per task, response size, read cost, worker latency, model cost
+date: 2026-12-18 15:13 -0300 (last full run of the four sections)
+machine: macOS 27.3, arm64; node v20.20.2 (the Node 20 toolchain of this repository's CI)
+code under test: branch feature/0039-orca-task-list at f0cc91f (T001-T012 committed), working tree clean for orca-plugin/
+scope: IN-PROCESS only. createWorker + real NodeFileSystem + real NodeWatcher (fs.watch) over a temp
+  worktree, with a fake `orca` object (host answers workspace.readContext / workspace.list). Orca itself
+  was not touched. Data is synthetic (ids T001..., titles "Step 12 of the demo ...").
+NOT measured here: the panels.post -> panel delivery, the panel redraw, anything through the real Orca
+  (that is T015). The latency numbers below are not comparable to the 492 ms of 0037 (that one went through
+  the real Orca and the CLI, ~200 ms of polling, and this one has no host or IPC at all).
+
+## Red (before the evidence existed)
+
+$ ls specs/0039-orca-task-list/evidence 2>&1
+ls: specs/0039-orca-task-list/evidence: No such file or directory
+
+## Setup shared by the four commands
+
+$ cd orca-plugin
+$ export PATH=<node20>/node_modules/.bin:$PATH          # Node 20; <node20> is a scratch install of Node 20
+$ S=<scratchpad>/t013                                      # holds measure.ts (pasted in full at the end of this file) and a data/ dir
+$ # each section deletes its temp data under $S/data when it ends
+
+## 1. Bytes per TaskRow and size of the specs.list response (criterion #5; ADR-3 budgets 900 KiB total, 256 KiB of tasks)
+
+$ TS_NODE_PROJECT=tsconfig.json node -r ts-node/register $S/measure.ts bytes  -> exit 0
+node v20.20.2; darwin/arm64; section bytes
+== 1a. bytes of one TaskRow (JSON.stringify, UTF-8; +1 for the comma between tasks)
+typical (id 4 chars, title 60 chars): 107 bytes (+1 comma = 108)
+worst ascii (id 32 chars, title 200 chars, status in_progress): 275 bytes (+1 comma = 276)
+worst multi-byte (id 32, title 200 x U+4E2D, 3 bytes each): 675 bytes
+worst escaped (id 32, title 200 x U+0001, \u0001 = 6 bytes each): 1275 bytes (not reachable from a parsed tasks.md line; shown for the bound)
+
+== 1b. 100 specs open x 40 tasks, titles 60 chars (one worktree on real NodeFileSystem, createWorker + real NodeWatcher)
+rows: 100; tasksTotal per row: 40; epoch/rev of with/without equal: true
+response without open (base): 24269 bytes (23.7 KiB)
+response with 100 open: 284169 bytes (277.5 KiB); limit 900 KiB = 921600: OK
+tasks part (with minus without): 259900 bytes (253.8 KiB); limit 256 KiB = 262144: OK
+tasks sent: 2500 of 4000 offered (up to 200 per spec); tasks per row (distinct values): 25; truncated: false
+bytes per task sent (tasks part / tasks sent): 104.0
+all offered tasks would have been: 432000 bytes (421.9 KiB) of tasks
+list(open 100) handler time, 6 calls ms: 5.4 5.6 5.3 5.4 5.2 5.2 (best 5.2, worst 5.6)
+
+== 1c. 100 specs open x 200 tasks, titles 200 chars, ids 32 chars (one worktree on real NodeFileSystem, createWorker + real NodeWatcher)
+rows: 100; tasksTotal per row: 200; epoch/rev of with/without equal: true
+response without open (base): 24469 bytes (23.9 KiB)
+response with 100 open: 270369 bytes (264.0 KiB); limit 900 KiB = 921600: OK
+tasks part (with minus without): 245900 bytes (240.1 KiB); limit 256 KiB = 262144: OK
+tasks sent: 900 of 20000 offered (up to 200 per spec); tasks per row (distinct values): 9; truncated: false
+bytes per task sent (tasks part / tasks sent): 273.2
+all offered tasks would have been: 5520000 bytes (5390.6 KiB) of tasks
+list(open 100) handler time, 6 calls ms: 15.5 15.3 15.4 15.8 15.3 15.3 (best 15.3, worst 15.8)
+
+== 1d. 100 specs open x 200 tasks, titles 60 chars (typical, the 200-per-spec cap) (one worktree on real NodeFileSystem, createWorker + real NodeWatcher)
+rows: 100; tasksTotal per row: 200; epoch/rev of with/without equal: true
+response without open (base): 24469 bytes (23.9 KiB)
+response with 100 open: 284369 bytes (277.7 KiB); limit 900 KiB = 921600: OK
+tasks part (with minus without): 259900 bytes (253.8 KiB); limit 256 KiB = 262144: OK
+tasks sent: 2500 of 20000 offered (up to 200 per spec); tasks per row (distinct values): 25; truncated: false
+bytes per task sent (tasks part / tasks sent): 104.0
+all offered tasks would have been: 2160000 bytes (2109.4 KiB) of tasks
+list(open 100) handler time, 6 calls ms: 8.7 8.8 8.8 8.6 8.8 8.9 (best 8.6, worst 8.9)
+
+## 2. Read cost of 12 000 tasks (ADR-2 gate: 50 ms)
+
+$ TS_NODE_PROJECT=tsconfig.json node -r ts-node/register $S/measure.ts read  -> exit 0
+node v20.20.2; darwin/arm64; section read
+== 2. 300 specs x 40 tasks in ONE worktree (12 000 tasks)
+cold read (first, before warm-up): 66.4 ms; specs with tasks: 300; tasks: 12000
+buildWorktreeSnapshot total read, 3 runs after warm-up ms: 56.5 53.5 56.1 (best 53.5)
+tasksSig loop alone (all specs, as service.read does after the read), 10 runs ms: 3.86 3.46 3.32 3.44 3.41 3.33 3.42 3.51 3.31 3.31 (best 3.31, worst 3.86)
+ADR-2 gate 50 ms: total read OVER (53.5 ms); sig loop within (3.31 ms)
+decomposition: buildSpecModels alone (find + read + vendored parser, the 0037 work), 3 runs ms: 54.6 55.4 57.7 (best 54.6)
+decomposition: toTaskRow over the 12 000 parsed tasks alone (what 0039 adds in buildWorktreeSnapshot), 3 runs ms: 0.3 0.3 0.3 (best 0.3)
+decomposition: buildWorktreeSnapshot, 300 specs with NO tasks.md, 3 runs ms: 29.9 28.5 29.8 (best 28.5)
+
+== 2. 5 worktrees x 60 specs x 40 tasks (12 000 tasks over 5 reads)
+cold read (first, before warm-up): 55.3 ms; specs with tasks: 300; tasks: 12000
+buildWorktreeSnapshot total read, 3 runs after warm-up ms: 57.1 58.1 57.6 (best 57.1)
+tasksSig loop alone (all specs, as service.read does after the read), 10 runs ms: 4.18 3.76 3.69 3.55 3.68 3.63 3.50 3.45 3.47 3.25 (best 3.25, worst 4.18)
+ADR-2 gate 50 ms: total read OVER (57.1 ms); sig loop within (3.25 ms)
+
+
+## 3. Worker latency, worker side only (criterion #3 ceiling: 2000 ms); 1 unrecorded warm-up toggle + 5 recorded runs per row
+
+$ TS_NODE_PROJECT=tsconfig.json node -r ts-node/register $S/measure.ts latency  -> exit 0
+node v20.20.2; darwin/arm64; section latency
+40-task spec, worktree = that spec only (40 tasks) | status-only (T001 in_progress <-> blocked, tasksDone/tasksTotal unchanged)
+  post(specs.changed) ms: 267.2 267.6 265.5 265.2 267.7 | best 265.2 worst 267.7
+  specs.list returns new rev+status ms: 267.6 267.8 265.7 265.3 267.9 | best 265.3 worst 267.9 | ceiling 2000: OK
+40-task spec, worktree = that spec only (40 tasks) | counter moves (T001 in_progress <-> done, tasksDone +1/-1)
+  post(specs.changed) ms: 268.0 265.5 267.1 255.7 265.6 | best 255.7 worst 268.0
+  specs.list returns new rev+status ms: 268.3 265.6 267.4 255.8 265.7 | best 255.8 worst 268.3 | ceiling 2000: OK
+200-task spec, worktree = that spec only (200 tasks) | status-only (T001 in_progress <-> blocked, tasksDone/tasksTotal unchanged)
+  post(specs.changed) ms: 265.8 268.1 265.9 264.2 265.0 | best 264.2 worst 268.1
+  specs.list returns new rev+status ms: 265.9 268.6 266.1 264.6 266.0 | best 264.6 worst 268.6 | ceiling 2000: OK
+200-task spec, worktree = that spec only (200 tasks) | counter moves (T001 in_progress <-> done, tasksDone +1/-1)
+  post(specs.changed) ms: 265.4 267.0 265.4 260.0 268.5 | best 260.0 worst 268.5
+  specs.list returns new rev+status ms: 265.8 267.8 265.6 260.3 270.3 | best 260.3 worst 270.3 | ceiling 2000: OK
+40-task spec + 299 other 40-task specs (12 000 tasks in the worktree) | status-only (T001 in_progress <-> blocked, tasksDone/tasksTotal unchanged)
+  post(specs.changed) ms: 338.7 358.0 337.6 326.7 358.0 | best 326.7 worst 358.0
+  specs.list returns new rev+status ms: 339.1 358.4 338.1 327.6 358.5 | best 327.6 worst 358.5 | ceiling 2000: OK
+40-task spec + 299 other 40-task specs (12 000 tasks in the worktree) | counter moves (T001 in_progress <-> done, tasksDone +1/-1)
+  post(specs.changed) ms: 339.6 344.2 344.4 339.0 350.5 | best 339.0 worst 350.5
+  specs.list returns new rev+status ms: 340.5 344.7 344.9 339.5 351.1 | best 339.5 worst 351.1 | ceiling 2000: OK
+200-task spec + 299 other 40-task specs (12 160 tasks in the worktree) | status-only (T001 in_progress <-> blocked, tasksDone/tasksTotal unchanged)
+  post(specs.changed) ms: 339.8 337.0 345.6 379.1 350.2 | best 337.0 worst 379.1
+  specs.list returns new rev+status ms: 340.3 337.5 346.2 379.8 350.8 | best 337.5 worst 379.8 | ceiling 2000: OK
+200-task spec + 299 other 40-task specs (12 160 tasks in the worktree) | counter moves (T001 in_progress <-> done, tasksDone +1/-1)
+  post(specs.changed) ms: 328.7 357.0 338.6 346.9 338.7 | best 328.7 worst 357.0
+  specs.list returns new rev+status ms: 329.2 357.5 339.1 347.4 339.3 | best 329.2 worst 357.5 | ceiling 2000: OK
+
+## 4. Model cost: buildTree and buildActions on the panel side (best of 5 after a warm-up)
+
+$ TS_NODE_PROJECT=tsconfig.json node -r ts-node/register $S/measure.ts model  -> exit 0
+node v20.20.2; darwin/arm64; section model
+== 4. (a) 5 worktrees x 60 specs x 40 tasks, all open; snapshot JSON 1313919 bytes; spec keys expanded: 300; action targets: 13205
+buildTree 5 runs ms: 6.2 6.4 6.4 6.0 5.6 (best 5.6, worst 6.4); items drawn 1805; tree bytes 158660; hiddenSpecs 0; hiddenTasks 11700; open 300
+buildActions 5 runs ms: 5.0 4.7 3.7 4.6 4.9 (best 3.7, worst 5.0)
+
+== 4. (b) 1 worktree x 300 specs x 200 tasks, all open; snapshot JSON 6315944 bytes; spec keys expanded: 300; action targets: 61201
+buildTree 5 runs ms: 9.1 10.3 10.3 10.4 10.4 (best 9.1, worst 10.4); items drawn 1801; tree bytes 159557; hiddenSpecs 0; hiddenTasks 59700; open 300
+buildActions 5 runs ms: 22.1 21.7 21.8 21.8 22.0 (best 21.7, worst 22.1)
+
+
+## Notes on the runs
+
+- In-memory vs real filesystem: every section uses the real NodeFileSystem over a temp directory (not the
+  in-memory FileSystem of the unit tests). Section 3 also uses the real NodeWatcher (fs.watch, recursive),
+  so the 250 ms debounce of the WatchCoordinator is inside every latency number.
+- Section 3 changes: "status-only" toggles T001 in_progress <-> blocked (tasksDone/tasksTotal do not move,
+  only the task signature does: the ADR-2 case); "counter moves" toggles T001 in_progress <-> done (tasksDone
+  +1/-1). The time starts right before fs.writeFileSync(tasks.md); "post" is the moment panels.post(
+  "specs.changed") fires; "specs.list" is the moment a specs.list({ open: [target] }) call returns a rev above
+  the previous one AND the new status on T001. The list is polled every 5 ms after the post, which is how
+  the panel would refetch (a few ms of polling granularity is inside the number).
+- Section 2 decomposition: buildSpecModels alone (find + read + vendored parser, the work 0037 already did)
+  takes 54.6 ms, the same as the 53.5 ms total of buildWorktreeSnapshot within noise (the run-to-run spread
+  is about 2-3 ms), so the read is the 0037 work; what 0039 adds is toTaskRow (0.3 ms) and, in the service,
+  the tasksSig loop (3.3 ms). The same 300 specs with no tasks.md read in 28.5 ms: the tasks.md reading and
+  parsing is what makes the read go from about 29 to about 54 ms, and that was already so in 0037.
+- Timing noise: this machine was busier during an earlier run of the same script (other processes): that run
+  gave, for section 2, a total read of 99.9 / 102.7 / 100.0 ms (best 99.9), buildSpecModels alone 96.4 ms,
+  tasksSig 5.59 ms, no-tasks.md read 53.2 ms; and for section 4, buildTree 10.4 ms and buildActions 6.3 ms on
+  (a), 17.7 ms and 44.2 ms on (b). Latency in that run: 266-270 ms with only the target spec, 356-364 ms with
+  12 000 tasks. All of those were real runs of the same script; the tables in research.md use the final run
+  above and mention the spread.
+- Section 1: the response is cut by fitTasks, not by capResponse (truncated is false in every case, 100 rows
+  kept). With 100 specs open and 60-char titles only 25 of the 40 tasks of each spec fit the 256 KiB tasks
+  budget (k = 25); the panel will draw "... 15 more tasks not shown" under each of them.
+
+## measure.ts (the whole script; it is not in the repository, copy it to a scratch directory and run it
+## with the commands above, after replacing <repo> and <scratchpad> in the imports and in DATA with real paths)
+
+// T013 measurement script (disposable, not in the repo). Usage: measure.ts <bytes|read|latency|model>
+// In-process only: createWorker + real NodeFileSystem + real NodeWatcher over a temp worktree,
+// synthetic data only. Never talks to Orca.
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { performance } from "node:perf_hooks";
+import { createWorker } from "<repo>/orca-plugin/src/worker";
+import { buildWorktreeSnapshot, tasksSig } from "<repo>/orca-plugin/src/specs/snapshot";
+import { NodeFileSystem } from "<repo>/orca-plugin/src/specs/nodeFileSystem";
+import { buildSpecModels } from "<repo>/orca-plugin/src/vendor/model/aggregate";
+import { toTaskRow } from "<repo>/orca-plugin/src/specs/snapshot";
+import { buildTree, buildActions } from "<repo>/orca-plugin/src/panelModel";
+import type { SpecsListResponse, TaskRow, SpecRow } from "<repo>/orca-plugin/src/protocol";
+
+const DATA = "<scratchpad>/t013/data";
+const KIB = 1024;
+const bytes = (v: unknown): number => Buffer.byteLength(JSON.stringify(v), "utf8");
+const ms = (n: number): string => n.toFixed(1);
+const sleep = (n: number) => new Promise<void>((r) => setTimeout(r, n));
+const out = (line: string): void => void process.stdout.write(line + "\n");
+
+// ---------- synthetic fixtures ----------
+function title(len: number, n: number): string {
+  const base = `Step ${n} of the demo `;
+  let t = base.repeat(Math.ceil(len / base.length) + 1).slice(0, len);
+  if (t.endsWith(" ")) t = t.slice(0, -1) + "x";
+  return t;
+}
+const pad = (n: number, w = 4): string => String(n).padStart(w, "0");
+function taskId(i: number, idLen?: number): string {
+  if (!idLen) return `T${pad(i, 3)}`;
+  return "T" + String(i).padStart(idLen - 2, "0") + "A"; // T + digits + letter, idLen units
+}
+function tasksText(n: number, titleLen: number, first: string, idLen?: number): string {
+  let s = "# Tasks: demo\n\n";
+  for (let i = 1; i <= n; i++) {
+    s += `### ${taskId(i, idLen)} — ${title(titleLen, i)}\n\n- **Status:** ${i === 1 ? first : i % 5 === 0 ? "done" : "pending"}\n\n`;
+  }
+  return s;
+}
+function specText(dir: string): string {
+  return `# Feature specification: Demo ${dir}\n\n**Status:** Approved\n**Branch:** feature/${dir}\n`;
+}
+function writeSpec(wt: string, dir: string, nTasks: number, titleLen: number, first = "in_progress", idLen?: number): void {
+  const d = path.join(wt, "specs", dir);
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, "spec.md"), specText(dir));
+  if (nTasks > 0) fs.writeFileSync(path.join(d, "tasks.md"), tasksText(nTasks, titleLen, first, idLen));
+}
+const dirName = (i: number): string => `${pad(i)}-demo-spec`;
+function makeWorktree(name: string, nSpecs: number, nTasks: number, titleLen: number, idLen?: number): string {
+  const wt = path.join(DATA, name);
+  fs.rmSync(wt, { recursive: true, force: true });
+  for (let i = 1; i <= nSpecs; i++) writeSpec(wt, dirName(i), nTasks, titleLen, "in_progress", idLen);
+  return wt;
+}
+
+// ---------- fake orca (same shape the unit tests use) ----------
+type Handler = (input: unknown) => unknown;
+function fakeOrca(worktrees: Array<{ id: string; path: string }>) {
+  const handlers = new Map<string, Handler>();
+  const posts: Array<{ event: string; at: number }> = [];
+  let onPost: ((event: string) => void) | undefined;
+  const orca = {
+    host: {
+      async call(method: string): Promise<unknown> {
+        if (method === "workspace.readContext") return { workspaceId: worktrees[0].id };
+        if (method === "workspace.list") {
+          return {
+            workspaces: worktrees.map((w) => ({ id: w.id, kind: "worktree", name: w.id, projectId: "p1", path: w.path, branch: w.id, hostId: "local" })),
+            truncated: false,
+          };
+        }
+        throw new Error(`unexpected host call ${method}`);
+      },
+    },
+    events: { on: (_e: string, _h: unknown) => ({ dispose: () => {} }) },
+    panels: {
+      handle: (name: string, h: Handler) => {
+        handlers.set(name, h);
+        return { dispose: () => {} };
+      },
+      post: (event: string) => {
+        posts.push({ event, at: performance.now() });
+        onPost?.(event);
+      },
+    },
+    log: (_m: string) => {},
+  };
+  return {
+    orca,
+    posts,
+    setOnPost: (f: ((event: string) => void) | undefined) => (onPost = f),
+    list: (input?: unknown): Promise<SpecsListResponse> => Promise.resolve(handlers.get("specs.list")!(input)) as Promise<SpecsListResponse>,
+  };
+}
+
+const openOf = (n: number, id = "a") => ({ open: Array.from({ length: n }, (_, i) => ({ workspaceId: id, specDirName: dirName(i + 1) })) });
+const allRows = (r: SpecsListResponse): SpecRow[] => r.groups.flatMap((g) => g.specs);
+async function untilRows(h: ReturnType<typeof fakeOrca>, n: number, input?: unknown): Promise<SpecsListResponse> {
+  for (let i = 0; i < 200; i++) {
+    const r = await h.list(input);
+    if (allRows(r).length >= n && allRows(r).every((s) => s.hasTasks === false || s.tasksTotal >= 0)) return r;
+    await sleep(50);
+  }
+  throw new Error("worker never listed the rows");
+}
+const best = (xs: number[]): number => Math.min(...xs);
+const worst = (xs: number[]): number => Math.max(...xs);
+
+// ---------- (1) bytes ----------
+async function sectionBytes(): Promise<void> {
+  out("== 1a. bytes of one TaskRow (JSON.stringify, UTF-8; +1 for the comma between tasks)");
+  const rowBytes = (id: string, t: string): number => bytes({ id, title: t, status: "in_progress" });
+  const typical = rowBytes("T012", title(60, 12));
+  const worstAscii = rowBytes(taskId(1, 32), title(200, 12));
+  out(`typical (id 4 chars, title 60 chars): ${typical} bytes (+1 comma = ${typical + 1})`);
+  out(`worst ascii (id 32 chars, title 200 chars, status in_progress): ${worstAscii} bytes (+1 comma = ${worstAscii + 1})`);
+  out(`worst multi-byte (id 32, title 200 x U+4E2D, 3 bytes each): ${rowBytes(taskId(1, 32), "中".repeat(200))} bytes`);
+  out(`worst escaped (id 32, title 200 x U+0001, \\u0001 = 6 bytes each): ${rowBytes(taskId(1, 32), "\u0001".repeat(200))} bytes (not reachable from a parsed tasks.md line; shown for the bound)`);
+
+  const scenarios: Array<{ name: string; specs: number; tasks: number; titleLen: number; idLen?: number }> = [
+    { name: "1b. 100 specs open x 40 tasks, titles 60 chars", specs: 100, tasks: 40, titleLen: 60 },
+    { name: "1c. 100 specs open x 200 tasks, titles 200 chars, ids 32 chars", specs: 100, tasks: 200, titleLen: 200, idLen: 32 },
+    { name: "1d. 100 specs open x 200 tasks, titles 60 chars (typical, the 200-per-spec cap)", specs: 100, tasks: 200, titleLen: 60 },
+  ];
+  for (const sc of scenarios) {
+    out(`\n== ${sc.name} (one worktree on real NodeFileSystem, createWorker + real NodeWatcher)`);
+    const wt = makeWorktree("bytes", sc.specs, sc.tasks, sc.titleLen, sc.idLen);
+    const h = fakeOrca([{ id: "a", path: wt }]);
+    const worker = await createWorker(h.orca);
+    try {
+      const without = await untilRows(h, sc.specs);
+      // wait until every row carries its counters (reads are parallel in the background)
+      let withOpen = await h.list(openOf(sc.specs));
+      for (let i = 0; i < 100 && allRows(withOpen).some((s) => s.tasksTotal !== sc.tasks); i++) {
+        await sleep(50);
+        withOpen = await h.list(openOf(sc.specs));
+      }
+      const baseR = await h.list();
+      const totalBytes = bytes(withOpen);
+      const baseBytes = bytes(baseR);
+      const tasksPart = totalBytes - baseBytes;
+      const rows = allRows(withOpen);
+      const lens = rows.map((s) => s.tasks?.length);
+      const sent = rows.reduce((n, s) => n + (s.tasks?.length ?? 0), 0);
+      const offered = sc.specs * Math.min(sc.tasks, 200);
+      const naive = sc.specs * Math.min(sc.tasks, 200) * (bytes({ id: taskId(1, sc.idLen), title: title(sc.titleLen, 12), status: "in_progress" }) + 1);
+      const timings: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        const t0 = performance.now();
+        await h.list(openOf(sc.specs));
+        timings.push(performance.now() - t0);
+      }
+      out(`rows: ${rows.length}; tasksTotal per row: ${[...new Set(rows.map((s) => s.tasksTotal))].join(",")}; epoch/rev of with/without equal: ${withOpen.rev === baseR.rev}`);
+      out(`response without open (base): ${baseBytes} bytes (${(baseBytes / KIB).toFixed(1)} KiB)`);
+      out(`response with 100 open: ${totalBytes} bytes (${(totalBytes / KIB).toFixed(1)} KiB); limit 900 KiB = ${900 * KIB}: ${totalBytes <= 900 * KIB ? "OK" : "OVER"}`);
+      out(`tasks part (with minus without): ${tasksPart} bytes (${(tasksPart / KIB).toFixed(1)} KiB); limit 256 KiB = ${256 * KIB}: ${tasksPart <= 256 * KIB ? "OK" : "OVER"}`);
+      out(`tasks sent: ${sent} of ${offered} offered (up to 200 per spec); tasks per row (distinct values): ${[...new Set(lens)].join(",")}; truncated: ${withOpen.truncated}`);
+      out(`bytes per task sent (tasks part / tasks sent): ${(tasksPart / Math.max(1, sent)).toFixed(1)}`);
+      out(`all offered tasks would have been: ${naive} bytes (${(naive / KIB).toFixed(1)} KiB) of tasks`);
+      out(`list(open 100) handler time, 6 calls ms: ${timings.map(ms).join(" ")} (best ${ms(best(timings))}, worst ${ms(worst(timings))})`);
+      void without;
+    } finally {
+      await worker.deactivate();
+      fs.rmSync(wt, { recursive: true, force: true });
+    }
+  }
+}
+
+// ---------- (2) read cost ----------
+async function sectionRead(): Promise<void> {
+  const layouts: Array<{ name: string; wts: number; specs: number }> = [
+    { name: "300 specs x 40 tasks in ONE worktree (12 000 tasks)", wts: 1, specs: 300 },
+    { name: "5 worktrees x 60 specs x 40 tasks (12 000 tasks over 5 reads)", wts: 5, specs: 60 },
+  ];
+  for (const lay of layouts) {
+    out(`== 2. ${lay.name}`);
+    const paths: string[] = [];
+    for (let w = 0; w < lay.wts; w++) paths.push(makeWorktree(`read${w}`, lay.specs, 40, 60));
+    const nfs = new NodeFileSystem();
+    const readAll = async (): Promise<Array<Map<string, TaskRow[]>>> => {
+      const maps: Array<Map<string, TaskRow[]>> = [];
+      for (const p of paths) maps.push((await buildWorktreeSnapshot(nfs, { name: "a", fsPath: p })).tasks);
+      return maps;
+    };
+    const t0 = performance.now();
+    const first = await readAll();
+    out(`cold read (first, before warm-up): ${ms(performance.now() - t0)} ms; specs with tasks: ${first.reduce((n, m) => n + m.size, 0)}; tasks: ${first.reduce((n, m) => n + [...m.values()].reduce((k, l) => k + l.length, 0), 0)}`);
+    await readAll(); // warm-up
+    const reads: number[] = [];
+    let last = first;
+    for (let i = 0; i < 3; i++) {
+      const s = performance.now();
+      last = await readAll();
+      reads.push(performance.now() - s);
+    }
+    out(`buildWorktreeSnapshot total read, 3 runs after warm-up ms: ${reads.map(ms).join(" ")} (best ${ms(best(reads))})`);
+    const sigLoop = (): number => {
+      const s = performance.now();
+      let acc = 0;
+      for (const m of last) for (const [dir, list] of m) acc += tasksSig(list).length + dir.length;
+      const e = performance.now() - s;
+      if (acc < 0) out("unreachable");
+      return e;
+    };
+    sigLoop(); // warm-up
+    const sigs: number[] = [];
+    for (let i = 0; i < 10; i++) sigs.push(sigLoop());
+    out(`tasksSig loop alone (all specs, as service.read does after the read), 10 runs ms: ${sigs.map((n) => n.toFixed(2)).join(" ")} (best ${best(sigs).toFixed(2)}, worst ${worst(sigs).toFixed(2)})`);
+    out(`ADR-2 gate 50 ms: total read ${best(reads) <= 50 ? "within" : "OVER"} (${ms(best(reads))} ms); sig loop ${best(sigs) <= 50 ? "within" : "OVER"} (${best(sigs).toFixed(2)} ms)`);
+    if (lay.wts === 1) {
+      // Decomposition: what part of the read is the 0037 work (find + read + parse) and what 0039 adds.
+      const timeIt = async (label: string, fn: () => Promise<unknown> | unknown, runs = 3): Promise<number> => {
+        await fn(); // warm-up
+        const xs: number[] = [];
+        for (let i = 0; i < runs; i++) {
+          const s = performance.now();
+          await fn();
+          xs.push(performance.now() - s);
+        }
+        out(`${label}, ${runs} runs ms: ${xs.map(ms).join(" ")} (best ${ms(best(xs))})`);
+        return best(xs);
+      };
+      const models = await buildSpecModels(nfs, [{ name: "a", fsPath: paths[0] }], "specs");
+      await timeIt("decomposition: buildSpecModels alone (find + read + vendored parser, the 0037 work)", () => buildSpecModels(nfs, [{ name: "a", fsPath: paths[0] }], "specs"));
+      await timeIt("decomposition: toTaskRow over the 12 000 parsed tasks alone (what 0039 adds in buildWorktreeSnapshot)", () => {
+        let n = 0;
+        for (const m of models) for (const t of m.tasks) n += toTaskRow(t).id.length;
+        return n;
+      });
+      // the same 300 specs with NO tasks.md: the 0037-shaped read of the same worktree
+      const bare = path.join(DATA, "readbare");
+      fs.rmSync(bare, { recursive: true, force: true });
+      for (let i = 1; i <= 300; i++) writeSpec(bare, dirName(i), 0, 60);
+      await timeIt("decomposition: buildWorktreeSnapshot, 300 specs with NO tasks.md", async () => (await buildWorktreeSnapshot(nfs, { name: "a", fsPath: bare })).rows.length);
+      fs.rmSync(bare, { recursive: true, force: true });
+    }
+    for (const p of paths) fs.rmSync(p, { recursive: true, force: true });
+    out("");
+  }
+}
+
+// ---------- (3) worker latency ----------
+async function sectionLatency(): Promise<void> {
+  const configs = [
+    { target: 40, background: 0, label: "40-task spec, worktree = that spec only (40 tasks)" },
+    { target: 200, background: 0, label: "200-task spec, worktree = that spec only (200 tasks)" },
+    { target: 40, background: 299, label: "40-task spec + 299 other 40-task specs (12 000 tasks in the worktree)" },
+    { target: 200, background: 299, label: "200-task spec + 299 other 40-task specs (12 160 tasks in the worktree)" },
+  ];
+  const changes = [
+    { name: "status-only (T001 in_progress <-> blocked, tasksDone/tasksTotal unchanged)", a: "in_progress", b: "blocked" },
+    { name: "counter moves (T001 in_progress <-> done, tasksDone +1/-1)", a: "in_progress", b: "done" },
+  ];
+  for (const cfg of configs) {
+    for (const ch of changes) {
+      const wt = path.join(DATA, "lat");
+      fs.rmSync(wt, { recursive: true, force: true });
+      writeSpec(wt, dirName(1), cfg.target, 60, ch.a);
+      for (let i = 0; i < cfg.background; i++) writeSpec(wt, dirName(i + 2), 40, 60);
+      const total = cfg.background + 1;
+      const h = fakeOrca([{ id: "a", path: wt }]);
+      const worker = await createWorker(h.orca);
+      const target = dirName(1);
+      const file = path.join(wt, "specs", target, "tasks.md");
+      const ask = { open: [{ workspaceId: "a", specDirName: target }] };
+      const settle = async (): Promise<SpecsListResponse> => {
+        for (let i = 0; i < 400; i++) {
+          const r = await h.list(ask);
+          const rows = allRows(r);
+          const row = rows.find((s) => s.specDirName === target);
+          if (rows.length === total && row?.tasks?.length === cfg.target) return r;
+          await sleep(50);
+        }
+        throw new Error("never settled");
+      };
+      try {
+        let cur = await settle();
+        let state = ch.a;
+        const post: number[] = [];
+        const list: number[] = [];
+        for (let run = 0; run < 6; run++) {
+          await sleep(800); // quiet period: debounce is 250 ms, late FS events must have drained
+          const next = state === ch.a ? ch.b : ch.a;
+          const rev0 = cur.rev;
+          const postSeen = new Promise<number>((resolve) => {
+            h.setOnPost((event) => {
+              if (event === "specs.changed") resolve(performance.now());
+            });
+          });
+          const text = tasksText(cfg.target, 60, next);
+          const t0 = performance.now();
+          fs.writeFileSync(file, text);
+          const tPost = await Promise.race([postSeen, sleep(10_000).then(() => NaN)]);
+          let tList = NaN;
+          let seen: SpecsListResponse | undefined;
+          while (performance.now() - t0 < 10_000) {
+            const r = await h.list(ask);
+            const row = allRows(r).find((s) => s.specDirName === target);
+            if (r.rev > rev0 && row?.tasks?.[0]?.status === next) {
+              tList = performance.now();
+              seen = r;
+              break;
+            }
+            await sleep(5);
+          }
+          h.setOnPost(undefined);
+          if (!seen) throw new Error("new status never reached specs.list");
+          cur = seen;
+          state = next;
+          if (run > 0) {
+            post.push(tPost - t0);
+            list.push(tList - t0);
+          }
+        }
+        out(`${cfg.label} | ${ch.name}`);
+        out(`  post(specs.changed) ms: ${post.map(ms).join(" ")} | best ${ms(best(post))} worst ${ms(worst(post))}`);
+        out(`  specs.list returns new rev+status ms: ${list.map(ms).join(" ")} | best ${ms(best(list))} worst ${ms(worst(list))} | ceiling 2000: ${worst(list) <= 2000 ? "OK" : "OVER"}`);
+      } finally {
+        await worker.deactivate();
+        fs.rmSync(wt, { recursive: true, force: true });
+      }
+    }
+  }
+}
+
+// ---------- (4) model cost ----------
+function synthSnapshot(wts: number, specs: number, tasks: number): SpecsListResponse {
+  const statuses = ["pending", "in_progress", "blocked", "done", "unknown"] as const;
+  return {
+    epoch: "e",
+    rev: 1,
+    truncated: false,
+    groups: Array.from({ length: wts }, (_, w) => ({
+      workspaceId: `wt${w}`,
+      name: `worktree-${w}`,
+      branch: `branch-${w}`,
+      current: w === 0,
+      remote: false,
+      specs: Array.from({ length: specs }, (_, s): SpecRow => {
+        const list: TaskRow[] = Array.from({ length: tasks }, (_, t) => ({ id: taskId(t + 1), title: title(60, t + 1), status: statuses[t % 5] }));
+        return {
+          specDirName: dirName(s + 1),
+          specId: pad(s + 1),
+          title: `Demo spec ${s + 1}`,
+          status: "Approved" as SpecRow["status"],
+          pipelineState: "tasks" as SpecRow["pipelineState"],
+          tasksDone: list.filter((t) => t.status === "done").length,
+          tasksTotal: tasks,
+          openClarifications: 0,
+          hasPlan: true,
+          hasTasks: true,
+          tasks: list,
+        };
+      }),
+    })),
+  };
+}
+function sectionModel(): void {
+  const cases = [
+    { name: "(a) 5 worktrees x 60 specs x 40 tasks, all open", wts: 5, specs: 60, tasks: 40 },
+    { name: "(b) 1 worktree x 300 specs x 200 tasks, all open", wts: 1, specs: 300, tasks: 200 },
+  ];
+  for (const c of cases) {
+    const snap = synthSnapshot(c.wts, c.specs, c.tasks);
+    const actions = buildActions(snap);
+    const expanded = new Set<string>([...actions].filter(([, t]) => t.kind === "spec").map(([k]) => k));
+    out(`== 4. ${c.name}; snapshot JSON ${bytes(snap)} bytes; spec keys expanded: ${expanded.size}; action targets: ${actions.size}`);
+    buildTree(snap, expanded);
+    buildActions(snap); // warm-up
+    const tt: number[] = [];
+    const ta: number[] = [];
+    let res = buildTree(snap, expanded);
+    for (let i = 0; i < 5; i++) {
+      const s = performance.now();
+      res = buildTree(snap, expanded);
+      tt.push(performance.now() - s);
+      const s2 = performance.now();
+      buildActions(snap);
+      ta.push(performance.now() - s2);
+    }
+    const countItems = (items: readonly { children?: readonly unknown[] }[]): number => items.reduce((n, i) => n + 1 + countItems((i.children ?? []) as never), 0);
+    out(`buildTree 5 runs ms: ${tt.map(ms).join(" ")} (best ${ms(best(tt))}, worst ${ms(worst(tt))}); items drawn ${countItems(res.items as never)}; tree bytes ${bytes(res.items)}; hiddenSpecs ${res.hiddenSpecs}; hiddenTasks ${res.hiddenTasks}; open ${res.open.size}`);
+    out(`buildActions 5 runs ms: ${ta.map(ms).join(" ")} (best ${ms(best(ta))}, worst ${ms(worst(ta))})`);
+    out("");
+  }
+}
+
+async function main(): Promise<void> {
+  fs.mkdirSync(DATA, { recursive: true });
+  const which = process.argv[2];
+  out(`node ${process.version}; ${process.platform}/${process.arch}; section ${which}`);
+  if (which === "bytes") await sectionBytes();
+  else if (which === "read") await sectionRead();
+  else if (which === "latency") await sectionLatency();
+  else if (which === "model") sectionModel();
+  else throw new Error("usage: measure.ts <bytes|read|latency|model>");
+  fs.rmSync(DATA, { recursive: true, force: true });
+}
+main().then(
+  () => process.exit(0),
+  (err) => {
+    out(`FAILED: ${String(err && (err as Error).stack ? (err as Error).stack : err)}`);
+    process.exit(1);
+  },
+);
+
+
+===== fim do script (o que segue não faz parte dele) =====
+
+Nota (revisão T013): o script imprime OK ou OVER por portão, mas sempre sai com código 0; o único estado vermelho registrado é o `ls` da seção "Red". O portão de 50 ms da leitura saiu OVER (53,5 ms); ver research.md e a nota do ADR-2 no plan.md.
+
+===== T015 (parcial): validate, check, test, reload e shot no Orca real, 2026-12-18 =====
+
+$ orca plugin validate orca-plugin
+<repo>/orca-plugin/orca-plugin.json: ok
+local.aiadev-spec-explorer 0.1.0 (trusted-worker)
+  Runs its own code in a separate Node.js process on the Orca host, with your user account’s access to that machine.
+  - Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change
+  - Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands
+  adds panels: Specs
+  adds events: workspace.created
+  adds events: workspace.removed
+  adds events: workspace.changed
+  Loading or enabling it needs --approve <fingerprint>; Orca prints the fingerprint.
+
+$ orca plugin check orca-plugin   (cenas tasks e tasks clipped incluídas; últimas linhas)
+specs (src/panel.tsx, scenario "tasks"): rendered 1 element(s)
+specs (src/panel.tsx, scenario "tasks clipped"): rendered 1 element(s)
+
+$ orca plugin test orca-plugin
+# pass 63
+# fail 0
+1 test file(s) passed (node).
+
+$ orca plugin dev reload orca-plugin
+Reloaded local.aiadev-spec-explorer from <repo>/orca-plugin (already approved). exit 0
+
+$ orca plugin shot local.aiadev-spec-explorer --json   (painel ao vivo)
+ok, width 258, settled true, errors [], pendingRequests 0. O projeto em foco no Orca não tinha specs: o painel mostrou "No specs found under specs/". Sem spec aberta não há tasks para capturar.
+$ orca plugin shot . --scenario tasks
+invalid_argument: shot --scenario draws its preview inside Orca's window, so it needs the window hidden or minimized (a janela do usuário está à vista; não foi escondida).
+
+PENDENTE: o shot com uma spec aberta (evidence/panel-tasks.png) depende de o usuário focar o workspace deste repositório e expandir a spec no painel. T015 segue pendente em tasks.md.
+
+===== A/B da leitura contra main (feito pelo revisor do T013; números transcritos, o script dele não foi guardado) =====
+
+Mesmo worktree sintético de 300 specs x 40 tasks, leitura com `buildWorktreeSnapshot`, melhor de 7, código do merge-base `ef90ea0` (sem nenhuma linha da 0039) contra a branch:
+
+- main (ef90ea0): 57,5 ms e 54,3 ms (duas rodadas)
+- branch: 54,3 ms e 53,5 ms (duas rodadas)
+
+Leitura: a branch não acrescenta custo à leitura além do ruído das rodadas.
