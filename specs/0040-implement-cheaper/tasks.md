@@ -17,7 +17,7 @@
 
 ### T001 — Pacote de revisão: gravar commits, stat e diff de BASE..HEAD
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - create: `src/aiadev/review_package.py`
