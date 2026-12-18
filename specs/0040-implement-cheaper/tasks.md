@@ -365,7 +365,7 @@
 
 ### T023 — CHANGELOG e CREDITS
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T022
 - **Files:**
   - modify: `CHANGELOG.md`
