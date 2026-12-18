@@ -319,19 +319,19 @@ def _skill_text() -> str:
 def test_skill_runs_tasks_scan_before_first_task() -> None:
     body = _skill_text()
     assert "aiadev tasks scan --feature <slug>" in body
-    assert "Before dispatching the first task run `aiadev tasks scan" in body
+    assert "Before the first task run `aiadev tasks scan --feature <slug>`" in body
 
 
 def test_skill_blocker_resolved_in_artifacts_before_t001() -> None:
     body = _skill_text()
     assert "before T001" in body
     assert "`Depends on`" in body
-    assert "ask the user" in body
+    assert "or ask the user if it is scope" in body
 
 
 def test_skill_warning_is_decided_and_recorded() -> None:
     body = _skill_text()
-    assert "warning" in body and "one line in the task's Notes" in body
+    assert "Warning: decide, one line in the task's Notes" in body
 
 
 # --- T018: batch execution, per-file check, log entry (Story 5 scenarios 1-3) ---

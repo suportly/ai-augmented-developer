@@ -18,6 +18,7 @@ BEFORE = {
 }
 PATH_BEFORE = {"path:total": 12637, "path:templates/spec-template.md": 549}
 PATH_TOTAL_CEILING_0033 = 12640  # ceiling as of spec 0033
+PATH_TOTAL_CEILING_0040 = 13627  # final ceiling after spec 0040 (measured, 7 stages)
 TEMPLATE_LINE_COST = 16  # `**UI:**` line in templates/spec-template.md
 
 
@@ -57,6 +58,7 @@ def test_path_rises_only_by_the_template_line(measured):
     assert measured["path:total"] <= ENTRIES["path:total"]["teto"]
     # Growth up to 0033 was only the template line; later specs may raise the ceiling only by citing themselves.
     assert PATH_TOTAL_CEILING_0033 - PATH_BEFORE["path:total"] <= TEMPLATE_LINE_COST
+    assert ENTRIES["path:total"]["teto"] <= PATH_TOTAL_CEILING_0040
     if ENTRIES["path:total"]["teto"] > PATH_TOTAL_CEILING_0033:
         assert "0040" in ENTRIES["path:total"]["reason"]
     for key in ("path:total", "path:templates/spec-template.md"):
