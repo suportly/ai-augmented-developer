@@ -283,7 +283,7 @@
 
 ### T018 — Execução de lote, conferência por arquivo e entrada no log
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T017, T015, T011
 - **Files:**
   - create: `skills/implement/references/batching.md`
