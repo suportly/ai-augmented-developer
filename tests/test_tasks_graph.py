@@ -102,3 +102,41 @@ def test_real_tasks_md_of_spec_0040():
     assert by_id["T001"].create == ["src/aiadev/review_package.py"]
     assert all(not t.unreadable for t in tasks)
     assert unknown_dependencies(tasks) == []
+
+
+def test_html_comments_stripped_from_depends_and_batch():
+    text = (
+        "### T001 — X\n"
+        "- **Depends on:** — <!-- ex.: T001 -->\n"
+        "- **Batch:** — <!-- B1 -->\n"
+        "### T002 — Y\n"
+        "- **Depends on:** T001 <!-- nota -->\n"
+        "- **Batch:** B1 <!-- nota -->\n"
+    )
+    t1, t2 = parse_tasks(text)
+    assert t1.depends_on == [] and t1.batch is None and t1.batch_raw is None
+    assert t2.depends_on == ["T001"] and t2.batch == "B1" and t2.batch_raw == "B1"
+
+
+def test_unindented_files_bullets_are_not_dropped():
+    text = (
+        "### T001 — X\n"
+        "- **Files:**\n"
+        "- create: c.py\n"
+        "- foo bar\n"
+        "  - test: `t.py`\n"
+        "- **Notes:** fim\n"
+    )
+    (t,) = parse_tasks(text)
+    assert t.create == ["c.py"] and t.test == ["t.py"]
+    assert t.unreadable == [(4, "foo bar")]
+
+
+def test_top_level_heading_ends_task_scope():
+    text = (
+        "### T001 — X\n- **Depends on:** —\n\n"
+        "## Parallelization hints\n\n"
+        "- **Depends on:** T009\n- **Files:**\n  - create: `x.py`\n- **Batch:** B1\n"
+    )
+    (t,) = parse_tasks(text)
+    assert t.depends_on == [] and t.create == [] and t.batch is None

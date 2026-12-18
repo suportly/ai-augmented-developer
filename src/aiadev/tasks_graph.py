@@ -17,9 +17,11 @@ from pathlib import Path
 
 _HEADING = re.compile(r"^###\s+(T\d+)\s*[—–-]\s*(.*?)\s*$")
 _FIELD = re.compile(r"^- \*\*([^*]+?):\*\*\s*(.*?)\s*$")
-_FILE_ITEM = re.compile(r"^\s+-\s+(create|modify|test):\s*`?([^`\s]+)`?\s*$")
+_FILE_ITEM = re.compile(r"^\s*-\s+(create|modify|test):\s*`?([^`\s]+)`?\s*$")
 _ID = re.compile(r"T\d+")
 _MARK = re.compile(r"B\d+")
+_COMMENT = re.compile(r"<!--.*?-->")
+_TOP_HEADING = re.compile(r"^#{1,2}\s")
 _DASHES = {"", "—", "–", "-"}
 
 
@@ -48,11 +50,16 @@ def parse_tasks(text: str) -> list[TaskNode]:
             tasks.append(current)
             in_files = False
             continue
+        if _TOP_HEADING.match(line):
+            current = None
+            in_files = False
+            continue
         if current is None:
             continue
         f = _FIELD.match(line)
         if f:
-            name, value = f.group(1).strip().lower(), f.group(2)
+            name = f.group(1).strip().lower()
+            value = _COMMENT.sub("", f.group(2)).strip()
             in_files = name == "files"
             if name == "depends on":
                 current.depends_on = [] if value in _DASHES else _ID.findall(value)
@@ -66,7 +73,7 @@ def parse_tasks(text: str) -> list[TaskNode]:
             it = _FILE_ITEM.match(line)
             if it:
                 getattr(current, it.group(1)).append(it.group(2))
-            elif line.startswith((" ", "\t")):
+            elif line.startswith((" ", "\t", "- ")):
                 current.unreadable.append((n, line.strip().lstrip("- ").strip()))
             else:
                 in_files = False
