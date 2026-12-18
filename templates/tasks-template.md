@@ -18,6 +18,7 @@
 
 - **Status:** pending
 - **Depends on:** — <!-- list task ids or dash for none -->
+- **Batch:** — <!-- B1, B2… links tasks of the same batch; — = no batch -->
 - **Files:**
   - create: `path/to/new.ext`
   - modify: `path/to/existing.ext`
@@ -34,6 +35,7 @@
 
 - **Status:** pending
 - **Depends on:** T001
+- **Batch:** — <!-- B1, B2… links tasks of the same batch; — = no batch -->
 - **Files:**
   - modify: `path/to/something.ext`
   - test: `path/to/test_something.ext`
