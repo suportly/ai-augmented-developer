@@ -207,7 +207,7 @@ def test_batch_with_different_tests_blocks(tmp_path):
     )
     (i,) = msgs
     assert i.would_abort and "T001" in i.message and "T002" in i.message
-    assert "desmarc" in i.message
+    assert "desmarque o lote" in i.message
 
 
 def test_batch_with_test_in_some_only_blocks(tmp_path):
