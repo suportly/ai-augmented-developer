@@ -54,7 +54,7 @@
 
 ### T003 — `list(open)`: validação do pedido, só linhas conhecidas e corte de 200 por spec
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T002
 - **Files:**
   - modify: `orca-plugin/src/specs/service.ts` (`list(open?)`)

@@ -266,6 +266,77 @@ export function markCurrent(groups: WorktreeGroup[], scope: Scope): WorktreeGrou
   });
 }
 
+/** Entries of `open` that are looked at; the rest of a longer array is never touched. */
+export const MAX_OPEN_SPECS = 100;
+/** Longest `workspaceId` / `specDirName` (UTF-16 units) an `open` entry may carry. */
+export const MAX_OPEN_FIELD_CHARS = 1024;
+/** Tasks returned for one spec; `tasksTotal` keeps the real count. */
+export const MAX_TASKS_PER_SPEC = 200;
+
+/** One own-or-inherited read that can never throw: a hostile getter or Proxy yields undefined. */
+function safeGet(target: unknown, key: string | number): unknown {
+  try {
+    return (target as Record<string | number, unknown>)[key];
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The (workspaceId -> specDirNames) pairs a `specs.list` request asks tasks for. Total: any
+ * input yields a (possibly empty) map and nothing throws. Only the first `MAX_OPEN_SPECS`
+ * entries are looked at (by index; the rest of a long array is not iterated); an entry counts
+ * when it is an object whose `workspaceId` and `specDirName` are strings of at most
+ * `MAX_OPEN_FIELD_CHARS` units. Each field is read once. Duplicates collapse. Whether a pair
+ * names a real row is decided by `attachTasks`.
+ */
+export function parseOpenSpecs(open: unknown): Map<string, Set<string>> {
+  const wanted = new Map<string, Set<string>>();
+  let count = 0;
+  try {
+    if (!Array.isArray(open)) return wanted;
+    count = Math.min(MAX_OPEN_SPECS, Number(open.length) || 0);
+  } catch {
+    return wanted;
+  }
+  for (let i = 0; i < count; i++) {
+    const entry = safeGet(open, i);
+    if (typeof entry !== "object" || entry === null) continue;
+    const workspaceId = safeGet(entry, "workspaceId");
+    const specDirName = safeGet(entry, "specDirName");
+    if (typeof workspaceId !== "string" || typeof specDirName !== "string") continue;
+    if (workspaceId.length > MAX_OPEN_FIELD_CHARS || specDirName.length > MAX_OPEN_FIELD_CHARS) continue;
+    const dirs = wanted.get(workspaceId) ?? new Set<string>();
+    dirs.add(specDirName);
+    wanted.set(workspaceId, dirs);
+  }
+  return wanted;
+}
+
+/**
+ * Attach `tasks` to the requested rows. Pure: returns new groups and rows, inputs are never
+ * mutated. Only rows of a local group that match a wanted pair get `tasks` (the first
+ * `MAX_TASKS_PER_SPEC` stored tasks of the spec, in order; `[]` when it has none); every other
+ * row, and every row of a remote group, is returned as it was, with no `tasks` key.
+ */
+export function attachTasks(
+  groups: WorktreeGroup[],
+  wanted: ReadonlyMap<string, ReadonlySet<string>>,
+  tasksOf: (workspaceId: string, specDirName: string) => readonly TaskRow[] | undefined,
+): WorktreeGroup[] {
+  if (wanted.size === 0) return groups;
+  return groups.map((group) => {
+    const dirs = wanted.get(group.workspaceId);
+    if (!dirs || group.remote) return group;
+    const specs = group.specs.map((spec) => {
+      if (!dirs.has(spec.specDirName)) return spec;
+      const { tasks: _stale, ...rest } = spec;
+      return { ...rest, tasks: (tasksOf(group.workspaceId, spec.specDirName) ?? []).slice(0, MAX_TASKS_PER_SPEC) };
+    });
+    return { ...group, specs };
+  });
+}
+
 function jsonBytes(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), "utf8");
 }

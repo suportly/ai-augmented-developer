@@ -9,9 +9,11 @@ import type { Scope, ScopeWorktree } from "./scope";
 import {
   MAX_BRANCH_CHARS,
   MAX_NAME_CHARS,
+  attachTasks,
   buildWorktreeSnapshot,
   capResponse,
   markCurrent,
+  parseOpenSpecs,
   shortBranch,
   tasksSig,
   truncate,
@@ -291,8 +293,14 @@ export class SpecsService {
     }
   }
 
-  /** Current `specs.list` answer: groups in host order, current feature marked, size capped. */
-  list(): SpecsListResponse {
+  /**
+   * Current `specs.list` answer: groups in host order, current feature marked, size capped.
+   * `open` is the panel's untrusted request (`SpecsListRequest.open`): the rows it names, and
+   * only existing rows of local worktrees, carry their tasks (cut per spec); anything else in it
+   * is ignored and it never throws. Without a usable `open` the answer has no `tasks`. Reads
+   * the stored state only: no disk access, and the `rev` does not depend on `open`.
+   */
+  list(open?: unknown): SpecsListResponse {
     const groups: WorktreeGroup[] = this.scope.worktrees.map((wt) => ({
       workspaceId: wt.id,
       name: wt.name,
@@ -301,8 +309,11 @@ export class SpecsService {
       remote: wt.remote,
       specs: this.states.get(wt.id)?.rows ?? [],
     }));
+    const marked = markCurrent(groups, this.scope);
+    const withTasks = attachTasks(marked, parseOpenSpecs(open), (id, dir) => this.states.get(id)?.tasks.get(dir));
+    // The cap is the last step, so it holds for the response as sent.
     return capResponse(
-      { epoch: this.epoch, rev: this.rev, groups: markCurrent(groups, this.scope), truncated: this.scope.truncated },
+      { epoch: this.epoch, rev: this.rev, groups: withTasks, truncated: this.scope.truncated },
       MAX_RESPONSE_BYTES,
     );
   }
