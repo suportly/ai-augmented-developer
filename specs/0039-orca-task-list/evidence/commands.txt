@@ -564,3 +564,36 @@ main().then(
 ===== fim do script (o que segue não faz parte dele) =====
 
 Nota (revisão T013): o script imprime OK ou OVER por portão, mas sempre sai com código 0; o único estado vermelho registrado é o `ls` da seção "Red". O portão de 50 ms da leitura saiu OVER (53,5 ms); ver research.md e a nota do ADR-2 no plan.md.
+
+===== T015 (parcial): validate, check, test, reload e shot no Orca real, 2026-12-18 =====
+
+$ orca plugin validate orca-plugin
+<repo>/orca-plugin/orca-plugin.json: ok
+local.aiadev-spec-explorer 0.1.0 (trusted-worker)
+  Runs its own code in a separate Node.js process on the Orca host, with your user account’s access to that machine.
+  - Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change
+  - Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands
+  adds panels: Specs
+  adds events: workspace.created
+  adds events: workspace.removed
+  adds events: workspace.changed
+  Loading or enabling it needs --approve <fingerprint>; Orca prints the fingerprint.
+
+$ orca plugin check orca-plugin   (cenas tasks e tasks clipped incluídas; últimas linhas)
+specs (src/panel.tsx, scenario "tasks"): rendered 1 element(s)
+specs (src/panel.tsx, scenario "tasks clipped"): rendered 1 element(s)
+
+$ orca plugin test orca-plugin
+# pass 63
+# fail 0
+1 test file(s) passed (node).
+
+$ orca plugin dev reload orca-plugin
+Reloaded local.aiadev-spec-explorer from <repo>/orca-plugin (already approved). exit 0
+
+$ orca plugin shot local.aiadev-spec-explorer --json   (painel ao vivo)
+ok, width 258, settled true, errors [], pendingRequests 0. O projeto em foco no Orca não tinha specs: o painel mostrou "No specs found under specs/". Sem spec aberta não há tasks para capturar.
+$ orca plugin shot . --scenario tasks
+invalid_argument: shot --scenario draws its preview inside Orca's window, so it needs the window hidden or minimized (a janela do usuário está à vista; não foi escondida).
+
+PENDENTE: o shot com uma spec aberta (evidence/panel-tasks.png) depende de o usuário focar o workspace deste repositório e expandir a spec no painel. T015 segue pendente em tasks.md.
