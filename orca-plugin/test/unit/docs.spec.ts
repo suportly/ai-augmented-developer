@@ -184,6 +184,24 @@ describe("orca-plugin README", () => {
     expect(flat).to.include("Some tasks are not shown");
   });
 
+  it("states the limits that the cut and the budgets leave: hidden active task, byte budget, remote, extra request", () => {
+    const section = flat.slice(flat.indexOf("## Task list"), flat.indexOf("## Install"));
+    // (a) the cut keeps the first tasks of the file, with no filter by status
+    expect(section).to.match(/keeps the first tasks of `tasks\.md`/i);
+    expect(section).to.match(/no filter by status/i);
+    expect(section).to.match(/task that is `in progress` or `blocked`/i);
+    // (b) the worker answers within a byte budget, so many open specs mean fewer tasks each
+    expect(section).to.match(/byte budget per response/i);
+    expect(section).to.match(/a spec with 40 tasks can show fewer when many specs are open/i);
+    // (c) a remote worktree out of focus is not read
+    expect(section).to.match(/remote worktree out of focus/i);
+    expect(section).to.match(/remote workspace, not read/i);
+    expect(section).to.match(/shows no tasks/i);
+    // (d) one extra request, so the tasks come after the artifacts
+    expect(section).to.match(/one extra request/i);
+    expect(section).to.match(/a moment after the artifacts/i);
+  });
+
   it("says the task list needs the updated plugin and degrades quietly otherwise", () => {
     expect(flat).to.match(/old panel or an old worker/i);
     expect(flat).to.match(/no tasks and no error/i);

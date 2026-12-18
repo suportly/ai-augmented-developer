@@ -597,3 +597,12 @@ $ orca plugin shot . --scenario tasks
 invalid_argument: shot --scenario draws its preview inside Orca's window, so it needs the window hidden or minimized (a janela do usuário está à vista; não foi escondida).
 
 PENDENTE: o shot com uma spec aberta (evidence/panel-tasks.png) depende de o usuário focar o workspace deste repositório e expandir a spec no painel. T015 segue pendente em tasks.md.
+
+===== A/B da leitura contra main (feito pelo revisor do T013; números transcritos, o script dele não foi guardado) =====
+
+Mesmo worktree sintético de 300 specs x 40 tasks, leitura com `buildWorktreeSnapshot`, melhor de 7, código do merge-base `ef90ea0` (sem nenhuma linha da 0039) contra a branch:
+
+- main (ef90ea0): 57,5 ms e 54,3 ms (duas rodadas)
+- branch: 54,3 ms e 53,5 ms (duas rodadas)
+
+Leitura: a branch não acrescenta custo à leitura além do ruído das rodadas.

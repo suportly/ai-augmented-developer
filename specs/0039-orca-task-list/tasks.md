@@ -279,6 +279,23 @@
   - [ ] Commit message: `chore(orca-plugin): T016 Verificação final: suítes, validadores e conferência com a spec`.
 - **Notes:** A release do plugin (0.2.0, tag, entrada de catálogo) fica fora e só acontece se o usuário pedir.
 
+### T017 — Fechar as lacunas do `analyze`: limites no README e conferência do ADR-2
+
+- **Status:** done
+- **Depends on:** T014
+- **Files:**
+  - modify: `orca-plugin/README.md` (limites que faltam: o corte pode esconder a task `in_progress` ou `blocked`; o orçamento de 256 KiB de tasks por resposta do worker faz uma spec com 40 tasks mostrar menos quando há muitas specs abertas; um worktree remoto fora de foco não mostra tasks; as tasks chegam uma ida e volta depois dos artefatos)
+  - modify: `orca-plugin/test/unit/docs.spec.ts` (exige cada um desses limites no README)
+  - modify: `specs/0039-orca-task-list/plan.md` (a nota do ADR-2 ganha o A/B contra `main`; `Plan version` sobe para 2)
+  - test: `orca-plugin/test/unit/docs.spec.ts`
+- **Spec scenarios:** Open risks da spec (corte esconde o estado ativo; teto de specs com tasks)
+- **Acceptance:**
+  - [ ] Failing test written and observed failing for the stated reason: `docs.spec.ts` exige as quatro frases de limite no README e falha porque o README não as tem.
+  - [ ] Minimum implementation makes the test pass: README com os quatro limites, sem promessa de latência; suíte inteira verde.
+  - [ ] No other existing test regresses.
+  - [ ] Commit message: `docs(orca-plugin): T017 Fechar as lacunas do analyze: limites no README e conferência do ADR-2`.
+- **Notes:** Origem: relatório do `analyze` (G3 a G6). G3 (a saída vermelha de cada task não foi registrada nas caixas, e as caixas de aceite ficaram sem marcar) é tratada na PR: o histórico de commits com testes e o `.review-log.jsonl` são a evidência; as caixas não são marcadas retroativamente.
+
 ## Parallelization hints
 
 - Serial por padrão: T001 a T006 mexem em `service.ts`, `snapshot.ts` e `serviceTasks.spec.ts`.

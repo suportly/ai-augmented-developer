@@ -31,6 +31,10 @@ Limits, so the tree stays inside Orca's:
 - Tasks are read for at most 100 specs open at a time, and each spec lists at most 200 tasks per spec. Specs opened beyond the hundredth show their artifacts but no tasks.
 - When the tree would not fit Orca's limits, tasks are cut before specs, and a spec may show fewer than 200. A spec with tasks that were cut ends its list in a note, `… N more tasks not shown`, and the panel adds the notice `Some tasks are not shown`. When even the specs barely fit, no tasks are drawn at all and only the notice appears.
 - A spec you have not opened shows only its counter (`3/5 tasks`), as before.
+- Every cut keeps the first tasks of `tasks.md`, in file order, with no filter by status. So the cut can hide the task that is `in progress` or `blocked` when it sits after the last task shown. The note and the notice are the only sign.
+- The worker sends tasks within a byte budget per response, shared by all the open specs, and trims them equally, keeping the head of each spec. A spec with 40 tasks can show fewer when many specs are open (the panel can also cut further to keep the tree inside Orca's limits).
+- A remote worktree out of focus shows no tasks: it is listed with the note `remote workspace, not read`, and its specs are not read.
+- When you open a spec, its tasks appear a moment after the artifacts, because they come in one extra request to the worker.
 
 The task list needs the plugin updated on both sides: the panel asks for tasks and the worker answers. An old panel or an old worker (for example, one of the two reloaded and the other not yet) falls back to the previous behavior: the specs and their artifacts with no tasks and no error.
 
