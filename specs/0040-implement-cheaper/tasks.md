@@ -63,7 +63,7 @@
 
 ### T004 — Implementador grava o relatório em arquivo e responde em até 15 linhas
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - create: `tests/test_implement_dispatch_text.py`

@@ -15,3 +15,10 @@ Return exactly one status as the first line of your response:
 - DONE_WITH_CONCERNS — complete, with concerns [list]
 - NEEDS_CONTEXT — cannot proceed without [list]
 - BLOCKED — cannot proceed because [specific cause]
+
+Write the full report to `.aiadev/implement/<slug>/task-<id>-report.md`:
+what was done, test output of the tests you ran, files changed.
+
+Reply to the orchestrator in at most 15 lines: status on the first line,
+commits, a one-line test summary, concerns, report path. The orchestrator
+does not read the file; it only hands it to the reviewer.
