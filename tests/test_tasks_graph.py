@@ -140,3 +140,142 @@ def test_top_level_heading_ends_task_scope():
     )
     (t,) = parse_tasks(text)
     assert t.depends_on == [] and t.create == [] and t.batch is None
+
+
+# --- T013: shared-file pairs, transitive closure, `tasks scan` ---------------
+
+import json  # noqa: E402
+
+from click.testing import CliRunner  # noqa: E402
+
+from aiadev.commands.tasks import tasks_command  # noqa: E402
+from aiadev.tasks_graph import reaches, shared_file_pairs  # noqa: E402
+
+
+def _t(tid, deps="—", files=()):
+    body = "".join(f"  - {r}: `{p}`\n" for r, p in files)
+    return f"### {tid} — Titulo {tid}\n- **Depends on:** {deps}\n- **Files:**\n{body}\n"
+
+
+def _pairs(*blocks):
+    return shared_file_pairs(parse_tasks("# T\n\n" + "".join(blocks)))
+
+
+def test_same_modify_without_dependency_blocks():
+    (p,) = _pairs(
+        _t("T002", files=[("modify", "src/x.py")]),
+        _t("T004", files=[("modify", "src/x.py")]),
+    )
+    assert (p.a, p.b, p.path) == ("T002", "T004", "src/x.py")
+    assert p.roles_a == ("modify",) and p.roles_b == ("modify",)
+    assert p.dependent is False and p.severity == "block"
+
+
+def test_shared_only_in_test_or_create_x_test_warns():
+    (p,) = _pairs(
+        _t("T001", files=[("test", "tests/t.py")]),
+        _t("T002", files=[("test", "tests/t.py")]),
+    )
+    assert p.severity == "warn"
+    (q,) = _pairs(
+        _t("T001", files=[("create", "src/n.py")]),
+        _t("T002", files=[("test", "src/n.py")]),
+    )
+    assert q.severity == "warn" and q.roles_a == ("create",) and q.roles_b == ("test",)
+
+
+def test_disjoint_files_yield_no_pair():
+    assert _pairs(
+        _t("T001", files=[("modify", "a.py")]), _t("T002", files=[("modify", "b.py")])
+    ) == []
+
+
+def test_direct_and_transitive_dependency_do_not_block():
+    (d,) = _pairs(
+        _t("T001", files=[("modify", "x.py")]),
+        _t("T002", deps="T001", files=[("modify", "x.py")]),
+    )
+    assert d.dependent is True and d.severity == "ok"
+    pairs = _pairs(
+        _t("T001", files=[("modify", "x.py")]),
+        _t("T002", deps="T001"),
+        _t("T003", deps="T002", files=[("modify", "x.py")]),
+    )
+    (t,) = pairs
+    assert (t.a, t.b) == ("T001", "T003") and t.dependent and t.severity == "ok"
+
+
+def test_reaches_both_directions_and_cycle_terminates():
+    tasks = parse_tasks(
+        "### T001 — A\n- **Depends on:** T003\n### T002 — B\n- **Depends on:** T001\n"
+        "### T003 — C\n- **Depends on:** T002\n### T004 — D\n- **Depends on:** —\n"
+    )
+    assert reaches(tasks, "T001", "T002") and reaches(tasks, "T002", "T001")
+    assert reaches(tasks, "T001", "T003")
+    assert not reaches(tasks, "T001", "T004")
+    assert not reaches(tasks, "T001", "T099")
+
+
+def test_cycle_with_shared_modify_does_not_hang_or_block():
+    pairs = _pairs(
+        _t("T001", deps="T002", files=[("modify", "x.py")]),
+        _t("T002", deps="T001", files=[("modify", "x.py")]),
+    )
+    assert pairs[0].dependent and pairs[0].severity == "ok"
+
+
+def _feature(tmp_path, body, slug="f"):
+    d = tmp_path / "specs" / slug
+    d.mkdir(parents=True)
+    (d / "tasks.md").write_text("# T\n\n" + body, encoding="utf-8")
+
+
+def _scan(tmp_path, *args, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    return CliRunner().invoke(tasks_command, ["scan", "--feature", "f", *args])
+
+
+def test_scan_text_reports_block_and_tasks(tmp_path, monkeypatch):
+    _feature(
+        tmp_path,
+        _t("T002", files=[("modify", "src/x.py")])
+        + _t("T004", files=[("modify", "src/x.py")])
+        + "### T005 — Ruim\n- **Depends on:** T077\n- **Files:**\n  - lixo aqui\n",
+    )
+    r = _scan(tmp_path, monkeypatch=monkeypatch)
+    assert r.exit_code == 0, r.output
+    assert "T002" in r.output and "T004" in r.output and "src/x.py" in r.output
+    assert "block" in r.output
+    assert "Titulo T002" in r.output and "ok" in r.output
+    assert "T077" in r.output  # unknown dependency warned
+    assert "lixo aqui" in r.output and "T005" in r.output
+
+
+def test_scan_text_without_pairs_has_no_conflict_mention(tmp_path, monkeypatch):
+    _feature(tmp_path, _t("T001", files=[("modify", "a.py")]) + _t("T002", files=[("modify", "b.py")]))
+    r = _scan(tmp_path, monkeypatch=monkeypatch)
+    assert r.exit_code == 0
+    assert "T001" in r.output and "T002" in r.output
+    for word in ("conflict", "block", "warn"):
+        assert word not in r.output.lower()
+
+
+def test_scan_json_is_stable(tmp_path, monkeypatch):
+    _feature(
+        tmp_path,
+        _t("T001", files=[("test", "t.py")]) + _t("T002", files=[("test", "t.py")]),
+    )
+    r = _scan(tmp_path, "--format", "json", monkeypatch=monkeypatch)
+    assert r.exit_code == 0, r.output
+    data = json.loads(r.output)
+    assert set(data) >= {"pairs", "tasks"}
+    assert data["pairs"][0]["severity"] == "warn"
+    assert data["pairs"][0]["path"] == "t.py"
+    assert [t["id"] for t in data["tasks"]] == ["T001", "T002"]
+    assert data["tasks"][0]["finding"] == "ok"
+
+
+def test_scan_missing_feature_exits_1(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    r = CliRunner().invoke(tasks_command, ["scan", "--feature", "nope"])
+    assert r.exit_code == 1

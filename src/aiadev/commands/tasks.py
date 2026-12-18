@@ -20,6 +20,7 @@ are literal (no globbing or magic).
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -28,6 +29,7 @@ from pathlib import Path
 import click
 
 from ..session_context import context_lines
+from ..tasks_graph import read_tasks, shared_file_pairs, unknown_dependencies
 from ..tasks_status import TasksMdError, mark_done, parse, restore_status
 
 
@@ -144,3 +146,67 @@ def done_command(task_id: str, feature: str, message: str, files: tuple[str, ...
     click.echo(summary)
     for line in context_lines(repo):
         click.echo(line)
+
+
+@tasks_command.command("scan")
+@click.option("--feature", required=True, help="Feature slug under specs/.")
+@click.option("--format", "fmt", type=click.Choice(["text", "json"]), default="text")
+def scan_command(feature: str, fmt: str) -> None:
+    """List task pairs that share a file, and one finding per task. Exit 0."""
+    if not feature or "/" in feature or "\\" in feature or ".." in feature:
+        raise click.UsageError(f"invalid --feature slug: {feature!r}")
+    cwd = Path.cwd().resolve()
+    proc = _git(cwd, "rev-parse", "--show-toplevel")
+    repo = Path(proc.stdout.strip()).resolve() if proc.returncode == 0 else cwd
+    tasks_md = repo / "specs" / feature / "tasks.md"
+    if not tasks_md.is_file():
+        _fail(f"{tasks_md.relative_to(repo).as_posix()} not found")
+    try:
+        tasks = read_tasks(tasks_md)
+    except (OSError, UnicodeDecodeError) as exc:
+        _fail(str(exc))
+
+    unknown: dict[str, list[str]] = {}
+    for tid, dep in unknown_dependencies(tasks):
+        unknown.setdefault(tid, []).append(dep)
+    pairs = shared_file_pairs(tasks)
+
+    def finding(t) -> str:
+        notes = [f"line {n}: unreadable Files line: {txt}" for n, txt in t.unreadable]
+        notes += [f"warn: unknown dependency {d}" for d in unknown.get(t.id, [])]
+        return "; ".join(notes) if notes else "ok"
+
+    if fmt == "json":
+        data = {
+            "pairs": [
+                {
+                    "producer": p.a,
+                    "consumer": p.b,
+                    "path": p.path,
+                    "paths": p.paths,
+                    "roles_producer": list(p.roles_a),
+                    "roles_consumer": list(p.roles_b),
+                    "dependent": p.dependent,
+                    "severity": p.severity,
+                }
+                for p in pairs
+            ],
+            "tasks": [
+                {
+                    "id": t.id,
+                    "title": t.title,
+                    "line": t.line,
+                    "finding": finding(t),
+                    "unreadable": [{"line": n, "text": x} for n, x in t.unreadable],
+                    "unknown_dependencies": unknown.get(t.id, []),
+                }
+                for t in tasks
+            ],
+        }
+        click.echo(json.dumps(data, ensure_ascii=False, indent=2))
+        return
+
+    for p in pairs:
+        click.echo(f"pair\t{p.a}\t{p.b}\t{p.path}\t{p.severity}")
+    for t in tasks:
+        click.echo(f"task\t{t.id}\t{t.title}\t{finding(t)}")

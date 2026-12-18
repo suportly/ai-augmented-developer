@@ -87,3 +87,86 @@ def read_tasks(path: str | Path) -> list[TaskNode]:
 def unknown_dependencies(tasks: list[TaskNode]) -> list[tuple[str, str]]:
     known = {t.id for t in tasks}
     return [(t.id, d) for t in tasks for d in t.depends_on if d not in known]
+
+
+@dataclass
+class Pair:
+    """Two tasks (a before b in the file) sharing at least one exact path.
+
+    ``path``/``roles_*`` describe the most severe shared path; ``paths`` lists
+    every shared path. ``severity``: ``block`` (same ``modify`` in both, no
+    dependency), ``warn`` (shared otherwise, no dependency) or ``ok`` (a
+    declared dependency, direct or transitive, orders them).
+    """
+
+    a: str
+    b: str
+    path: str
+    roles_a: tuple[str, ...]
+    roles_b: tuple[str, ...]
+    dependent: bool
+    severity: str
+    paths: list[str] = field(default_factory=list)
+
+
+def _reach_from(by_id: dict[str, TaskNode], start: str) -> set[str]:
+    seen: set[str] = set()
+    stack = [start]
+    while stack:
+        node = by_id.get(stack.pop())
+        if node is None:
+            continue
+        for dep in node.depends_on:
+            if dep not in seen:
+                seen.add(dep)
+                stack.append(dep)
+    return seen
+
+
+def reaches(tasks: list[TaskNode], a: str, b: str) -> bool:
+    """True when ``a`` reaches ``b`` or ``b`` reaches ``a`` through Depends on."""
+    by_id = {t.id: t for t in tasks}
+    return b in _reach_from(by_id, a) or a in _reach_from(by_id, b)
+
+
+def _roles(t: TaskNode, path: str) -> tuple[str, ...]:
+    return tuple(r for r in ("create", "modify", "test") if path in getattr(t, r))
+
+
+def shared_file_pairs(tasks: list[TaskNode]) -> list[Pair]:
+    by_id = {t.id: t for t in tasks}
+    reach = {t.id: _reach_from(by_id, t.id) for t in tasks}
+    rank = {"ok": 0, "warn": 1, "block": 2}
+    out: list[Pair] = []
+    for i, ta in enumerate(tasks):
+        pa = [*ta.create, *ta.modify, *ta.test]
+        for tb in tasks[i + 1 :]:
+            pb = set(tb.create) | set(tb.modify) | set(tb.test)
+            shared = list(dict.fromkeys(p for p in pa if p in pb))
+            if not shared:
+                continue
+            dependent = tb.id in reach[ta.id] or ta.id in reach[tb.id]
+            best: tuple[str, str] | None = None
+            for p in shared:
+                if dependent:
+                    sev = "ok"
+                elif p in ta.modify and p in tb.modify:
+                    sev = "block"
+                else:
+                    sev = "warn"
+                if best is None or rank[sev] > rank[best[1]]:
+                    best = (p, sev)
+            assert best is not None
+            out.append(
+                Pair(
+                    a=ta.id,
+                    b=tb.id,
+                    path=best[0],
+                    roles_a=_roles(ta, best[0]),
+                    roles_b=_roles(tb, best[0]),
+                    dependent=dependent,
+                    severity=best[1],
+                    paths=shared,
+                )
+            )
+    return out
