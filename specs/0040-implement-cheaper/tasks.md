@@ -127,7 +127,7 @@
 
 ### T008 — Nível como recomendação textual nos alvos sem resolução
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T007
 - **Files:**
   - modify: `docs/platform-compat.md`
