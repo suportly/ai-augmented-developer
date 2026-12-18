@@ -112,7 +112,7 @@
 
 ### T007 — Todo despacho nomeia um nível
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T006
 - **Files:**
   - modify: `skills/implement/SKILL.md`
