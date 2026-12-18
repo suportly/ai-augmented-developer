@@ -15,6 +15,13 @@ each round (a compacted session forgets it).
   what was already tried. If the previous implementer was already `capaz`, stay at `capaz`.
 - After round 5: escalate to the user with the open findings. There is no round 6.
 
+## Minor findings
+
+A finding the reviewer lists as Non-blocking does not open a round. Append it to
+`.aiadev/implement/<slug>/minors.md` (outside git), one line per finding:
+`Tn: arquivo:linha — achado`, and move on. At the end, the branch reviewer receives
+the path of this list and triages which are `required` before merge.
+
 ## Fallback
 
 In rounds 1-3, if the target cannot resume a subagent, dispatch a new

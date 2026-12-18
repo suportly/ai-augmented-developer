@@ -267,3 +267,43 @@ def test_review_gate_covers_rereview() -> None:
     assert "re-review" in body
     assert "fix diff" in body
     assert "same `task_id`" in body
+
+
+# --- T011: minors out of the loop, single final wave (Story 2 sc. 4-5, SC #8) ---
+RCR = pathlib.Path(__file__).resolve().parent.parent / "skills/requesting-code-review/SKILL.md"
+
+
+def _rcr() -> str:
+    return " ".join(RCR.read_text(encoding="utf-8").split())
+
+
+def test_fix_loop_minors_go_to_minors_md_without_a_round() -> None:
+    body = " ".join(_fix_loop().split())
+    assert ".aiadev/implement/<slug>/minors.md" in body
+    assert "Non-blocking" in body
+    assert "does not open a round" in body
+    assert "`Tn: arquivo:linha — achado`" in body
+    assert "branch reviewer" in body and "required" in body
+
+
+def test_branch_reviewer_receives_minors_and_triages() -> None:
+    body = _rcr()
+    assert ".aiadev/implement/<slug>/minors.md" in body
+    assert "`required` or `defer`" in body
+
+
+def test_branch_review_uses_capaz_level() -> None:
+    assert "Level: capaz" in _rcr()
+
+
+def test_single_fix_wave_one_implementer_one_rereview() -> None:
+    body = _rcr()
+    assert "ONE implementer" in body
+    assert "whole list" in body
+    assert "ONE re-review" in body
+    assert "only the wave diff" in body
+    assert "no second wave" in body
+
+
+def test_clean_review_runs_review_package_clean() -> None:
+    assert "aiadev review-package --feature <slug> --clean" in _rcr()

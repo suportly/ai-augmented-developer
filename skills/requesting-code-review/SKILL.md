@@ -38,12 +38,16 @@ You are a code reviewer for <stack from the project's CLAUDE.md>.
 
 Spec: specs/<feature>/spec.md   Plan: specs/<feature>/plan.md
 Base ref: <git merge-base HEAD main>
+Level: capaz
+Minors: .aiadev/implement/<slug>/minors.md (if it exists)
 Read the diff yourself: git diff <base ref>...HEAD
 
 [Impacted subsystems section, when a provider is configured]
 
 Check for: spec compliance, security, the stack's own pitfalls, test coverage
 of the spec scenarios and edge cases, unnecessary complexity.
+
+Triage each minor in Minors as `required` or `defer`.
 
 Return: APPROVED or CHANGES_REQUESTED with specific issues and suggested fixes.
 ```
@@ -63,12 +67,12 @@ reason: <one line>        # required only when status: changes_requested
 ## Handling Review Feedback
 
 ### APPROVED
-Write `.aiadev/review.yaml` with `status: approved` and a UTC `timestamp:`, then `finishing-a-branch`.
+Write `.aiadev/review.yaml` with `status: approved` and a UTC `timestamp:`, run `aiadev review-package --feature <slug> --clean` (removes package, reports and `minors.md`), then `finishing-a-branch`.
 
 ### CHANGES_REQUESTED
-Write `.aiadev/review.yaml` with `status: changes_requested`, a `timestamp:`, and a one-line `reason:`. For each issue:
-1. Fix it, add or update tests, re-run the full suite
-2. Re-dispatch the reviewer for changed files only (no re-review of unchanged files)
+Write `.aiadev/review.yaml` with `status: changes_requested`, a `timestamp:`, and a one-line `reason:`. Fix in ONE wave:
+1. Send ONE implementer the whole list: the required findings plus the minors triaged `required`. Tests updated, full suite re-run.
+2. Dispatch ONE re-review of only the wave diff (`aiadev review-package` of the wave; code-reviewer re-review mode). There is no second wave: if it still rejects, escalate to the user.
 
 ### Escalate to User When
 Reviewer and implementer disagree on architecture, the fix needs a significant design change, or the loop exceeds 5 iterations.
