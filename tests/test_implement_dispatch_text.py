@@ -290,6 +290,8 @@ def test_branch_reviewer_receives_minors_and_triages() -> None:
     body = _rcr()
     assert ".aiadev/implement/<slug>/minors.md" in body
     assert "`required` or `defer`" in body
+    assert "makes the verdict CHANGES_REQUESTED" in body
+    assert "ZERO `required`" in body
 
 
 def test_branch_review_uses_capaz_level() -> None:

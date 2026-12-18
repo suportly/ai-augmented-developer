@@ -67,15 +67,15 @@ reason: <one line>        # required only when status: changes_requested
 ## Handling Review Feedback
 
 ### APPROVED
-Write `.aiadev/review.yaml` with `status: approved` and a UTC `timestamp:`, run `aiadev review-package --feature <slug> --clean` (removes package, reports and `minors.md`), then `finishing-a-branch`.
+Any minor triaged `required` makes the verdict CHANGES_REQUESTED; `--clean` runs only after the final APPROVED with ZERO `required`. Write `.aiadev/review.yaml` with `status: approved` and a UTC `timestamp:`, run `aiadev review-package --feature <slug> --clean` (removes package, reports and `minors.md`), then `finishing-a-branch`.
 
 ### CHANGES_REQUESTED
 Write `.aiadev/review.yaml` with `status: changes_requested`, a `timestamp:`, and a one-line `reason:`. Fix in ONE wave:
 1. Send ONE implementer the whole list: the required findings plus the minors triaged `required`. Tests updated, full suite re-run.
-2. Dispatch ONE re-review of only the wave diff (`aiadev review-package` of the wave; code-reviewer re-review mode). There is no second wave: if it still rejects, escalate to the user.
+2. Dispatch ONE re-review of only the wave diff (`aiadev review-package` of the wave; code-reviewer re-review mode). There is no second wave: if it still rejects, escalate to the user. If the wave re-review is APPROVED, write `.aiadev/review.yaml` with `status: approved`.
 
 ### Escalate to User When
-Reviewer and implementer disagree on architecture, the fix needs a significant design change, or the loop exceeds 5 iterations.
+Reviewer and implementer disagree on architecture, the fix needs a significant design change, or the per-task loop passes 5 rounds.
 
 ## Reviewer re-dispatch gate
 
