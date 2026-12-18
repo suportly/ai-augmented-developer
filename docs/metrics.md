@@ -297,3 +297,6 @@ output (success criterion #4 do spec).
   (`### TNNN — título` + `- **Status:** ...`). A extensão VSCode tolera
   formatos mais soltos (checkbox, tabela, sinônimos); em repos com esses
   formatos, os números de tasks podem divergir entre as duas superfícies.
+- `task_id` composto de review de lote (`T004+T005`) conta como uma
+  unidade de retrabalho em `aiadev metrics`/`aiadev learn`; sem mudança de
+  esquema.

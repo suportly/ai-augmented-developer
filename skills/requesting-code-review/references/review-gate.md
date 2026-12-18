@@ -12,7 +12,7 @@ response: per task in `implement`, once per pass in `requesting-code-review`.
    `aiadev.review_log.append_review_entry`:
    `{"timestamp": <ISO-8601 UTC>, "reviewer": "code-reviewer", "verdict":
    "APPROVED"|"CHANGES_REQUESTED", "has_why_no_issues_block": <bool>, "task_id": <TID>}`.
-   Branch-scoped reviews use `"task_id": "branch-review"`.
+   Branch-scoped reviews use `"task_id": "branch-review"`; a batch review uses the ids joined by `+`.
 3. **Non-trivial?** cl-5 definition: `git diff --shortstat --ignore-blank-lines` (a task:
    the task diff; a branch review: `<base>...HEAD`, base = `git merge-base HEAD main`,
    never the empty working-tree diff) > 10 LOC

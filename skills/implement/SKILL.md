@@ -51,6 +51,7 @@ The **orchestrator** (you), not the implementer, owns every step that reads or m
    It flips `pending` → `done`, stages `tasks.md`, commits, and on failure (hook rejection, signing error) rolls the marker back and unstages; refuses if already staged. Never `--no-verify`.
    Fallback: `aiadev.tasks_status.mark_done`, `git add tasks.md`, commit; on commit failure `git restore --staged tasks.md && git checkout -- tasks.md`.
 8. Not green: fix and re-dispatch; the row stays `pending` until step 7 lands.
+9. `tasks.md` has `Batch` on ≥2 tasks: read `references/batching.md`.
 
 After the last clean review, `aiadev review-package --feature <slug> --clean` deletes packages and reports. Then hand off to `analyze` and then `requesting-code-review` (owns the branch review).
 

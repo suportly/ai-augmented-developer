@@ -94,8 +94,8 @@
     "path:total": {
       "origin": 21717,
       "baseline": 12715,
-      "teto": 13623,
-      "reason": "0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor). 0040: agents/implementer.md ganha o relatorio em arquivo e a resposta de ate 15 linhas (+86 tokens no caminho do pipeline); o ganho vem do contexto do orquestrador, medido pela regua da 0030; 0040 T005: o revisor por task recebe so caminhos (pacote, relatorio, task) e o laco gera/limpa o pacote (+133 tokens em implement); rodada 1: o implementador commita o codigo e tasks done so a virada de status (+29); 0040 T007: todo despacho nomeia um nivel (+84 em implement); 0040 T016: campo Batch no template e regra de lote na skill tasks (+120); 0040 T009: laco de correcao aponta fix-loop.md (+1); 0040 T010: re-revisao no code-reviewer e no review-gate (+267 medido: o code-reviewer e contado em dois estagios do pipeline, implement e requesting-code-review, entao o total sobe 2x o delta do arquivo (+114) mais o do review-gate (+39)); 0040 T011: revisao da branch com Level capaz, minors.md, onda unica e --clean (+157 em requesting-code-review, estagio unico: total +157); 0040 T015: varredura de conflitos antes da T001 (+104 em implement, estagio unico: total +104)"
+      "teto": 13650,
+      "reason": "0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor). 0040: agents/implementer.md ganha o relatorio em arquivo e a resposta de ate 15 linhas (+86 tokens no caminho do pipeline); o ganho vem do contexto do orquestrador, medido pela regua da 0030; 0040 T005: o revisor por task recebe so caminhos (pacote, relatorio, task) e o laco gera/limpa o pacote (+133 tokens em implement); rodada 1: o implementador commita o codigo e tasks done so a virada de status (+29); 0040 T007: todo despacho nomeia um nivel (+84 em implement); 0040 T016: campo Batch no template e regra de lote na skill tasks (+120); 0040 T009: laco de correcao aponta fix-loop.md (+1); 0040 T010: re-revisao no code-reviewer e no review-gate (+267 medido: o code-reviewer e contado em dois estagios do pipeline, implement e requesting-code-review, entao o total sobe 2x o delta do arquivo (+114) mais o do review-gate (+39)); 0040 T011: revisao da branch com Level capaz, minors.md, onda unica e --clean (+157 em requesting-code-review, estagio unico: total +157); 0040 T015: varredura de conflitos antes da T001 (+104 em implement, estagio unico: total +104); 0040 T018: batching.md fora do orcamento; linha de lote no implement (+17) e frase no review-gate (+10) medidos"
     },
     "path:skills/specify/SKILL.md": {
       "baseline": 1180,
@@ -149,8 +149,8 @@
     },
     "path:skills/implement/SKILL.md": {
       "baseline": 1500,
-      "teto": 1644,
-      "reason": "T013; 0040 T005: prompt do revisor por caminhos e passo de gerar/limpar o pacote; 0040 T007: todo despacho nomeia um nivel; 0040 T015: varredura de conflitos antes da T001"
+      "teto": 1661,
+      "reason": "T013; 0040 T005: prompt do revisor por caminhos e passo de gerar/limpar o pacote; 0040 T007: todo despacho nomeia um nivel; 0040 T015: varredura de conflitos antes da T001; 0040 T018: linha que aponta batching.md (+17)"
     },
     "path:skills/test-driven-development/SKILL.md": {
       "baseline": 358,
@@ -169,8 +169,8 @@
     },
     "path:skills/requesting-code-review/references/review-gate.md": {
       "baseline": 521,
-      "teto": 560,
-      "reason": "0040 T010: gate cobre a re-revisao (+39)"
+      "teto": 570,
+      "reason": "0040 T010: gate cobre a re-revisao (+39); 0040 T018: task_id de lote com + (+10)"
     },
     "path:skills/finishing-a-branch/SKILL.md": {
       "baseline": 349,
@@ -203,8 +203,8 @@
     },
     "skill:implement": {
       "baseline": 1500,
-      "teto": 1644,
-      "reason": "T013; 0040 T005: prompt do revisor por caminhos e passo de gerar/limpar o pacote; 0040 T007: todo despacho nomeia um nivel; 0040 T015: varredura de conflitos antes da T001"
+      "teto": 1661,
+      "reason": "T013; 0040 T005: prompt do revisor por caminhos e passo de gerar/limpar o pacote; 0040 T007: todo despacho nomeia um nivel; 0040 T015: varredura de conflitos antes da T001; 0040 T018: linha que aponta batching.md (+17)"
     },
     "skill:plan": {
       "baseline": 772,

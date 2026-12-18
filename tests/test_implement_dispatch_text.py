@@ -332,3 +332,69 @@ def test_skill_blocker_resolved_in_artifacts_before_t001() -> None:
 def test_skill_warning_is_decided_and_recorded() -> None:
     body = _skill_text()
     assert "warning" in body and "one line in the task's Notes" in body
+
+
+# --- T018: batch execution, per-file check, log entry (Story 5 scenarios 1-3) ---
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+BATCHING = ROOT / "skills" / "implement" / "references" / "batching.md"
+GATE = ROOT / "skills" / "requesting-code-review" / "references" / "review-gate.md"
+METRICS_DOC = ROOT / "docs" / "metrics.md"
+
+
+def _batching() -> str:
+    return BATCHING.read_text(encoding="utf-8")
+
+
+def test_batching_one_implementer_one_reviewer() -> None:
+    body = _batching()
+    assert "Batch: B<n>" in body
+    assert "ONE implementer" in body and "ONE reviewer" in body
+    assert "barato" in body and "intermediário" in body
+    assert "one commit per task" in body
+    assert "BASE..HEAD" in body
+
+
+def test_batching_per_file_check_missing_finding() -> None:
+    body = _batching()
+    assert "file by file" in body
+    assert "faltando" in body
+    assert "NOT closed" in body
+
+
+def test_batching_tasks_done_per_task_and_log_plus() -> None:
+    body = _batching()
+    assert "aiadev tasks done <TID>" in body
+    assert "T004+T005+T006" in body
+    assert "without a mark" in body
+
+
+def test_skill_points_to_batching() -> None:
+    body = _skill_text()
+    assert "references/batching.md" in body
+
+
+def test_review_gate_mentions_plus_joined_task_id() -> None:
+    assert "`+`" in GATE.read_text(encoding="utf-8")
+
+
+def test_metrics_doc_mentions_composite_task_id() -> None:
+    assert "T004+T005" in METRICS_DOC.read_text(encoding="utf-8")
+
+
+def test_metrics_reads_composite_task_id_log(tmp_path) -> None:
+    import json
+    from aiadev import metrics
+
+    log = tmp_path / ".review-log.jsonl"
+    rows = [
+        {"timestamp": "2026-12-18T10:00:00Z", "reviewer": "code-reviewer",
+         "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": True,
+         "task_id": "T004+T005+T006"},
+        {"timestamp": "2026-12-18T11:00:00Z", "reviewer": "code-reviewer",
+         "verdict": "APPROVED", "has_why_no_issues_block": True,
+         "task_id": "T004+T005+T006"},
+    ]
+    log.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    entries = metrics.read_review_log(log)
+    assert metrics.task_rework_counts(entries) == [("T004+T005+T006", 2, 1)]
+    assert metrics.tasks_reached_review(entries) == 1
