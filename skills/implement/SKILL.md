@@ -102,7 +102,7 @@ First line: APPROVED or CHANGES_REQUESTED, then file:line fixes.
 Level: <barato|intermediário|capaz>
 ```
 
-Correction loop: after 5 fix → re-review iterations on one task, stop and escalate to the user. Commit messages carry the task id.
+Correction loop: `references/fix-loop.md`; after 5 fix rounds on one task, escalate to the user. Commit messages carry the task id.
 
 ## Reviewer re-dispatch gate
 

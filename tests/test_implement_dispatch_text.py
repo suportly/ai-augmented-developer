@@ -171,3 +171,57 @@ def test_skill_points_to_model_tiers_and_names_levels() -> None:
     assert "references/model-tiers.md" in text
     for level in ("barato", "intermediário", "capaz"):
         assert level in text
+
+
+# --- T009: correction loop in rounds (Story 2 scenarios 1-3, SC #7) ---
+FIX_LOOP = (
+    pathlib.Path(__file__).resolve().parent.parent
+    / "skills" / "implement" / "references" / "fix-loop.md"
+)
+
+
+def _fix_loop() -> str:
+    return " ".join(FIX_LOOP.read_text(encoding="utf-8").split())
+
+
+def test_fix_loop_rounds_1_to_3_resume_same_implementer() -> None:
+    body = _fix_loop()
+    assert "Rounds 1-3" in body
+    assert "same implementer" in body
+    assert "open findings" in body
+
+
+def test_fix_loop_rounds_4_5_new_implementer_one_tier_up_with_report_path() -> None:
+    body = _fix_loop()
+    assert "Rounds 4-5" in body
+    assert "new implementer" in body
+    assert "one tier above" in body
+    assert "model-tiers.md" in body
+    assert "report path" in body
+
+
+def test_fix_loop_re_review_gets_only_the_fix_diff() -> None:
+    body = _fix_loop()
+    assert "aiadev review-package" in body
+    assert "only the diff of the fix commit" in body
+
+
+def test_fix_loop_caps_at_5_and_escalates_without_round_6() -> None:
+    body = _fix_loop()
+    assert "After round 5" in body
+    assert "escalate to the user" in body
+    assert "no round 6" in body.lower()
+
+
+def test_fix_loop_fallback_and_reread() -> None:
+    body = _fix_loop()
+    assert "cannot resume a subagent" in body
+    assert "report file as memory" in body
+    assert "Re-read this file before each round" in body
+
+
+def test_skill_points_to_fix_loop_and_drops_old_paragraph() -> None:
+    text = SKILL.read_text(encoding="utf-8")
+    assert "references/fix-loop.md" in text
+    assert "Correction loop: after 5 fix" not in text
+    assert "5 fix rounds" in text and "escalate to the user" in text
