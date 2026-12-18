@@ -158,7 +158,7 @@
 
 ### T010 — Modo de re-revisão só do diff da correção
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T009
 - **Files:**
   - modify: `agents/code-reviewer.md`
