@@ -47,7 +47,7 @@
 
 ### T003 — Comando `aiadev review-package`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T002
 - **Files:**
   - create: `src/aiadev/commands/review_package.py`

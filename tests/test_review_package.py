@@ -218,3 +218,82 @@ def test_write_refuses_slug_symlink(repo: Path, tmp_path_factory: pytest.TempPat
     with pytest.raises(ReviewPackageError):
         write_review_package(repo, "evil", base, head)
     assert list(outside.iterdir()) == []
+
+
+# --- CLI (T003) -------------------------------------------------------------
+
+from click.testing import CliRunner  # noqa: E402
+
+from aiadev.cli import main  # noqa: E402
+
+
+@pytest.fixture
+def two(repo: Path) -> tuple[Path, str, str]:
+    a = commit(repo, "a.txt", "one\n")
+    b = commit(repo, "b.txt", "two\n")
+    return repo, a, b
+
+
+def _run(repo: Path, monkeypatch: pytest.MonkeyPatch, *args: str):
+    monkeypatch.chdir(repo)
+    return CliRunner().invoke(main, ["review-package", *args])
+
+
+def test_cli_happy(two, monkeypatch) -> None:
+    repo, a, b = two
+    res = _run(repo, monkeypatch, "--feature", "demo", a, b)
+    assert res.exit_code == 0, res.output
+    path_s, size_s = res.output.strip().split("\t")
+    assert Path(path_s).is_file()
+    assert int(size_s) == Path(path_s).stat().st_size > 0
+
+
+def test_cli_empty_range(two, monkeypatch) -> None:
+    repo, _, b = two
+    res = _run(repo, monkeypatch, "--feature", "demo", b, b)
+    assert res.exit_code == 1 and "ERROR:" in res.output and _no_output(repo)
+
+
+def test_cli_non_descendant(two, monkeypatch) -> None:
+    repo, a, b = two
+    res = _run(repo, monkeypatch, "--feature", "demo", b, a)
+    assert res.exit_code == 1 and "ERROR:" in res.output and _no_output(repo)
+
+
+def test_cli_invalid_rev(two, monkeypatch) -> None:
+    repo, _, b = two
+    res = _run(repo, monkeypatch, "--feature", "demo", "nope", b)
+    assert res.exit_code == 1 and "ERROR:" in res.output and _no_output(repo)
+
+
+def test_cli_dash_argument_reaches_function(two, monkeypatch) -> None:
+    repo, _, b = two
+    res = _run(repo, monkeypatch, "--feature", "demo", "--output=x", b)
+    assert res.exit_code == 1 and "ERROR:" in res.output
+    assert "No such option" not in res.output and _no_output(repo)
+
+
+def test_cli_requires_base_head(two, monkeypatch) -> None:
+    repo, _, _ = two
+    res = _run(repo, monkeypatch, "--feature", "demo")
+    assert res.exit_code == 1 and "ERROR:" in res.output and _no_output(repo)
+
+
+def test_cli_clean_idempotent(two, monkeypatch) -> None:
+    repo, a, b = two
+    _run(repo, monkeypatch, "--feature", "demo", a, b)
+    assert (repo / ".aiadev" / "implement" / "demo").exists()
+    for _ in range(2):
+        res = _run(repo, monkeypatch, "--feature", "demo", "--clean")
+        assert res.exit_code == 0, res.output
+        assert not (repo / ".aiadev" / "implement" / "demo").exists()
+
+
+def test_cli_outside_repo(tmp_path, monkeypatch) -> None:
+    res = _run(tmp_path, monkeypatch, "--feature", "demo", "--clean")
+    assert res.exit_code == 1 and "not inside a git repository" in res.output
+
+
+def test_cli_listed_in_help() -> None:
+    res = CliRunner().invoke(main, ["--help"])
+    assert "review-package" in res.output
