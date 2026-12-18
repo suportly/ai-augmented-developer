@@ -94,8 +94,8 @@
     "path:total": {
       "origin": 21717,
       "baseline": 12715,
-      "teto": 13095,
-      "reason": "0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor). 0040: agents/implementer.md ganha o relatorio em arquivo e a resposta de ate 15 linhas (+86 tokens no caminho do pipeline); o ganho vem do contexto do orquestrador, medido pela regua da 0030; 0040 T005: o revisor por task recebe so caminhos (pacote, relatorio, task) e o laco gera/limpa o pacote (+133 tokens em implement); rodada 1: o implementador commita o codigo e tasks done so a virada de status (+29); 0040 T007: todo despacho nomeia um nivel (+84 em implement); 0040 T016: campo Batch no template e regra de lote na skill tasks (+120); 0040 T009: laco de correcao aponta fix-loop.md (+1)"
+      "teto": 13280,
+      "reason": "0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor). 0040: agents/implementer.md ganha o relatorio em arquivo e a resposta de ate 15 linhas (+86 tokens no caminho do pipeline); o ganho vem do contexto do orquestrador, medido pela regua da 0030; 0040 T005: o revisor por task recebe so caminhos (pacote, relatorio, task) e o laco gera/limpa o pacote (+133 tokens em implement); rodada 1: o implementador commita o codigo e tasks done so a virada de status (+29); 0040 T007: todo despacho nomeia um nivel (+84 em implement); 0040 T016: campo Batch no template e regra de lote na skill tasks (+120); 0040 T009: laco de correcao aponta fix-loop.md (+1); 0040 T010: re-revisao no code-reviewer e no review-gate (+185 medido)"
     },
     "path:skills/specify/SKILL.md": {
       "baseline": 1180,
@@ -159,8 +159,8 @@
     },
     "path:agents/code-reviewer.md": {
       "baseline": 789,
-      "teto": 789,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 847,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0040 T010: modo de re-revisao curto (+58)"
     },
     "path:skills/requesting-code-review/SKILL.md": {
       "baseline": 747,
@@ -169,7 +169,8 @@
     },
     "path:skills/requesting-code-review/references/review-gate.md": {
       "baseline": 521,
-      "teto": 521
+      "teto": 560,
+      "reason": "0040 T010: gate cobre a re-revisao (+39)"
     },
     "path:skills/finishing-a-branch/SKILL.md": {
       "baseline": 349,

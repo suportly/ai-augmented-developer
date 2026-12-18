@@ -30,3 +30,5 @@ response: per task in `implement`, once per pass in `requesting-code-review`.
    branch). On the third attempt accept the verdict, append
    `WARNING: reviewer exhausted re-dispatch budget without justification` to
    `.review-log.jsonl` and proceed.
+
+The gate also applies to a re-review of a fix: "non-trivial" is judged on the fix diff, not the task diff, and the log records it with the same `task_id`.

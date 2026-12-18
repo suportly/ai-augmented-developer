@@ -238,3 +238,29 @@ def test_skill_points_to_fix_loop_and_drops_old_paragraph() -> None:
     assert "references/fix-loop.md" in text
     assert "Correction loop: after 5 fix" not in text
     assert "5 fix rounds" in text and "escalate to the user" in text
+
+
+def _reviewer() -> str:
+    return (REPO / "agents/code-reviewer.md").read_text(encoding="utf-8")
+
+
+def _gate() -> str:
+    path = REPO / "skills/requesting-code-review/references/review-gate.md"
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def test_code_reviewer_has_short_rereview_mode() -> None:
+    body = " ".join(_reviewer().split())
+    assert "Re-review" in body
+    assert "`resolved` or `not resolved`" in body
+    assert "per open finding" in body
+    assert "only the fix diff" in body
+    assert "new breakage only inside" in body
+    assert "do not redo the full passes" in body
+
+
+def test_review_gate_covers_rereview() -> None:
+    body = _gate()
+    assert "re-review" in body
+    assert "fix diff" in body
+    assert "same `task_id`" in body
