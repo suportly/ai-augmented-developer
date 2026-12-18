@@ -178,6 +178,27 @@ describe("worker: specs.list reads `open` (0039 T005)", () => {
     });
   }
 
+  it("an old panel (no input) gets the 0037 answer byte for byte: epoch, rev, groups, truncated, and rows with no `tasks` key", async () => {
+    const { start, orca } = setup();
+    current = await start();
+    const old = await orca.call();
+    expect(Object.keys(old).sort()).to.deep.equal(["epoch", "groups", "rev", "truncated"]);
+    expect(old.groups).to.have.length(1);
+    expect(Object.keys(old.groups[0]).sort()).to.not.include("tasks");
+    for (const row of old.groups[0].specs) expect(Object.keys(row)).to.not.include("tasks");
+    // Whatever an old panel sends (or a new one sends that the worker cannot use) is the same JSON.
+    const baseline = JSON.stringify(old);
+    for (const input of [undefined, null, {}, [], "x", { open: [] }, { open: "x" }, { open: [null, 7, { workspaceId: "nope", specDirName: DIR }] }]) {
+      expect(JSON.stringify(await orca.call(input)), JSON.stringify(input)).to.equal(baseline);
+    }
+    // A new panel's answer is the old answer plus `tasks` on the rows asked for, and nothing else.
+    const asked = await orca.call(wanted());
+    expect(asked.groups[0].specs[0].tasks, "tasks on the row asked for").to.be.an("array");
+    const stripped = JSON.parse(JSON.stringify(asked)) as SpecsListResponse;
+    for (const row of stripped.groups[0].specs) delete (row as { tasks?: unknown }).tasks;
+    expect(stripped).to.deep.equal(JSON.parse(baseline));
+  });
+
   it("`open` with a getter that throws is treated as no `open`, and the handler does not reject", async () => {
     const { start, orca } = setup();
     current = await start();

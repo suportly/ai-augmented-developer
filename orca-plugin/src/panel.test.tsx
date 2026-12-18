@@ -1077,3 +1077,161 @@ test('tasks: a key that leaves and another that enters in the same tick still as
   assert.deepEqual(calls.inputs.at(-1)?.open?.map((o) => o.specDirName), ['0001-thing'])
   await view.unmount()
 })
+
+// ---------------------------------------------------------------------------------------------
+// 0039 T012: both directions of compatibility. An old worker (ignores `open`), a worker that answers
+// `tasks` the panel cannot read, and a list that was already unreadable in 0037: none of them is an
+// error, a stuck "Loading" or a request loop. Synthetic data only.
+// ---------------------------------------------------------------------------------------------
+
+test('tasks: an old worker is asked once per open or close, and neither the answer nor the clock makes the panel ask again', async () => {
+  await withClock(async (clock) => {
+    const { view, calls } = await start(() => world(1, wsGroup([plainRow(0), plainRow(1)])))
+    assert.equal(calls.list, 1)
+    await view.expand(tree(view), GIZMO)
+    assert.equal(calls.list, 2, 'one request for the open')
+    for (let i = 0; i < 5; i++) await view.settled()
+    clock.tick(30_000) // well inside the 60 s heartbeat, past every backoff the panel owns
+    await view.settled()
+    assert.equal(calls.list, 2, 'rows without tasks are an answer, not a reason to ask again')
+    assert.equal(clock.owed(), 0, 'and no one-shot retry is owed')
+    assert.equal(taskLeaves(view, GIZMO).length, 0)
+    assert.equal(view.find({ text: /not shown/ }), null, 'no notice about tasks')
+    assert.equal(view.find({ role: 'alert' }), null)
+    assert.equal(view.find({ text: /Loading/ }), null)
+    await view.collapse(tree(view), GIZMO)
+    assert.equal(calls.list, 3, 'one request for the close')
+    assert.equal(calls.inputs[2], undefined)
+    assert.deepEqual(view.errors, [])
+    assert.deepEqual(view.refusals, [])
+    await view.unmount()
+  })
+})
+
+/** Row 0 of `withTasks` with `over`, as the answer to anything (a worker that does not look at the request). */
+const answering = (over: Record<string, unknown>) => (): SpecsListResponse =>
+  world(1, wsGroup([{ ...plainRow(0), ...over } as SpecRow, plainRow(1)]))
+
+/** Opens the spec in the real panel and returns what was drawn under it, failing on any rejection. */
+async function drawnWith(over: Record<string, unknown>): Promise<{ leaves: Leaf[]; alerts: number; notices: number }> {
+  const rejections: unknown[] = []
+  const onRejection = (reason: unknown): void => void rejections.push(reason)
+  process.on('unhandledRejection', onRejection)
+  try {
+    const { view, calls } = await start(answering(over))
+    await view.expand(tree(view), GIZMO)
+    await view.settled()
+    assert.ok(view.find({ type: 'Tree' }), 'the tree is drawn')
+    assert.equal(view.find({ text: /Loading/ }), null)
+    assert.equal(view.find({ text: /could not be displayed/ }), null)
+    assert.deepEqual(view.errors, [])
+    assert.ok(calls.list <= 2, 'no request storm')
+    assert.deepEqual(
+      nodes(view).filter((n) => n.key.startsWith(`${GIZMO}/`) && !n.key.includes('/t:') && !n.key.endsWith('%tasksmore')).map((n) => n.label),
+      ['spec.md', 'plan.md', 'tasks.md'],
+      'the artifacts are always there'
+    )
+    const leaves = taskLeaves(view, GIZMO)
+    const keys = nodes(view).map((n) => n.key)
+    assert.equal(new Set(keys).size, keys.length, 'every key stays unique')
+    for (const leaf of leaves) {
+      assert.match(leaf.label, /^\S/, 'a label is never empty')
+      assert.ok(!/undefined|null|NaN|\[object/.test(`${leaf.label} ${leaf.description ?? ''}`), `no broken text: ${leaf.label}`)
+    }
+    const alerts = view.findAll({ role: 'alert' }).length
+    const notices = view.findAll({ text: /not shown/ }).length
+    await view.unmount()
+    assert.deepEqual(rejections, [], 'no unhandled rejection')
+    return { leaves, alerts, notices }
+  } finally {
+    process.off('unhandledRejection', onRejection)
+  }
+}
+
+test('tasks: a `tasks` that is not an array draws the spec with its artifacts and nothing else', async () => {
+  for (const bad of ['x', 7, true, {}, { length: 3 }, { 0: { id: 'T001', title: 'a', status: 'done' }, length: 1 }]) {
+    const { leaves, alerts, notices } = await drawnWith({ tasks: bad })
+    assert.equal(leaves.length, 0, JSON.stringify(bad))
+    assert.equal(alerts, 0)
+    assert.equal(notices, 0)
+  }
+})
+
+test('tasks: items that are not tasks are skipped and the valid ones are drawn, with unknown and info for a status that is not ours', async () => {
+  const items = [
+    null,
+    7,
+    'T001',
+    [],
+    { title: 'no id', status: 'done' },
+    { id: '', title: 'empty id', status: 'done' },
+    { id: 7, title: 'numeric id', status: 'done' },
+    { id: 'T003', title: 'ok', status: 'done' },
+    { id: 'T004', title: 'odd status', status: 'bogus' },
+    { id: 'T005', title: 'missing status' },
+    { id: 'T006', status: 'pending' }
+  ]
+  const { leaves, alerts, notices } = await drawnWith({ tasks: items, tasksTotal: 3 })
+  const byLabel = new Map(leaves.map((l) => [l.label, l]))
+  assert.equal(byLabel.get('T003 — ok')?.description, 'done')
+  assert.equal(byLabel.get('T003 — ok')?.icon, 'check')
+  for (const label of ['T004 — odd status', 'T005 — missing status']) {
+    assert.equal(byLabel.get(label)?.description, 'unknown', label)
+    assert.equal(byLabel.get(label)?.icon, 'info', label)
+  }
+  assert.ok(!leaves.some((l) => /no id|empty id|numeric id/.test(l.label)), 'a task without a usable id draws no leaf')
+  assert.equal(leaves.length, 3, 'T003 to T005: a usable id and a title, in the order sent')
+  assert.equal(alerts, 0)
+  assert.equal(notices, 0, 'the drawn ones are the valid ones, and the valid ones are all drawn')
+})
+
+test('tasks: a `tasksTotal` that is a string, negative, fractional, past the safe integers or not a number at all never breaks the leaves or the note', async () => {
+  const good = [task('T001', 'done'), task('T002', 'pending')]
+  for (const total of ['6', 'x', -3, -0.5, 1.5, 1e21, null, {}, [], true]) {
+    const { leaves, alerts, notices } = await drawnWith({ tasks: good, tasksTotal: total })
+    assert.deepEqual(leaves.map((l) => l.label), ['T001 — Step T001', 'T002 — Step T002'], String(total))
+    assert.equal(alerts, 0, String(total))
+    assert.equal(notices, 0, `a total the panel cannot trust counts as the tasks it has (${String(total)})`)
+  }
+})
+
+test('tasks: 100 000 items in one row draw at most what the cap allows, quickly, and the panel keeps working', async () => {
+  const huge100k = Array.from({ length: 100_000 }, (_, i) => task(`T${i + 1}`, i % 2 ? 'done' : 'pending'))
+  const started = Date.now()
+  const { leaves, notices } = await drawnWith({ tasks: huge100k, tasksTotal: 100_000 })
+  assert.equal(leaves.length, 200, 'the per-spec cap, and not one leaf more')
+  assert.ok(notices > 0, 'and the panel says that tasks are not shown')
+  assert.ok(Date.now() - started < 20_000, 'does not hang')
+})
+
+test('tasks: values JSON cannot carry (undefined, NaN, Infinity) are refused at the boundary: the failed-load message with Retry, never a crash', async () => {
+  for (const over of [{ tasks: [undefined] }, { tasksTotal: NaN }, { tasksTotal: Infinity }]) {
+    const { view, calls } = await start(answering(over))
+    assert.equal(view.find({ type: 'Tree' }), null)
+    assert.ok(view.find({ text: /The spec list could not be displayed/ }))
+    assert.ok(JSON.stringify(view.tree()).includes('"Retry"'))
+    assert.equal(view.find({ text: /Loading specs/ }), null)
+    assert.equal(calls.list, 1)
+    assert.deepEqual(view.errors, [])
+    await view.unmount()
+  }
+})
+
+test('tasks: an unreadable list stays the 0037 unavailable message, not a spinner and not a tree, when its rows carry `tasks`', async () => {
+  const someTasks = [task('T001', 'done')]
+  const garbage: [string, unknown][] = [
+    ['a null group beside a good one', { ...withTasks, groups: [null, { ...withTasks.groups[0], tasks: someTasks }] }],
+    ['specs that is not an array', { ...withTasks, groups: [{ ...withTasks.groups[0], specs: 3, tasks: someTasks }] }],
+    ['rows with no title but with tasks', { ...withTasks, groups: [{ ...withTasks.groups[0], specs: [{ specDirName: 'x', tasks: someTasks, tasksTotal: 1 }] }] }],
+    ['a null row beside a row with tasks', { ...withTasks, groups: [{ ...withTasks.groups[0], specs: [null, withTasks.groups[0].specs[0]] }] }]
+  ]
+  for (const [label, answer] of garbage) {
+    const { view, calls } = await start(answer as SpecsListResponse)
+    assert.equal(view.find({ type: 'Tree' }), null, label)
+    assert.ok(view.find({ text: /The spec list could not be displayed/ }), label)
+    assert.equal(view.find({ text: /Loading specs/ }), null, label)
+    assert.equal(calls.list, 1, label)
+    assert.deepEqual(view.errors, [], label)
+    await view.unmount()
+  }
+})

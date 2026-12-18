@@ -200,7 +200,7 @@
 
 ### T012 — Compatibilidade nos dois sentidos: painel antigo e worker antigo
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T011
 - **Files:**
   - test: `orca-plugin/src/panel.test.tsx`, `orca-plugin/test/unit/workerTasks.spec.ts`
