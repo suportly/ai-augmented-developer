@@ -251,7 +251,7 @@
 
 ### T016 — Campo `Batch` no template e regra de marcação na skill `tasks`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T012
 - **Files:**
   - modify: `templates/tasks-template.md`
