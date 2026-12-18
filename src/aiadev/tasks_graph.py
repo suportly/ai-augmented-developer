@@ -177,3 +177,73 @@ def shared_file_pairs(tasks: list[TaskNode]) -> list[Pair]:
                 )
             )
     return out
+
+
+def batch_violations(tasks: list[TaskNode]) -> list[tuple[list[str], str, str]]:
+    """Batch rules (spec 0040, ADR-4). Returns ``(task_ids, rule, message)``.
+
+    Rules: ``single`` (a mark on one task), ``multi`` (a task in several
+    batches), ``create`` (a batched task creates a file), ``test`` (tests not
+    identical across the batch; none in all is fine), ``contiguity`` (tasks of
+    a mark are not consecutive in file order). Contiguity is positional only:
+    a task outside the batch between members would break it anyway, and
+    dependencies of outside tasks on members are not inspected. No marks, no
+    violations.
+    """
+    out: list[tuple[list[str], str, str]] = []
+    groups: dict[str, list[int]] = {}
+    for i, t in enumerate(tasks):
+        marks = list(dict.fromkeys(_MARK.findall(t.batch_raw or "")))
+        if len(marks) > 1:
+            out.append(
+                (
+                    [t.id],
+                    "multi",
+                    f"{t.id} is in more than one batch ({', '.join(marks)}) — "
+                    "a task belongs to at most one batch; keep a single mark",
+                )
+            )
+        for m in marks:
+            groups.setdefault(m, []).append(i)
+    for mark, idxs in groups.items():
+        members = [tasks[i] for i in idxs]
+        ids = [t.id for t in members]
+        if len(members) == 1:
+            out.append(
+                (
+                    ids,
+                    "single",
+                    f"{ids[0]} is the only task in batch {mark} — a batch needs at least 2 "
+                    "tasks; remove the mark",
+                )
+            )
+            continue
+        for t in members:
+            if t.create:
+                out.append(
+                    (
+                        [t.id],
+                        "create",
+                        f"{t.id} in batch {mark} has a `create:` entry (new behavior) — "
+                        "a batch only holds small edits to existing files; unmark the batch",
+                    )
+                )
+        if len({tuple(_norm(t.test)) for t in members}) > 1:
+            out.append(
+                (
+                    ids,
+                    "test",
+                    f"batch {mark} ({', '.join(ids)}) tasks do not share the same `test:` path "
+                    "(different tests mean new behavior) — desmarque o lote (unmark the batch)",
+                )
+            )
+        if idxs != list(range(idxs[0], idxs[0] + len(idxs))):
+            out.append(
+                (
+                    ids,
+                    "contiguity",
+                    f"batch {mark} ({', '.join(ids)}) is not contíguo in tasks.md — "
+                    "tasks of one batch must be adjacent in file order; reorder or unmark",
+                )
+            )
+    return out
