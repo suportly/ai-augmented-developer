@@ -337,7 +337,7 @@
 - **Files:**
   - create: `evals/review-reads-package-file/`
   - modify: `evals/coverage.yaml`
-  - modify: `tests/test_evals_record.py` (exclusão do caso novo até a gravação)
+  - modify: `tests/test_evals_record.py`
   - test: `tests/test_evals_review_reads_package_file.py`
 - **Spec scenarios:** Success criterion #4
 - **Acceptance:**
