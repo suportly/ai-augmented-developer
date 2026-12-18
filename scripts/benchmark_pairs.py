@@ -20,7 +20,7 @@ Rule (spec 0030): at least 5 pairs, the median of after/before cost ratios is
 Third rule (spec 0040, SC #1): orchestrator turns per completed task. Per arm
 the orchestrator turns are the main-thread turns of every session (subagent and
 sidechain turns excluded); completed tasks are the distinct ``task_id`` values
-(``branch-review`` excluded) of the arm's ``review_log``, or an explicit
+(``+``-joined batch ids expanded, ``branch-review`` excluded) of the arm's ``review_log``, or an explicit
 ``"tasks": <int>`` on the arm, which prevails. The median of the per-pair ratio
 (turns/task after / before) must be <= 1.0. A pair whose arm has no known tasks
 shows ``n/a`` and is left out of the median. If no pair has known tasks the rule
@@ -132,9 +132,13 @@ def _arm_tasks(arm: dict) -> int:
 
     if not log.is_file():
         raise ValueError(f"review log not found: {log}")
-    ids = {e.get("task_id") for e in read_review_log(log)}
+    ids: set[str] = set()
+    for e in read_review_log(log):
+        raw = e.get("task_id")
+        if isinstance(raw, str):  # a batch review writes ids joined by "+" (T004+T005)
+            ids.update(t.strip() for t in raw.split("+"))
+    ids.discard("")
     ids.discard("branch-review")
-    ids.discard(None)
     return len(ids)
 
 
@@ -210,7 +214,8 @@ def format_text(result: dict) -> str:
     ]
     t = result["turns"]
     if t["evaluated"]:
-        lines.append(f"median turns/task ratio (after/before, {t['pairs_evaluated']} pairs): "
+        lines.append(f"median turns/task ratio (after/before, "
+                     f"{t['pairs_evaluated']}/{len(result['pairs'])} pairs evaluated): "
                      f"{t['median_ratio']:.4f}  (rule: <= {MAX_TURNS_RATIO:g})")
     else:
         lines.append("turns/task rule: not evaluated (no pair has known tasks in both arms); "

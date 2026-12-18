@@ -227,3 +227,37 @@ def test_output_never_claims_tokens_saved(bench, tmp_path):
     text = bench.format_text(bench.evaluate(bench.load_pairs(f))).lower()
     assert "saved" not in text and "economiz" not in text
     assert "turns" in text
+
+
+def test_batch_review_ids_expand_and_dedupe(bench, tmp_path):
+    log = tmp_path / "batch.jsonl"
+    ids = ["T001+T002+T003", "T004", " T003 + T004 ", "branch-review", "T005+branch-review+"]
+    log.write_text("\n".join(json.dumps({"task_id": i, "reviewer": "r", "verdict": "APPROVED",
+                                         "timestamp": f"2026-09-15T11:00:0{n}Z"})
+                             for n, i in enumerate(ids)) + "\n", encoding="utf-8")
+    assert bench._arm_tasks({"review_log": log, "tasks": None}) == 5  # T001..T005, no double count
+
+
+def test_exact_limit_turns_ratio_one_passes(bench, tmp_path):
+    f = _turn_pairs(tmp_path, [(10, 10, 5, 5)] * 5, tokens=(10, 5))
+    result = bench.evaluate(bench.load_pairs(f))
+    assert result["turns"]["median_ratio"] == 1.0
+    assert result["verdict"] == "PASS"
+
+
+def test_sidechain_turn_inside_main_transcript_is_not_orchestrator(bench, tmp_path):
+    name = _turn_session(tmp_path / "s.jsonl", "s", 4)
+    path = tmp_path / name
+    extra = {"type": "assistant", "timestamp": "2026-09-15T10:00:03.000Z", "sessionId": "s",
+             "isSidechain": True,
+             "message": {"id": "m-side", "model": "claude-opus-5",
+                         "usage": {"input_tokens": 1, "output_tokens": 0},
+                         "content": [{"type": "text", "text": "ok"}]}}
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(extra) + "\n")
+    assert bench._arm_turns([path]) == 4
+
+
+def test_text_shows_pairs_evaluated_over_total(bench, tmp_path):
+    f = _turn_pairs(tmp_path, [(10, 8, 5, 5)] + [(10, 8, 0, 0)] * 4)
+    assert "1/5 pairs" in bench.format_text(bench.evaluate(bench.load_pairs(f)))
