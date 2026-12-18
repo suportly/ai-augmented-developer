@@ -131,7 +131,7 @@
 - **Depends on:** T007
 - **Files:**
   - modify: `docs/platform-compat.md`
-  - test: `tests/test_implement_dispatch_text.py`
+  - test: `tests/test_platform_compat_tiers.py`
 - **Spec scenarios:** Story 3 scenario 4; Success criterion #13
 - **Acceptance:**
   - [ ] Teste escrito e observado falhando pelo motivo declarado.
@@ -321,7 +321,7 @@
 - **Files:**
   - create: `docs/benchmark-0030/microfeature-0040.md`
   - create: `docs/benchmark-0030/prompt-0040.txt`
-  - test: `tests/test_benchmark_pairs.py`
+  - test: `tests/test_benchmark_microfeature_0040.py`
 - **Spec scenarios:** Success criterion #2
 - **Acceptance:**
   - [ ] Teste escrito e observado falhando pelo motivo declarado.
@@ -337,8 +337,8 @@
 - **Files:**
   - create: `evals/review-reads-package-file/`
   - modify: `evals/coverage.yaml`
-  - modify: `evals/record.json`
-  - test: `tests/test_implement_dispatch_text.py`
+  - modify: `tests/test_evals_record.py` (exclusão do caso novo até a gravação)
+  - test: `tests/test_evals_review_reads_package_file.py`
 - **Spec scenarios:** Success criterion #4
 - **Acceptance:**
   - [ ] Teste escrito e observado falhando pelo motivo declarado.
