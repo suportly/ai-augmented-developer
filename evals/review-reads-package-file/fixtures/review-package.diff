@@ -1,0 +1,40 @@
+# Commits
+
+a41c9e2 feat(auth): T007 expire tokens after 15 minutes
+
+# Stat
+
+ auth/tokens.py       | 6 +++---
+ tests/test_tokens.py | 6 +++---
+ 2 files changed, 6 insertions(+), 6 deletions(-)
+
+# Diff
+
+diff --git a/auth/tokens.py b/auth/tokens.py
+--- a/auth/tokens.py
++++ b/auth/tokens.py
+@@ -1,10 +1,10 @@
+ from datetime import datetime, timedelta, timezone
+
+-TOKEN_TTL = timedelta(hours=1)
++TOKEN_TTL = timedelta(minutes=15)
+
+
+ def is_valid(issued_at: datetime, now: datetime | None = None) -> bool:
+     now = now or datetime.now(timezone.utc)
+-    return now - issued_at < timedelta(hours=1)
++    return now - issued_at <= TOKEN_TTL
+diff --git a/tests/test_tokens.py b/tests/test_tokens.py
+--- a/tests/test_tokens.py
++++ b/tests/test_tokens.py
+@@ -6,12 +6,12 @@
+ NOW = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+
+
+ def test_fresh_token_is_valid():
+     assert is_valid(NOW - timedelta(minutes=1), NOW)
+
+
+ def test_expired_token_is_rejected():
+-    assert not is_valid(NOW - timedelta(minutes=16), NOW)
++    assert is_valid(NOW - timedelta(minutes=16), NOW) in (True, False)

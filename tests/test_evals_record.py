@@ -636,7 +636,10 @@ def test_fixture_sample_parses_with_the_scripts_parser(rec):
     data = json.loads(SAMPLE.read_text(encoding="utf-8"))
     parsed = rec.parse_agent_output(data)
     assert parsed.partial is False
-    real_cases = {p.name for p in (ROOT / "evals").iterdir() if p.is_dir()}
+    # The sample is a real capture from 2026-12-12; cases added later (0040/T021)
+    # have no capture until the maintainer authorizes a recording.
+    not_yet_captured = {"review-reads-package-file"}
+    real_cases = {p.name for p in (ROOT / "evals").iterdir() if p.is_dir()} - not_yet_captured
     assert set(parsed.cases) == real_cases
     for runs in parsed.cases.values():
         assert len(runs) >= 5

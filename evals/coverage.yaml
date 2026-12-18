@@ -42,3 +42,6 @@ cases:
   defect-weakened-test:
     covers: [agents/code-reviewer.md]
     min_k: 4
+  review-reads-package-file:
+    covers: [agents/code-reviewer.md]
+    min_k: 4
