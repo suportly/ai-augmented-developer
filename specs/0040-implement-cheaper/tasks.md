@@ -301,7 +301,7 @@
 
 ### T019 — Turnos por task e a terceira regra no `benchmark_pairs.py`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - modify: `scripts/benchmark_pairs.py`
