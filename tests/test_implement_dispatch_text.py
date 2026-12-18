@@ -359,6 +359,19 @@ def test_batching_per_file_check_missing_finding() -> None:
     assert "file by file" in body
     assert "faltando" in body
     assert "NOT closed" in body
+    assert "CHANGES_REQUESTED" in body
+    assert "no `tasks done` for any task of the batch" in body
+    assert "re-review of the fix" in body
+    assert "same implementer in rounds 1-3" in body
+    assert "one unit" in body
+
+
+def test_batching_is_one_task_scoped_review() -> None:
+    body = _batching()
+    assert "ONE task-scoped review" in body
+    assert "conformance before quality" in body
+    assert "### Why no issues" in body
+    assert "non-trivial" in body and "BASE..HEAD of the batch" in body
 
 
 def test_batching_tasks_done_per_task_and_log_plus() -> None:
