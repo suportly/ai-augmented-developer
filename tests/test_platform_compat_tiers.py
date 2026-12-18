@@ -20,7 +20,7 @@ def _tier_note() -> str:
     at = doc.find("model-tiers.md")
     assert at != -1, "nota de níveis ausente em docs/platform-compat.md"
     start = doc.rfind("\n- ", 0, at)
-    return doc[start : doc.find("\n\n", at)]
+    return " ".join(doc[start : doc.find("\n\n", at)].split())
 
 
 def test_doc_note_cites_targets_levels_and_table() -> None:
@@ -32,6 +32,10 @@ def test_doc_note_cites_targets_levels_and_table() -> None:
     assert "Claude Code" in note
     assert "recomendação textual" in note
     assert "skills/implement/references/model-tiers.md" in note
+    assert "nível não altera o agent instalado" in note
+    assert "model: sonnet" in note
+    assert "não foi conferido" in note
+    assert "o agent instalado não muda" not in note
 
 
 def test_antigravity_still_drops_model_and_tools() -> None:
@@ -41,7 +45,7 @@ def test_antigravity_still_drops_model_and_tools() -> None:
     assert "tools" not in fm
 
 
-def test_source_agents_keep_model_sonnet() -> None:
-    for name in ("implementer", "code-reviewer"):
-        text = (ROOT / "agents" / f"{name}.md").read_text(encoding="utf-8")
-        assert _frontmatter(text)["model"] == "sonnet"
+def test_code_reviewer_keeps_model_sonnet() -> None:
+    # implementer já é coberto por test_implementer_agent.py; o code-reviewer não.
+    text = (ROOT / "agents" / "code-reviewer.md").read_text(encoding="utf-8")
+    assert _frontmatter(text)["model"] == "sonnet"
