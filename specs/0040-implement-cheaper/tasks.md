@@ -205,7 +205,7 @@
 
 ### T013 — Pares que compartilham arquivo, fecho transitivo e `aiadev tasks scan`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T012
 - **Files:**
   - modify: `src/aiadev/tasks_graph.py`
