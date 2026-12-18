@@ -174,7 +174,7 @@
 
 ### T011 — Achados menores fora do laço e onda final única
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T010
 - **Files:**
   - modify: `skills/implement/references/fix-loop.md`

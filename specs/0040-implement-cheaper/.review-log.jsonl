@@ -27,3 +27,5 @@
 {"timestamp": "2026-12-18T22:25:10.652215+00:00", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T010"}
 {"timestamp": "2026-12-18T22:28:16.140080+00:00", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T008"}
 {"timestamp": "2026-12-18T22:28:16.157723+00:00", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T008"}
+{"timestamp": "2026-12-18T22:31:55.487582+00:00", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T011"}
+{"timestamp": "2026-12-18T22:31:55.508717+00:00", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T011"}
