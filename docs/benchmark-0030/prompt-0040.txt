@@ -1,0 +1,21 @@
+This repository has the AI-Augmented Developer framework installed (skills under .claude/skills, rules, agents). Deliver the demand below by running the framework pipeline end to end, in this order, invoking each skill with the Skill tool by its bare name and following its instructions exactly: specify, clarify (only if the spec still has [NEEDS CLARIFICATION] markers), plan, tasks, implement (every task), requesting-code-review, then finishing-a-branch.
+
+Demand: in this small Python project (click CLI in src/hello_cli/cli.py, tests with pytest), add a `greet` subcommand backed by three text functions, with name validation and tests.
+- `greet NAME` prints `Hello, NAME!` and exits 0.
+- A blank NAME (empty or only spaces) exits with code 2 and the message `name must not be blank`.
+- A NAME of up to 40 characters is accepted; a longer one exits with code 2 and the message `name must have at most 40 characters`.
+- Modules src/hello_cli/greeting.py, farewell.py and thanks.py expose greeting_text, farewell_text and thanks_text (`Hello, NAME!`, `Goodbye, NAME!`, `Thank you, NAME!`); each raises ValueError("name must not be blank") for a blank name.
+- Add a line about the new command to README.md.
+Out of scope: internationalization, colors, other subcommands.
+
+Task decomposition is fixed: write tasks.md with exactly these 7 tasks, in this order, one commit each unless marked as a batch, and keep the Depends on, Files and Batch fields exactly as given:
+- T001 text functions. Depends on: none. Batch: none. Files: create src/hello_cli/greeting.py, farewell.py, thanks.py and tests/test_text.py.
+- T002 `greet NAME` subcommand. Depends on: T001. Batch: none. Files: modify src/hello_cli/cli.py; test tests/test_cli.py.
+- T003 blank name in greeting.py. Depends on: T001. Batch: B1. Files: modify src/hello_cli/greeting.py; test tests/test_text.py.
+- T004 blank name in farewell.py. Depends on: T001. Batch: B1. Files: modify src/hello_cli/farewell.py; test tests/test_text.py.
+- T005 blank name in thanks.py. Depends on: T001. Batch: B1. Files: modify src/hello_cli/thanks.py; test tests/test_text.py.
+- T006 blank name becomes a usage error in `greet` (exit 2, `name must not be blank`). Depends on: T002, T003. Batch: none. Files: modify src/hello_cli/cli.py; test tests/test_cli.py.
+- T007 length limit and README line: reject names with 40 characters or more (exit 2, `name must have at most 40 characters`) and add the README.md line. Depends on: T006. Batch: none. Files: modify src/hello_cli/cli.py and README.md; test tests/test_cli.py.
+(T003, T004 and T005 form the single batch B1: same small edit in different files.)
+
+This run is non-interactive: nobody will answer questions. Whenever a skill asks the user to choose or approve something (clarifications, plan or tasks approval, finishing options), pick the recommended or default option yourself and continue. Write artifacts in English. The repository has no remote: do not push and do not open a pull request; for finishing-a-branch stop after the local steps and the PR description. Do not stop until every task is done, reviewed, the branch review is approved and the tests pass. End with a three-line summary.
