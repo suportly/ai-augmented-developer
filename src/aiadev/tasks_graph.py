@@ -11,6 +11,7 @@ refuse it.
 
 from __future__ import annotations
 
+import posixpath
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -129,8 +130,12 @@ def reaches(tasks: list[TaskNode], a: str, b: str) -> bool:
     return b in _reach_from(by_id, a) or a in _reach_from(by_id, b)
 
 
+def _norm(paths: list[str]) -> list[str]:
+    return [posixpath.normpath(p) for p in paths]
+
+
 def _roles(t: TaskNode, path: str) -> tuple[str, ...]:
-    return tuple(r for r in ("create", "modify", "test") if path in getattr(t, r))
+    return tuple(r for r in ("create", "modify", "test") if path in _norm(getattr(t, r)))
 
 
 def shared_file_pairs(tasks: list[TaskNode]) -> list[Pair]:
@@ -139,9 +144,11 @@ def shared_file_pairs(tasks: list[TaskNode]) -> list[Pair]:
     rank = {"ok": 0, "warn": 1, "block": 2}
     out: list[Pair] = []
     for i, ta in enumerate(tasks):
-        pa = [*ta.create, *ta.modify, *ta.test]
+        ma = set(_norm(ta.modify))
+        pa = _norm([*ta.create, *ta.modify, *ta.test])
         for tb in tasks[i + 1 :]:
-            pb = set(tb.create) | set(tb.modify) | set(tb.test)
+            mb = set(_norm(tb.modify))
+            pb = set(_norm([*tb.create, *tb.modify, *tb.test]))
             shared = list(dict.fromkeys(p for p in pa if p in pb))
             if not shared:
                 continue
@@ -150,7 +157,7 @@ def shared_file_pairs(tasks: list[TaskNode]) -> list[Pair]:
             for p in shared:
                 if dependent:
                     sev = "ok"
-                elif p in ta.modify and p in tb.modify:
+                elif p in ma and p in mb:
                     sev = "block"
                 else:
                     sev = "warn"

@@ -279,3 +279,11 @@ def test_scan_missing_feature_exits_1(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     r = CliRunner().invoke(tasks_command, ["scan", "--feature", "nope"])
     assert r.exit_code == 1
+
+
+def test_paths_are_normalized_before_comparing():
+    (p,) = _pairs(
+        _t("T002", files=[("modify", "./src/x.py")]),
+        _t("T004", files=[("modify", "src/./x.py")]),
+    )
+    assert p.path == "src/x.py" and p.severity == "block"
