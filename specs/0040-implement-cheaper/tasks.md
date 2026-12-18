@@ -142,7 +142,7 @@
 
 ### T009 — Laço de correção em rodadas
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T007
 - **Files:**
   - create: `skills/implement/references/fix-loop.md`
