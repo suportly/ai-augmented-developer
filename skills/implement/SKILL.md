@@ -11,7 +11,7 @@ metadata:
       path: specs/<branch>/tasks.md
     outputs:
     - type: commit
-      description: One commit per task, in order, with the task id in the commit message.
+      description: One code commit per task plus one status commit, in order, task id in the message.
     requires:
     - constitution
     - test-driven-development
@@ -43,14 +43,14 @@ The **orchestrator** (you), not the implementer, owns every step that reads or m
 4. **Dispatch the `implementer` agent** with the prompt below, `description` `implement: <TID> <title>` (reviewer: `review: <TID> <title>`). Hand-craft the context, no history.
 5. **Act on the return status** (below).
 6. **Prose tier: no reviewer.** If every file of the task is prose markdown under `docs/` or root docs (README, CHANGELOG, CONTRIBUTING), run `npx markdownlint-cli2 <files>` (plus `python3 scripts/validate_skills.py` if it exists), record the result in the commit message and do not dispatch a reviewer. Not prose: `docs/instruction-budget.json`, `docs/pipeline-path.yaml`, anything under `skills/`, `agents/`, `rules/`, `templates/`, `commands/`, `src/`, `tests/`.
-   Otherwise dispatch the single reviewer only after `DONE` (prompt below).
-7. **Close the task, atomically**, one commit with code, tests and the status flip:
-   `aiadev tasks done <TID> --feature <slug> --commit "<TID> <subject>" FILES...`
-   It flips `pending` → `done`, stages FILES plus `tasks.md`, commits, and on failure (hook rejection, signing error) rolls the marker back and unstages; refuses if already staged. Never `--no-verify`.
-   Fallback: `aiadev.tasks_status.mark_done`, `git add` files and `tasks.md` together, commit; on commit failure `git restore --staged tasks.md && git checkout -- tasks.md`.
-8. Not green: fix and re-dispatch; the row stays `pending` until step 7 lands a green commit.
+   Otherwise, after `DONE`, build the package: `aiadev review-package --feature <slug> <base> <head>` (base = HEAD before dispatch, head = HEAD after the implementer's commit; prints `PATH<TAB>BYTES`), then dispatch the single reviewer (prompt below) with that path.
+7. **Close the task.** The implementer already committed code and tests; commit only the status flip, atomically:
+   `aiadev tasks done <TID> --feature <slug> --commit "<TID> status"`
+   It flips `pending` → `done`, stages `tasks.md`, commits, and on failure (hook rejection, signing error) rolls the marker back and unstages; refuses if already staged. Never `--no-verify`.
+   Fallback: `aiadev.tasks_status.mark_done`, `git add tasks.md`, commit; on commit failure `git restore --staged tasks.md && git checkout -- tasks.md`.
+8. Not green: fix and re-dispatch; the row stays `pending` until step 7 lands.
 
-After the last task, hand off to `analyze` and then `requesting-code-review` (owns the branch review).
+After the last clean review, `aiadev review-package --feature <slug> --clean` deletes packages and reports. Then hand off to `analyze` and then `requesting-code-review` (owns the branch review).
 
 ## Implementer prompt
 
@@ -83,8 +83,12 @@ Dispatch `code-reviewer`:
 ```markdown
 You are the single reviewer for one task. Two passes, in order.
 
-Inputs, embedded (excerpts only, no whole files): acceptance scenarios,
-the diff, the test output, preset `CLAUDE.md` rules.
+Inputs, paths only (no diff or test output in this prompt):
+- task: `specs/<slug>/tasks.md`, entry <TID>
+- report: `.aiadev/implement/<slug>/task-<id>-report.md`
+- package: `.aiadev/implement/<slug>/review-<base7>..<head7>.diff`
+- constraints tying the task: <spec scenarios, preset rules>
+Read the package and report; cite `file:line`.
 
 The agent carries both checklists: pass 1 conformance, pass 2 quality.
 If pass 1 has findings: STOP. Return CHANGES_REQUESTED with only those
@@ -93,7 +97,7 @@ findings and skip quality.
 First line: APPROVED or CHANGES_REQUESTED, then file:line fixes.
 ```
 
-Correction loop: after 5 fix → re-review iterations on one task, stop and escalate to the user. One task per commit, message carries the task id.
+Correction loop: after 5 fix → re-review iterations on one task, stop and escalate to the user. Commit messages carry the task id.
 
 ## Reviewer re-dispatch gate
 

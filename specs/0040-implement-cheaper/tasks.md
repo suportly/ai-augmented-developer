@@ -79,7 +79,7 @@
 
 ### T005 — Revisor por task recebe só caminhos (task, relatório, pacote)
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T003, T004
 - **Files:**
   - modify: `skills/implement/SKILL.md`
