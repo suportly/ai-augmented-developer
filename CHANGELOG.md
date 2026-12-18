@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Spec **0040 — implement-cheaper**, adapted from five mechanisms of
+  [obra/superpowers](https://github.com/obra/superpowers) v7.1.0 (MIT, commit `522986d`; see `CREDITS.md`).
+  New commands `aiadev review-package` (review package written to a file) and `aiadev tasks scan`
+  (conflict scan over the tasks). `tasks.md` gains the `Batch` field, and `preflight implement` gains
+  batch and conflict rules. New references `references/fix-loop.md`, `references/batching.md` and
+  `references/model-tiers.md` under `skills/implement/`. The benchmark gets a second micro-feature, and
+  `benchmark_pairs.py` a third rule (turns per task). The eval `review-reads-package-file` is added
+  but NOT recorded: recording it is paid and waits for the maintainer's authorization.
+
+### Changed
+
+- The implementer now commits the code and tests, and `aiadev tasks done` now commits only the status
+  flip (before, one atomic commit held code, tests and status).
+- The per-task reviewer receives only paths (task, report, package), never a pasted diff.
+- `preflight implement` now BLOCKS two tasks that `modify` the same file without a `Depends on` between
+  them. Effect on old specs: 14 specs in this repository would now have blocks;
+  `AIADEV_PREFLIGHT=warn` downgrades the block to a warning.
+- The always-loaded pipeline text grows from 12640 to 13914 tokens (+1274: implement +827,
+  requesting-code-review +327, tasks +120; `model-tiers.md` is read at every dispatch). This is a
+  declared cost. Acceptance is the 0030 yardstick (cost per feature and turns per task), and its
+  paid round has NOT been run yet. No cost reduction is claimed.
+
 ## [0.31.0] - 2026-12-12
 
 ### Added

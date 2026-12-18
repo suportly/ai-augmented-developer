@@ -411,3 +411,29 @@ def test_metrics_reads_composite_task_id_log(tmp_path) -> None:
     entries = metrics.read_review_log(log)
     assert metrics.task_rework_counts(entries) == [("T004+T005+T006", 2, 1)]
     assert metrics.tasks_reached_review(entries) == 1
+
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def _unreleased() -> str:
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    start = text.index("## [Unreleased]")
+    return text[start : text.index("\n## [0.", start)]
+
+
+def test_credits_names_superpowers_commit_and_five_mechanisms() -> None:
+    text = (ROOT / "CREDITS.md").read_text(encoding="utf-8")
+    assert text.count("### [obra/superpowers]") == 1
+    assert "522986d" in text
+    for term in ("review-package", "fix-loop", "preflight", "batching", "model tier"):
+        assert term in text
+
+
+def test_changelog_unreleased_records_0040_changes() -> None:
+    body = _unreleased()
+    for term in ("review-package", "tasks scan", "Batch", "522986d", "13914"):
+        assert term in body
+    assert "`aiadev tasks done` now commits only the status" in body
+    assert "No cost reduction is claimed" in body
+    assert "paid round" in body

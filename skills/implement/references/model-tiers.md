@@ -1,6 +1,6 @@
-# Model tiers (read on demand)
+# Model tiers (read at every dispatch)
 
-Read at every dispatch. Single map from tier to Claude Code model; one line per tier.
+Single map from tier to Claude Code model; one line per tier.
 
 | Tier | Claude Code model |
 |---|---|
