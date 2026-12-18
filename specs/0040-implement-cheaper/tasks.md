@@ -332,7 +332,7 @@
 
 ### T021 — Eval `review-reads-package-file`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T005
 - **Files:**
   - create: `evals/review-reads-package-file/`
