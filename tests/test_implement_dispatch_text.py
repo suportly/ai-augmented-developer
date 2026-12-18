@@ -432,8 +432,11 @@ def test_credits_names_superpowers_commit_and_five_mechanisms() -> None:
 
 def test_changelog_unreleased_records_0040_changes() -> None:
     body = _unreleased()
-    for term in ("review-package", "tasks scan", "Batch", "522986d", "13914"):
+    for term in ("review-package", "tasks scan", "Batch", "522986d", "13910", "+1270", "11 of the existing specs"):
         assert term in body
     assert "`aiadev tasks done` now commits only the status" in body
     assert "No cost reduction is claimed" in body
     assert "paid round" in body
+    assert "`barato` maps to `haiku`" in body
+    assert "only a\n  textual recommendation" in body or "textual recommendation" in body
+    assert "2-3x more turns" in body

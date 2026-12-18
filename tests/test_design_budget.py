@@ -18,7 +18,7 @@ BEFORE = {
 }
 PATH_BEFORE = {"path:total": 12637, "path:templates/spec-template.md": 549}
 PATH_TOTAL_CEILING_0033 = 12640  # ceiling as of spec 0033
-PATH_TOTAL_CEILING_0040 = 13914  # final ceiling after spec 0040 (measured, 7 stages, incl. model-tiers.md)
+PATH_TOTAL_CEILING_0040 = 13910  # final ceiling after spec 0040 (measured, 7 stages, incl. model-tiers.md)
 TEMPLATE_LINE_COST = 16  # `**UI:**` line in templates/spec-template.md
 
 
