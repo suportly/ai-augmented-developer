@@ -233,7 +233,7 @@
 
 ### T014 — Docs: README, CHANGELOG `[Unreleased]`, testes de documentação e nota na 0037
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T012
 - **Files:**
   - modify: `orca-plugin/README.md`, `orca-plugin/CHANGELOG.md` (a primeira entrada em `[Unreleased]` depois da 0.1.0)
