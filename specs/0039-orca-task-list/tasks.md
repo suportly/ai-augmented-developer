@@ -100,7 +100,7 @@
 
 ### T006 — Leitura hostil de `tasks.md`: tempo e tamanho
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T005
 - **Files:**
   - test: `orca-plugin/test/unit/snapshotTasks.spec.ts` (casos novos)
