@@ -39,7 +39,7 @@
 
 ### T002 — Estado do serviço guarda as tasks e o `rev` anda com elas
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T001
 - **Files:**
   - modify: `orca-plugin/src/specs/service.ts` (`WorktreeState.tasks`; `snapshotKey` inclui a `tasksSig` de cada spec)

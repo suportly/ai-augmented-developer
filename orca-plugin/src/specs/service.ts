@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
-import type { SpecRow, SpecsListResponse, WorktreeGroup } from "../protocol";
+import type { SpecRow, SpecsListResponse, TaskRow, WorktreeGroup } from "../protocol";
 import type { FileSystem } from "../vendor/io/filesystem";
 import type { DirExists, HostPort, Watcher } from "./ports";
 import { resolveScope } from "./scope";
@@ -13,6 +13,7 @@ import {
   capResponse,
   markCurrent,
   shortBranch,
+  tasksSig,
   truncate,
 } from "./snapshot";
 import { WatchCoordinator } from "./watch";
@@ -167,6 +168,13 @@ export interface SpecsServiceDeps {
 interface WorktreeState {
   info: ScopeWorktree;
   rows: SpecRow[];
+  /** Cut tasks of each spec (by `specDirName`) of the last applied read; a spec without tasks has no entry. */
+  tasks: Map<string, TaskRow[]>;
+  /**
+   * `tasksSig` of each entry of `tasks`, computed once when the read is applied (never in
+   * `changed()`), so the snapshot key sees a status change the `done/total` counters do not.
+   */
+  taskSigs: Map<string, string>;
   /** Rereads started so far; each takes the next number. */
   started: number;
   /** Number of the newest reread applied; an older one that settles later is dropped. */
@@ -440,6 +448,8 @@ export class SpecsService {
       this.states.set(wt.id, {
         info: wt,
         rows: [],
+        tasks: new Map(),
+        taskSigs: new Map(),
         started: 0,
         applied: 0,
         failing: new Set(),
@@ -465,9 +475,9 @@ export class SpecsService {
     // The codes this read failed with: a worktree of broken files is one report, not many.
     const codes = new Set<string>();
     let rows: SpecRow[] | undefined;
+    let tasks = new Map<string, TaskRow[]>();
     try {
-      // The snapshot's `tasks` are not used here yet; only the rows are.
-      ({ rows } = await withTimeout(
+      ({ rows, tasks } = await withTimeout(
         buildWorktreeSnapshot(this.fs, { name: state.info.name, fsPath: state.info.path }, (code) =>
           codes.add(code),
         ),
@@ -489,6 +499,8 @@ export class SpecsService {
     }
     state.applied = generation;
     state.rows = rows;
+    state.tasks = tasks;
+    state.taskSigs = new Map([...tasks].map(([dir, list]) => [dir, tasksSig(list)]));
     this.changed();
     this.reportScan();
   }
@@ -532,6 +544,9 @@ export class SpecsService {
   /** What `list()` would answer, without `rev`, as a stable string for structural comparison. */
   private snapshotKey(): string {
     const { groups, truncated } = this.list();
-    return JSON.stringify({ groups, truncated });
+    // The tasks are not in `list()` yet; their signatures (already computed) stand in for them,
+    // for every spec: the service does not know which ones a panel has open.
+    const sigs = this.scope.worktrees.map((wt) => [...(this.states.get(wt.id)?.taskSigs ?? [])]);
+    return JSON.stringify({ groups, truncated, sigs });
   }
 }
