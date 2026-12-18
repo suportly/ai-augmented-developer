@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from aiadev.review_package import ReviewPackageError, write_review_package
+from aiadev.review_package import ReviewPackageError, clean_workspace, write_review_package
 
 ENV = {
     "GIT_AUTHOR_NAME": "t",
@@ -126,3 +126,95 @@ def test_ignores_user_diff_config(repo: Path) -> None:
     text = path.read_text(encoding="utf-8")
     assert "\x1b[" not in text
     assert "+two" in text
+
+
+def test_workspace_has_internal_gitignore(repo: Path) -> None:
+    base = commit(repo, "a.txt", "one\n")
+    head = commit(repo, "b.txt", "two\n")
+    path, _ = write_review_package(repo, "0040-x", base, head)
+    assert (path.parent / ".gitignore").read_text() == "*\n"
+    assert ".aiadev" not in git(repo, "status", "--porcelain")
+
+
+def _workspace(repo: Path, slug: str) -> Path:
+    d = repo / ".aiadev" / "implement" / slug
+    d.mkdir(parents=True)
+    (d / "x.diff").write_text("x")
+    return d
+
+
+def test_clean_workspace_happy(repo: Path) -> None:
+    a = _workspace(repo, "a")
+    b = _workspace(repo, "b")
+    clean_workspace(repo, "a")
+    assert not a.exists() and b.exists()
+
+
+def test_clean_workspace_missing_is_ok(repo: Path) -> None:
+    clean_workspace(repo, "nope")
+
+
+@pytest.mark.parametrize("slug", ["..", "../x", "a/../b", "", "-x", "a/b", "/etc"])
+def test_clean_workspace_refuses_bad_slug(repo: Path, slug: str) -> None:
+    keep = _workspace(repo, "keep")
+    with pytest.raises(ReviewPackageError):
+        clean_workspace(repo, slug)
+    assert keep.exists()
+
+
+def test_clean_workspace_refuses_symlink_escape(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    outside = tmp_path_factory.mktemp("outside")
+    (outside / "precious.txt").write_text("keep")
+    (repo / ".aiadev" / "implement").mkdir(parents=True)
+    (repo / ".aiadev" / "implement" / "evil").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ReviewPackageError):
+        clean_workspace(repo, "evil")
+    assert (outside / "precious.txt").read_text() == "keep"
+
+
+def _escape_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    outside = tmp_path_factory.mktemp("outside")
+    (outside / "victim").mkdir()
+    (outside / "victim" / "f.txt").write_text("keep")
+    return outside
+
+
+def test_clean_refuses_implement_symlink(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    outside = _escape_dir(tmp_path_factory)
+    (repo / ".aiadev").mkdir()
+    (repo / ".aiadev" / "implement").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ReviewPackageError):
+        clean_workspace(repo, "victim")
+    assert (outside / "victim" / "f.txt").read_text() == "keep"
+
+
+def test_clean_refuses_aiadev_symlink(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    outside = tmp_path_factory.mktemp("outside2")
+    (outside / "implement" / "victim").mkdir(parents=True)
+    (outside / "implement" / "victim" / "f.txt").write_text("keep")
+    (repo / ".aiadev").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ReviewPackageError):
+        clean_workspace(repo, "victim")
+    assert (outside / "implement" / "victim" / "f.txt").read_text() == "keep"
+
+
+def test_write_refuses_implement_symlink(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    base = commit(repo, "a.txt", "one\n")
+    head = commit(repo, "b.txt", "two\n")
+    outside = tmp_path_factory.mktemp("outside3")
+    (repo / ".aiadev").mkdir()
+    (repo / ".aiadev" / "implement").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ReviewPackageError):
+        write_review_package(repo, "s", base, head)
+    assert list(outside.iterdir()) == []
+
+
+def test_write_refuses_slug_symlink(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    base = commit(repo, "a.txt", "one\n")
+    head = commit(repo, "b.txt", "two\n")
+    outside = tmp_path_factory.mktemp("outside4")
+    (repo / ".aiadev" / "implement").mkdir(parents=True)
+    (repo / ".aiadev" / "implement" / "evil").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ReviewPackageError):
+        write_review_package(repo, "evil", base, head)
+    assert list(outside.iterdir()) == []

@@ -32,7 +32,7 @@
 
 ### T002 — Espaço de trabalho com `.gitignore` interno e `--clean` restrito
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T001
 - **Files:**
   - modify: `src/aiadev/review_package.py`
