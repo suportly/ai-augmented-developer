@@ -316,7 +316,7 @@
 
 ### T020 — Segunda micro-feature (≥ 6 tasks, lote, defeito plantado) e prompt
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T019
 - **Files:**
   - create: `docs/benchmark-0030/microfeature-0040.md`
