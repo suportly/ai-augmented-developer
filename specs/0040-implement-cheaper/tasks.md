@@ -97,7 +97,7 @@
 
 ### T006 — Tabela de níveis de modelo e regra de escolha
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T005
 - **Files:**
   - create: `skills/implement/references/model-tiers.md`
