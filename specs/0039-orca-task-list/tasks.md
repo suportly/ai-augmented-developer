@@ -164,7 +164,7 @@
 
 ### T010 — Tipos do Orca, fixtures e cenas de `orca plugin check` com tasks
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T009
 - **Files:**
   - modify: `orca-plugin/scripts/orca-types.check.ts` (os ícones das folhas e o input de `specs.list` compilam contra os tipos reais)
@@ -176,7 +176,7 @@
   - [ ] Minimum implementation makes the test pass: os casos passam, `npm run typecheck` e `npx tsc -p tsconfig.orca.json` passam.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T010 Tipos do Orca, fixtures e cenas de `orca plugin check` com tasks`.
-- **Notes:** `orca plugin check` roda só nas cenas (não pressiona); a validação visual real é o T015.
+- **Notes:** `orca plugin check` roda só nas cenas (não pressiona); a validação visual real é o T015. **Nota (revisão T010):** as cenas de `orca plugin check` não conseguem abrir uma spec (o `ui` é um átomo de memória que `persisted` não semeia; três tentativas confirmaram), então as cenas `tasks` e `tasks clipped` mostram as specs fechadas e as cinco folhas e a nota de corte são provadas pelo modelo sobre as mesmas fixtures. O T011 prova a spec aberta no kit (`panel.expand`) e o T015 precisa de um `shot` depois de abrir a spec no Orca real. `listInput` em `scripts/orca-types.check.ts` é um marcador `= undefined`: o T011 deve trocá-lo por `= listRequest`.
 
 
 **Phase 3 — Painel: fiação e compatibilidade**

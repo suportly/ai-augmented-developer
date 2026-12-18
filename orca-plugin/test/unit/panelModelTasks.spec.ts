@@ -631,6 +631,8 @@ describe("panel model: taskCap (T008)", () => {
     for (const [name, value] of Object.entries(fixtures)) {
       if (typeof value !== "object" || value === null || !("groups" in value)) continue;
       const s = value as SpecsListResponse;
+      // 0039 fixtures carry `tasks` on purpose: their own tests are in panelCheck.spec.ts.
+      if (s.groups.some((g) => g.specs.some((r) => r.tasks !== undefined))) continue;
       for (const [label, expanded] of [["collapsed", new Set<string>()], ["open", openAll(s)]] as const) {
         const t = buildTree(s, expanded);
         expect(t.hiddenTasks, `${name} ${label}`).to.equal(0);
