@@ -133,7 +133,7 @@
 
 ### T008 — Desenho com `taskCap`: custo, base sem corte, busca binária e folha de aviso
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T007
 - **Files:**
   - modify: `orca-plugin/src/panelModel.ts` (`specCost` com `drawn` e a folha `… N more tasks not shown` quando `tasksTotal > drawn`; etapa 1: base sem tasks, e se ela corta specs as tasks ficam desligadas; etapa 2: busca binária do maior `taskCap` em 0..200 com `hiddenSpecs = 0` e `treeBytes ≤ MAX_TREE_BYTES` a `limit = MAX_TREE_ITEMS`; fallback: tasks desligadas; `TreeResult.hiddenTasks`)

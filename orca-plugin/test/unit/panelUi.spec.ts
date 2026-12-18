@@ -132,6 +132,7 @@ describe("buildTree: the cut (note 6)", () => {
       ]),
     );
     expect(result.hiddenSpecs).to.equal(3);
+    expect(result.hiddenTasks).to.equal(0); // no row carries `tasks`
     expect(result.items[0].children!.at(-1)!.label).to.equal("… 2 more specs not shown");
     expect(result.items[1].children!.at(-1)!.label).to.equal("… 1 more spec not shown");
   });

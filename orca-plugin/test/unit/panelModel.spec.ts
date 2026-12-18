@@ -313,7 +313,7 @@ describe("buildTree", () => {
 
   it("returns an empty tree for a snapshot without groups", () => {
     expect(openTree(snapshot([]))).to.deep.equal([]);
-    expect(buildTree(snapshot([]))).to.deep.equal({ items: [], clipped: false, hiddenSpecs: 0, open: new Set() });
+    expect(buildTree(snapshot([]))).to.deep.equal({ items: [], clipped: false, hiddenSpecs: 0, open: new Set(), hiddenTasks: 0 });
     expect(buildActions(snapshot([])).size).to.equal(0);
   });
 

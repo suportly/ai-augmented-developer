@@ -252,6 +252,7 @@ describe("viewState: tree and clipped", () => {
     if (state.kind !== "tree") throw new Error(`expected tree, got ${state.kind}`);
     expect(state.tree.clipped).to.equal(true);
     expect(state.tree.hiddenSpecs).to.be.greaterThan(0);
+    expect(state.tree.hiddenTasks).to.equal(0); // no row carries `tasks`
     expect(state.notices).to.have.lengthOf(1);
     expect(state.notices[0]).to.match(/not shown/i);
     const count = (items: readonly { children?: readonly unknown[] }[]): number =>

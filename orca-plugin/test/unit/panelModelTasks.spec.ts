@@ -1,7 +1,9 @@
 import { expect } from "chai";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MAX_TREE_ITEMS, TASK_ICONS, buildActions, buildTree, type TreeNode } from "../../src/panelModel";
+import { createHash } from "node:crypto";
+import { MAX_TREE_BYTES, MAX_TREE_ITEMS, TASK_ICONS, buildActions, buildTree, type TreeNode, type TreeResult } from "../../src/panelModel";
+import * as fixtures from "../../src/panelFixtures";
 import type { SpecRow, SpecsListResponse, TaskRow, WorktreeGroup } from "../../src/protocol";
 
 // Synthetic data only. T007: the task leaves of an open spec (icon, label, description, key, target).
@@ -208,40 +210,45 @@ describe("panel model: task leaves (T007)", () => {
     const targets = buildActions(s);
     for (const key of keys) expect(targets.has(key), key).to.equal(true);
   });
-  describe("budget: an open spec pays for its task leaves", () => {
+  describe("budget: an open spec pays for its task leaves (and the cap bounds them)", () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => task(`T${i + 1}`, "t", "pending"));
-    const draw = (n: number) => {
-      const tree = buildTree(snap([group({ specs: [row({ tasks: many(n) })] })]), new Set([SPEC_KEY]));
+    /** `count` open specs of 200 tasks each (the most the worker sends), all in one group. */
+    const draw = (count: number) => {
+      const specs = Array.from({ length: count }, (_, i) =>
+        row({ specDirName: `${String(i + 1).padStart(4, "0")}-x`, specId: String(i + 1), tasksTotal: 200, tasks: many(200) }),
+      );
+      const s = snap([group({ specs })]);
+      const tree = buildTree(s, new Set(specs.map((r) => `ws-main/${r.specDirName}`)));
       return { tree, nodes: allKeys(tree.items).length, spec: tree.items[0].children![0] };
     };
 
-    it("1800 tasks stay open and the tree is within MAX_TREE_ITEMS", () => {
-      const { tree, nodes, spec } = draw(1800);
-      expect(nodes).to.be.at.most(MAX_TREE_ITEMS);
-      expect(tree.open.has(SPEC_KEY)).to.equal(true);
-      expect(spec.children!.filter((n) => n.key.includes("/t:"))).to.have.length(1800);
+    it("one spec with 200 tasks draws all of them, no note, and stays open", () => {
+      const { tree, nodes, spec } = draw(1);
+      expect(nodes).to.equal(1 + 1 + 3 + 200);
+      expect(tree.open.size).to.equal(1);
+      expect(spec.children!.filter((n) => n.key.includes("/t:"))).to.have.length(200);
+      expect(spec.children!.some((n) => n.key.endsWith("/%tasksmore"))).to.equal(false);
     });
 
-    it("1895 tasks fill the budget exactly (1900 nodes) and stay open", () => {
-      const { tree, nodes } = draw(1895);
-      expect(nodes).to.equal(MAX_TREE_ITEMS);
-      expect(tree.open.has(SPEC_KEY)).to.equal(true);
+    it("9 specs of 200 tasks still draw 200 each (1 + 9 x 204 = 1837 items)", () => {
+      const { tree, nodes } = draw(9);
+      expect(nodes).to.equal(1 + 9 * 204);
+      expect(tree.hiddenTasks).to.equal(0);
     });
 
-    it("1896 tasks no longer fit: the spec comes back collapsed (N is added to the cost)", () => {
-      const { tree, nodes, spec } = draw(1896);
+    it("10 specs would need 2041 items: the cap shrinks (to 184) and no spec closes or is cut", () => {
+      const { tree, nodes } = draw(10);
       expect(nodes).to.be.at.most(MAX_TREE_ITEMS);
-      expect(tree.open.has(SPEC_KEY)).to.equal(false);
-      expect(spec.hasChildren).to.equal(true);
-      expect(spec.children).to.equal(undefined);
+      expect(tree.open.size).to.equal(10);
+      expect(tree.hiddenSpecs).to.equal(0);
+      expect(specsOf(tree).map((sp) => sp.leaves.length)).to.deep.equal(new Array(10).fill(184));
     });
 
-    it("2000 tasks: collapsed and lazy, not in `open`, tree within MAX_TREE_ITEMS", () => {
-      const { tree, nodes, spec } = draw(2000);
+    it("500 open specs: tasks off (taskCap 0 already costs 2501 items) and the 0037 cut stands", () => {
+      const { tree, nodes } = draw(500);
       expect(nodes).to.be.at.most(MAX_TREE_ITEMS);
-      expect(tree.open.has(SPEC_KEY)).to.equal(false);
-      expect(spec.hasChildren).to.equal(true);
-      expect(spec.children).to.equal(undefined);
+      expect(tree.hiddenSpecs).to.be.greaterThan(0);
+      expect(allKeys(tree.items).some((k) => k.includes("/t:"))).to.equal(false);
     });
   });
 
@@ -280,5 +287,345 @@ describe("panel model: task leaves (T007)", () => {
     const leaves = drawn([task("", "   ", "done"), task("", "title", "done"), task("T002", "ok", "done")]);
     expect(leaves.map((n) => n.label)).to.deep.equal(["T002 — ok"]);
     for (const leaf of drawn([task("", "", "pending"), task("T1", "", "pending")])) expect(leaf.label).to.not.equal("");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// T008: `taskCap`. Tasks are cut before specs: base without tasks, then the largest cap that fits.
+// ---------------------------------------------------------------------------------------------
+
+/** What Orca meters: UTF-8 bytes of the JSON of the items plus the `expanded` keys (as `treeBytes` does). */
+function bytesOf(tree: TreeResult): number {
+  const expanded = [...tree.items.map((g) => g.key), ...tree.open];
+  return Buffer.byteLength(JSON.stringify(tree.items)) + Buffer.byteLength(JSON.stringify(expanded));
+}
+
+function nodeCount(tree: TreeResult): number {
+  return allKeys(tree.items).length;
+}
+
+const manyTasks = (n: number, title = "t") => Array.from({ length: n }, (_, i) => task(`T${i + 1}`, title, "pending"));
+
+function specRow(i: number, overrides: Partial<SpecRow> = {}): SpecRow {
+  const n = String(i + 1).padStart(4, "0");
+  return row({ specDirName: `${n}-thing`, specId: n, title: `Thing ${n}`, ...overrides });
+}
+
+/** Every spec of every group open. */
+function openAll(s: SpecsListResponse): Set<string> {
+  return new Set(s.groups.flatMap((g) => g.specs.map((r) => `${g.workspaceId}/${r.specDirName}`)));
+}
+
+const isTaskLeaf = (n: TreeNode) => /\/t:/.test(n.key);
+const isNote = (n: TreeNode) => n.key.endsWith("/%tasksmore");
+
+/** Per open spec: the task leaves and the note, in the tree order. */
+function specsOf(tree: TreeResult): { key: string; leaves: TreeNode[]; note?: TreeNode }[] {
+  return tree.items.flatMap((g) =>
+    (g.children ?? [])
+      .filter((s) => s.children)
+      .map((s) => ({ key: s.key, leaves: s.children!.filter(isTaskLeaf), note: s.children!.find(isNote) })),
+  );
+}
+
+describe("panel model: taskCap (T008)", () => {
+  function bigScene(): SpecsListResponse {
+    const groups = Array.from({ length: 5 }, (_, gi) =>
+      group({
+        workspaceId: `ws-${gi}`,
+        name: `demo-${gi}`,
+        specs: Array.from({ length: 60 }, (_, i) => specRow(i, { tasksTotal: 40, tasksDone: 0, tasks: manyTasks(40) })),
+      }),
+    );
+    return snap(groups);
+  }
+
+  it("5 worktrees x 60 specs x 40 tasks: tasks are cut, no spec is, every spec gets the same head and a note", () => {
+    const s = bigScene();
+    const tree = buildTree(s, openAll(s));
+    expect(nodeCount(tree)).to.be.at.most(MAX_TREE_ITEMS);
+    expect(bytesOf(tree)).to.be.at.most(MAX_TREE_BYTES);
+    expect(tree.hiddenSpecs).to.equal(0);
+    expect(tree.clipped).to.equal(false);
+    expect(tree.open.size).to.equal(300);
+    const specs = specsOf(tree);
+    expect(specs).to.have.length(300);
+    const cap = specs[0].leaves.length;
+    expect(cap).to.be.greaterThan(0);
+    expect(cap).to.be.lessThan(40);
+    for (const spec of specs) {
+      expect(spec.leaves).to.have.length(cap);
+      // each spec keeps the HEAD of its list
+      expect(spec.leaves.map((l) => l.label)).to.deep.equal(manyTasks(cap).map((t) => `${t.id} — t`));
+      expect(spec.note!.label).to.equal(`… ${40 - cap} more tasks not shown`);
+      expect(spec.note!.disabled).to.equal(true);
+      expect((spec.note as { icon?: string }).icon).to.equal(undefined);
+      // the note closes the spec's children
+      expect(spec.note).to.equal(tree.items.flatMap((g) => g.children!).find((c) => c.key === spec.key)!.children!.slice(-1)[0]);
+    }
+    expect(tree.hiddenTasks).to.equal(300 * (40 - cap));
+    // the largest cap that fits: one more task per spec would pass 1900 items
+    expect(nodeCount(tree) + 300).to.be.greaterThan(MAX_TREE_ITEMS);
+  });
+
+  it("keeps all keys of the cut tree unique and every task key in buildActions (cut ones too)", () => {
+    const s = bigScene();
+    const tree = buildTree(s, openAll(s));
+    const keys = allKeys(tree.items);
+    expect(new Set(keys).size).to.equal(keys.length);
+    const targets = buildActions(s);
+    for (const key of keys) {
+      if (key.endsWith("/%more") || key.endsWith("/%tasksmore")) expect(targets.has(key)).to.equal(false);
+      else expect(targets.has(key), key).to.equal(true);
+    }
+    // the map is a superset: all 12 000 tasks have an entry, drawn or not
+    expect([...targets.keys()].filter((k) => k.includes("/t:"))).to.have.length(12000);
+    expect(targets.get("ws-0/0001-thing/t:T40")).to.deep.equal({ kind: "artifact", workspaceId: "ws-0", specDirName: "0001-thing", artifact: "tasks" });
+  });
+
+  it("draws the note for a row whose worker cut (tasks 200, tasksTotal 300) even when the cap allows 200", () => {
+    const s = snap([group({ specs: [row({ tasksTotal: 300, tasks: manyTasks(200) })] })]);
+    const tree = buildTree(s, new Set([SPEC_KEY]));
+    const [spec] = specsOf(tree);
+    expect(spec.leaves).to.have.length(200);
+    expect(spec.note!.label).to.equal("… 100 more tasks not shown");
+    expect(tree.hiddenTasks).to.equal(100);
+    expect(tree.open.has(SPEC_KEY)).to.equal(true);
+  });
+
+  it("draws the note for `tasks: []` with tasksTotal 5 (the worker had no budget left)", () => {
+    const s = snap([group({ specs: [row({ tasksTotal: 5, tasks: [] })] })]);
+    const tree = buildTree(s, new Set([SPEC_KEY]));
+    const [spec] = specsOf(tree);
+    expect(spec.leaves).to.have.length(0);
+    expect(spec.note!.label).to.equal("… 5 more tasks not shown");
+    expect(spec.note!.key).to.equal(`${SPEC_KEY}/%tasksmore`);
+    expect(tree.hiddenTasks).to.equal(5);
+  });
+
+  it("says `1 more task` in the singular", () => {
+    const s = snap([group({ specs: [row({ tasksTotal: 2, tasks: [task("T001", "a", "done")] })] })]);
+    const [spec] = specsOf(buildTree(s, new Set([SPEC_KEY])));
+    expect(spec.leaves).to.have.length(1);
+    expect(spec.note!.label).to.equal("… 1 more task not shown");
+  });
+
+  it("draws no note and counts nothing for a row without the `tasks` field (not loaded)", () => {
+    const s = snap([group({ specs: [row({ tasksTotal: 5 })] })]);
+    const tree = buildTree(s, new Set([SPEC_KEY]));
+    const [spec] = specsOf(tree);
+    expect(spec.leaves).to.have.length(0);
+    expect(spec.note).to.equal(undefined);
+    expect(tree.items[0].children![0].children!.map((n) => n.key)).to.deep.equal([`${SPEC_KEY}/spec`, `${SPEC_KEY}/plan`, `${SPEC_KEY}/tasks`]);
+    expect(tree.hiddenTasks).to.equal(0);
+  });
+
+  it("draws no note when every task is drawn, nor for a collapsed spec", () => {
+    const s = snap([group({ specs: [row({ tasksTotal: 3, tasks: manyTasks(3) })] })]);
+    const open = buildTree(s, new Set([SPEC_KEY]));
+    expect(specsOf(open)[0].note).to.equal(undefined);
+    expect(open.hiddenTasks).to.equal(0);
+    const closed = buildTree(snap([group({ specs: [row({ tasksTotal: 9, tasks: [] })] })]));
+    expect(specsOf(closed)).to.deep.equal([]);
+    expect(closed.hiddenTasks).to.equal(0);
+  });
+
+  it("guards a hostile tasksTotal (not a safe non-negative integer): it counts as the tasks it has", () => {
+    for (const bad of [NaN, Infinity, -4, 2.5, "7", null, undefined, {}, 1e300]) {
+      const s = snap([group({ specs: [row({ tasksTotal: bad as unknown as number, tasks: manyTasks(2) })] })]);
+      const tree = buildTree(s, new Set([SPEC_KEY]));
+      const [spec] = specsOf(tree);
+      expect(spec.leaves, String(bad)).to.have.length(2);
+      expect(spec.note, String(bad)).to.equal(undefined);
+      expect(tree.hiddenTasks, String(bad)).to.equal(0);
+    }
+  });
+
+  describe("two stages: the base without tasks is what decides", () => {
+    it("when the base already cuts specs, tasks stay off and hiddenTasks sums tasksTotal of the open rows that carry `tasks`", () => {
+      const specs = Array.from({ length: 3000 }, (_, i) => specRow(i));
+      const withTasks = specs.map((r, i) => (i < 4 ? { ...r, tasksTotal: 10 + i, tasks: manyTasks(10) } : i === 4 ? { ...r, tasksTotal: 99 } : r));
+      const open = new Set(specs.slice(0, 5).map((r) => `ws-main/${r.specDirName}`));
+      const without = buildTree(snap([group({ specs: specs.map((r, i) => (i < 4 ? { ...r, tasksTotal: 10 + i } : i === 4 ? { ...r, tasksTotal: 99 } : r)) })]), open);
+      const tree = buildTree(snap([group({ specs: withTasks })]), open);
+      expect(without.hiddenSpecs).to.be.greaterThan(0);
+      expect(tree.hiddenSpecs).to.equal(without.hiddenSpecs);
+      expect(tree.clipped).to.equal(true);
+      expect(tree.items).to.deep.equal(without.items);
+      expect([...tree.open]).to.deep.equal([...without.open]);
+      expect(allKeys(tree.items).filter((k) => k.includes("/t:") || k.endsWith("/%tasksmore"))).to.deep.equal([]);
+      // rows 0..3 carry `tasks` (totals 10, 11, 12, 13); row 4 does not (99 is not counted)
+      expect(tree.hiddenTasks).to.equal(10 + 11 + 12 + 13);
+    });
+
+    it("only counts open specs that were drawn open", () => {
+      const specs = Array.from({ length: 3000 }, (_, i) => specRow(i, { tasksTotal: 7, tasks: manyTasks(7) }));
+      const asked = new Set([0, 1, 2999].map((i) => `ws-main/${specs[i].specDirName}`));
+      const tree = buildTree(snap([group({ specs })]), asked);
+      expect(tree.hiddenSpecs).to.be.greaterThan(0);
+      expect(tree.open.size).to.equal(2); // 2999 was cut
+      expect(tree.hiddenTasks).to.equal(14);
+    });
+
+    it("when the base is cut by bytes only, tasks stay off as well", () => {
+      const long = "x".repeat(200);
+      const specs = Array.from({ length: 1700 }, (_, i) => specRow(i, { title: long, tasksTotal: 3, tasks: manyTasks(3) }));
+      const s = snap([group({ specs })]);
+      const tree = buildTree(s, new Set([`ws-main/${specs[0].specDirName}`]));
+      expect(tree.hiddenSpecs).to.be.greaterThan(0);
+      expect(bytesOf(tree)).to.be.at.most(MAX_TREE_BYTES);
+      expect(allKeys(tree.items).filter((k) => k.includes("/t:") || k.endsWith("/%tasksmore"))).to.deep.equal([]);
+      expect(tree.hiddenTasks).to.equal(3);
+    });
+
+    const openSpecs = (count: number) => {
+      const specs = Array.from({ length: count }, (_, i) => specRow(i, { tasksTotal: 3, tasks: manyTasks(3) }));
+      const s = snap([group({ specs })]);
+      return { s, tree: buildTree(s, openAll(s)) };
+    };
+
+    it("when not even taskCap 0 fits (one note per open spec overflows), tasks go off again and no spec is cut", () => {
+      // base: 1 + 4n = 1601 items; with a note per spec: 1 + 5n = 2001 > 1900
+      const { tree } = openSpecs(400);
+      expect(tree.hiddenSpecs).to.equal(0);
+      expect(tree.open.size).to.equal(400);
+      expect(nodeCount(tree)).to.equal(1 + 4 * 400);
+      expect(allKeys(tree.items).filter((k) => k.includes("/t:") || k.endsWith("/%tasksmore"))).to.deep.equal([]);
+      expect(tree.hiddenTasks).to.equal(1200);
+    });
+
+    it("taskCap 0 is the edge: notes only at 379 specs (1896 items), off at 380 (1901)", () => {
+      const fit = openSpecs(379).tree;
+      expect(nodeCount(fit)).to.equal(1 + 5 * 379);
+      expect(specsOf(fit).every((sp) => sp.leaves.length === 0 && sp.note!.label === "… 3 more tasks not shown")).to.equal(true);
+      expect(fit.hiddenTasks).to.equal(379 * 3);
+      const off = openSpecs(380).tree;
+      expect(nodeCount(off)).to.equal(1 + 4 * 380);
+      expect(specsOf(off).every((sp) => !sp.note && sp.leaves.length === 0)).to.equal(true);
+      expect(off.hiddenTasks).to.equal(380 * 3);
+      expect(off.hiddenSpecs).to.equal(0);
+    });
+
+    it("never cuts a spec, nor closes an open one, to make room for tasks", () => {
+      for (const n of [100, 200, 300, 360, 379]) {
+        const { tree } = openSpecs(n);
+        expect(tree.hiddenSpecs, `n=${n}`).to.equal(0);
+        expect(tree.open.size, `n=${n}`).to.equal(n);
+        expect(nodeCount(tree), `n=${n}`).to.be.at.most(MAX_TREE_ITEMS);
+      }
+    });
+  });
+
+  it("is monotone: the number of tasks per spec never grows as the load grows (same for every spec)", () => {
+    let previous = Infinity;
+    for (const count of [5, 20, 60, 100, 150, 200, 250, 300, 350, 379, 380, 474]) {
+      const specs = Array.from({ length: count }, (_, i) => specRow(i, { tasksTotal: 12, tasks: manyTasks(12) }));
+      const s = snap([group({ specs })]);
+      const tree = buildTree(s, openAll(s));
+      const perSpec = specsOf(tree).map((sp) => sp.leaves.length);
+      expect(new Set(perSpec).size, `count=${count}`).to.equal(1);
+      expect(perSpec[0], `count=${count}`).to.be.at.most(previous);
+      previous = perSpec[0];
+      expect(tree.hiddenSpecs).to.equal(0);
+      expect(nodeCount(tree)).to.be.at.most(MAX_TREE_ITEMS);
+    }
+    expect(previous).to.equal(0);
+  });
+
+  it("finds the exact largest cap: 10 specs x 200 tasks (total 200) draws 184 + a note, 185 would be 1901", () => {
+    const specs = Array.from({ length: 10 }, (_, i) => specRow(i, { tasksTotal: 200, tasks: manyTasks(200) }));
+    const s = snap([group({ specs })]);
+    const tree = buildTree(s, openAll(s));
+    expect(specsOf(tree).map((sp) => sp.leaves.length)).to.deep.equal(new Array(10).fill(184));
+    expect(specsOf(tree)[0].note!.label).to.equal("… 16 more tasks not shown");
+    expect(nodeCount(tree)).to.equal(1 + 10 * (4 + 184 + 1));
+    expect(tree.hiddenTasks).to.equal(160);
+  });
+
+  it("fills 1900 items exactly with a fully drawn list: no note is paid for when tasksTotal == drawn", () => {
+    // 1 group + 1 open spec (1 + 3 artifacts + 200 leaves) + 1695 collapsed specs = 1900
+    const specs = [specRow(0, { tasksTotal: 200, tasks: manyTasks(200) }), ...Array.from({ length: 1695 }, (_, i) => specRow(i + 1))];
+    const tree = buildTree(snap([group({ specs })]), new Set(["ws-main/0001-thing"]));
+    expect(nodeCount(tree)).to.equal(MAX_TREE_ITEMS);
+    expect(tree.hiddenSpecs).to.equal(0);
+    expect(specsOf(tree)[0].leaves).to.have.length(200);
+    expect(specsOf(tree)[0].note).to.equal(undefined);
+  });
+
+  it("cuts the tasks of the open spec, not the collapsed specs behind it", () => {
+    // base 1 + 4 + 1750 = 1755: room for 144 leaves + a note (1 + 4 + 144 + 1 + 1750 = 1900), not for 200
+    const specs = [specRow(0, { tasksTotal: 200, tasks: manyTasks(200) }), ...Array.from({ length: 1750 }, (_, i) => specRow(i + 1))];
+    const tree = buildTree(snap([group({ specs })]), new Set(["ws-main/0001-thing"]));
+    expect(tree.hiddenSpecs).to.equal(0);
+    expect(tree.clipped).to.equal(false);
+    expect(nodeCount(tree)).to.equal(MAX_TREE_ITEMS);
+    expect(specsOf(tree)[0].leaves).to.have.length(144);
+    expect(specsOf(tree)[0].note!.label).to.equal("… 56 more tasks not shown");
+    expect(tree.hiddenTasks).to.equal(56);
+  });
+
+  it("draws every task, no note, when everything fits (and never more than 200 per spec)", () => {
+    const small = snap([group({ specs: [specRow(0, { tasksTotal: 30, tasks: manyTasks(30) }), specRow(1, { tasksTotal: 3, tasks: manyTasks(3) })] })]);
+    const t = buildTree(small, openAll(small));
+    expect(specsOf(t).map((sp) => [sp.leaves.length, sp.note])).to.deep.equal([[30, undefined], [3, undefined]]);
+    expect(t.hiddenTasks).to.equal(0);
+    const huge = snap([group({ specs: [row({ tasksTotal: 0, tasks: manyTasks(1800) })] })]);
+    const h = buildTree(huge, new Set([SPEC_KEY]));
+    expect(specsOf(h)[0].leaves).to.have.length(200);
+    expect(specsOf(h)[0].note!.label).to.equal("… 1600 more tasks not shown");
+    expect(h.hiddenTasks).to.equal(1600);
+  });
+
+  it("keeps the byte budget: long titles hit 400 KiB before 1900 items, the cap shrinks and no spec is cut", () => {
+    const title = "w".repeat(250);
+    const specs = Array.from({ length: 25 }, (_, i) => specRow(i, { tasksTotal: 60, tasks: manyTasks(60, title) }));
+    const s = snap([group({ specs })]);
+    const tree = buildTree(s, openAll(s));
+    expect(nodeCount(tree)).to.be.lessThan(MAX_TREE_ITEMS - 200); // the items alone would have allowed all 60
+    expect(bytesOf(tree)).to.be.at.most(MAX_TREE_BYTES);
+    expect(tree.hiddenSpecs).to.equal(0);
+    const cap = specsOf(tree)[0].leaves.length;
+    expect(cap).to.be.greaterThan(0);
+    expect(cap).to.be.lessThan(60);
+    for (const sp of specsOf(tree)) expect(sp.leaves).to.have.length(cap);
+    // maximal: one more task per spec (about 350 bytes a leaf) would pass the budget
+    const leaf = specsOf(tree)[0].leaves[0];
+    expect(bytesOf(tree) + 25 * (Buffer.byteLength(JSON.stringify(leaf)) + 1)).to.be.greaterThan(MAX_TREE_BYTES);
+    expect(tree.hiddenTasks).to.equal(25 * (60 - cap));
+  });
+
+  it("keeps the 0037 scenes byte for byte when no row carries `tasks`", () => {
+    // sha1 of JSON.stringify({ items, clipped, hiddenSpecs, open }) taken BEFORE T008, per fixture, collapsed and all open
+    const frozen: Record<string, string> = {
+      "list collapsed": "e82ead06d47fbc604b133328c540c178e8d3bd4b",
+      "list open": "4c3d7af8892975e75a261d609d35cec1d2171858",
+      "empty collapsed": "d20f5cedef584556989283d9b25eeae177f20701",
+      "empty open": "d20f5cedef584556989283d9b25eeae177f20701",
+      "remote collapsed": "1bfd74890ebf56e13d90bd020ba6e0bca0135890",
+      "remote open": "1bfd74890ebf56e13d90bd020ba6e0bca0135890",
+      "remoteOutOfFocus collapsed": "794a9828ecbd18182f8eaf244103b6f1cd5fa343",
+      "remoteOutOfFocus open": "b4ac90e2b7334b677f2248dd262009861310e1cb",
+      "truncated collapsed": "e82ead06d47fbc604b133328c540c178e8d3bd4b",
+      "truncated open": "4c3d7af8892975e75a261d609d35cec1d2171858",
+      "huge collapsed": "a391297080a4d7df71724883e77ee767fe3f6deb",
+      "huge open": "d9c848abaa70f479375c9aaf166f12e1583f3a19",
+      "hugeLongTitles collapsed": "7c0c22844bef7766d95d354683ae4866a91f33a0",
+      "hugeLongTitles open": "ece7490f47488c2522fe9c0d9fa96c39056977c0",
+      "restarted collapsed": "e82ead06d47fbc604b133328c540c178e8d3bd4b",
+      "restarted open": "4c3d7af8892975e75a261d609d35cec1d2171858",
+    };
+    const seen: string[] = [];
+    for (const [name, value] of Object.entries(fixtures)) {
+      if (typeof value !== "object" || value === null || !("groups" in value)) continue;
+      const s = value as SpecsListResponse;
+      for (const [label, expanded] of [["collapsed", new Set<string>()], ["open", openAll(s)]] as const) {
+        const t = buildTree(s, expanded);
+        expect(t.hiddenTasks, `${name} ${label}`).to.equal(0);
+        const json = JSON.stringify({ items: t.items, clipped: t.clipped, hiddenSpecs: t.hiddenSpecs, open: [...t.open] });
+        expect(createHash("sha1").update(json).digest("hex"), `${name} ${label}`).to.equal(frozen[`${name} ${label}`]);
+        seen.push(`${name} ${label}`);
+      }
+    }
+    expect(seen.sort()).to.deep.equal(Object.keys(frozen).sort());
   });
 });

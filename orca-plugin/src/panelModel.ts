@@ -58,6 +58,12 @@ export interface TreeResult {
    * Tree as `expanded` (Orca would show a loading row forever). `shownExpanded` builds that set.
    */
   open: ReadonlySet<string>;
+  /**
+   * Tasks that exist but are not drawn, summed over the specs drawn open whose row carried `tasks`:
+   * `tasksTotal` minus the leaves drawn (all of `tasksTotal` when tasks are off). A row without the
+   * `tasks` field ("not loaded") counts 0. Specs cut by `clipped` are a different count (`hiddenSpecs`).
+   */
+  hiddenTasks: number;
 }
 
 /**
@@ -218,6 +224,20 @@ interface Built {
   items: TreeNode[];
   hiddenSpecs: number;
   open: Set<string>;
+  hiddenTasks: number;
+  /** Specs drawn open whose row carried the `tasks` field: with none, the task stage has nothing to do. */
+  loaded: number;
+}
+
+/** The most task leaves one spec ever gets (the worker's own cut, `MAX_TASKS_PER_SPEC`); the model must not import worker code. */
+const MAX_TASK_CAP = 200;
+
+function noteOf(specKey: string, hidden: number): TreeNode {
+  return {
+    key: `${specKey}/%tasksmore`, // `t:` task keys, `spec`/`plan`/`tasks` artifact keys and `part` (escapes `%`) never start with `%t`
+    label: `… ${hidden} more task${hidden === 1 ? "" : "s"} not shown`,
+    disabled: true,
+  };
 }
 
 /** What the Tree is given and Orca measures: the items and the `expanded` keys (every group, plus the open specs), in UTF-8 bytes of JSON. */
@@ -246,9 +266,26 @@ function taskLabel(task: TaskRow): string {
   return clampLabel(title ? `${task.id} — ${title}` : task.id);
 }
 
-/** Items a spec costs against the budget: itself, plus its artifacts and task leaves when expanded. */
-function specCost(row: SpecRow, expanded: boolean): number {
-  return expanded ? 1 + ARTIFACTS.filter((a) => a.present(row)).length + drawableTasks(row).length : 1;
+/**
+ * What a spec draws of its tasks under `taskCap` (`null`: tasks off, nothing drawn and no note).
+ * `undefined` when the row has no `tasks` field ("not loaded": only artifacts, no note, not counted).
+ * `total` is `tasksTotal` when it is a safe non-negative integer, else the tasks at hand, and never
+ * less than them; `drawn` is the head of the list, at most `taskCap`; `hidden` is what the note says.
+ */
+function taskPlan(row: SpecRow, taskCap: number | null): { all: TaskRow[]; drawn: number; total: number } | undefined {
+  if (!Array.isArray(row.tasks)) return undefined;
+  const all = drawableTasks(row);
+  const raw: unknown = row.tasksTotal;
+  const total = typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0 ? Math.max(raw, all.length) : all.length;
+  return { all, drawn: taskCap === null ? 0 : Math.min(taskCap, all.length), total };
+}
+
+/** Items a spec costs against the budget: itself, plus its artifacts, task leaves and the cut note when expanded. */
+function specCost(row: SpecRow, expanded: boolean, taskCap: number | null): number {
+  if (!expanded) return 1;
+  const plan = taskCap === null ? undefined : taskPlan(row, taskCap);
+  const tasks = plan ? plan.drawn + (plan.total > plan.drawn ? 1 : 0) : 0;
+  return 1 + ARTIFACTS.filter((a) => a.present(row)).length + tasks;
 }
 
 /**
@@ -272,13 +309,14 @@ function build(
   isExpanded: (specKey: string) => boolean,
   limit: number,
   onNode: (node: TreeNode, target: NodeTarget) => void,
+  taskCap: number | null,
 ): Built {
   const groupKeys = distinct(snapshot.groups.map((g) => part(g.workspaceId)));
   // Spec keys of EVERY row, cut or not, so a cut never changes the key of one that stays.
   const specKeys = snapshot.groups.map((g, gi) =>
     distinct(g.specs.map((row) => part(row.specDirName))).map((p) => `${groupKeys[gi]}/${p}`),
   );
-  const costOf = (gi: number, si: number, row: SpecRow) => specCost(row, isExpanded(specKeys[gi][si]));
+  const costOf = (gi: number, si: number, row: SpecRow) => specCost(row, isExpanded(specKeys[gi][si]), taskCap);
   const demands = snapshot.groups.map((g, gi) => g.specs.reduce((sum, row, si) => sum + costOf(gi, si, row), 0));
   const total = snapshot.groups.length + demands.reduce((a, b) => a + b, 0);
   // Under the cap nothing is cut. Over it, each group keeps a slot for its group row and its note.
@@ -286,6 +324,8 @@ function build(
     total <= limit ? demands : allotments(demands, limit - 2 * snapshot.groups.length);
 
   let hiddenSpecs = 0;
+  let hiddenTasks = 0;
+  let loaded = 0;
   const open = new Set<string>();
   const items = snapshot.groups.map((group, gi) => {
     const groupKey = groupKeys[gi];
@@ -294,7 +334,7 @@ function build(
     for (const [si, row] of group.specs.entries()) {
       const specKey = specKeys[gi][si];
       const expanded = isExpanded(specKey);
-      const full = specCost(row, expanded);
+      const full = specCost(row, expanded, taskCap);
       // A spec that no longer fits with its artifacts is still shown, collapsed, if one slot is left.
       const showOpen = expanded && used + full <= allot[gi];
       if (!showOpen && used + 1 > allot[gi]) break;
@@ -312,20 +352,27 @@ function build(
           });
           return node;
         });
-        const tasks = drawableTasks(row);
-        const taskKeys = distinct(tasks.map((t) => `t:${part(t.id)}`));
-        tasks.forEach((t, ti) => {
-          const status = statusOf(t);
-          const node: TreeNode = {
-            key: `${specKey}/${taskKeys[ti]}`,
-            label: taskLabel(t),
-            description: status.replace(/_/g, " "),
-            icon: TASK_ICONS[status],
-          };
-          // A task opens the `tasks.md` of its own spec (and worktree): no line, no new target kind.
-          onNode(node, { kind: "artifact", workspaceId: group.workspaceId, specDirName: row.specDirName, artifact: "tasks" });
-          leaves.push(node);
-        });
+        const plan = taskPlan(row, taskCap);
+        if (plan) {
+          loaded++;
+          hiddenTasks += plan.total - plan.drawn;
+          // `distinct` gives a prefix the keys it has in the whole list, so a cut never renames a leaf that stays.
+          const head = plan.all.slice(0, plan.drawn);
+          const taskKeys = distinct(head.map((t) => `t:${part(t.id)}`));
+          head.forEach((t, ti) => {
+            const status = statusOf(t);
+            const node: TreeNode = {
+              key: `${specKey}/${taskKeys[ti]}`,
+              label: taskLabel(t),
+              description: status.replace(/_/g, " "),
+              icon: TASK_ICONS[status],
+            };
+            // A task opens the `tasks.md` of its own spec (and worktree): no line, no new target kind.
+            onNode(node, { kind: "artifact", workspaceId: group.workspaceId, specDirName: row.specDirName, artifact: "tasks" });
+            leaves.push(node);
+          });
+          if (taskCap !== null && plan.total > plan.drawn) leaves.push(noteOf(specKey, plan.total - plan.drawn));
+        }
         spec.children = leaves;
       } else {
         spec.hasChildren = true; // lazy: Orca asks for the children when the row opens
@@ -342,7 +389,7 @@ function build(
     onNode(node, { kind: "group", workspaceId: group.workspaceId });
     return node;
   });
-  return { items, hiddenSpecs, open };
+  return { items, hiddenSpecs, open, hiddenTasks, loaded };
 }
 
 /**
@@ -352,11 +399,25 @@ function build(
  * them back. `open` is what was really drawn open (see `TreeResult.open`). A remote group out of
  * focus carries `REMOTE_GROUP_NOTE` as its description. Keys are unique (`distinct`). Over `MAX_TREE_ITEMS` the tail of each group is cut (fair share per group) and the
  * group ends in a disabled `… N more specs not shown` note; `clipped` and `hiddenSpecs` say so.
+ *
+ * Task leaves (rows that carry `tasks`) are cut before specs: the base is drawn without them, and only
+ * when it cuts no spec is the largest `taskCap` (0..200, the same for every open spec, each keeping
+ * the head of its list) searched whose tree still cuts no spec and fits the budgets. A spec with
+ * `tasksTotal` above what it draws ends in a disabled `… N more tasks not shown`; `hiddenTasks` sums N.
+ * When even `taskCap` 0 does not fit, or the base is cut, tasks stay off (no leaves, no notes).
  */
 export function buildTree(snapshot: SpecsListResponse, expanded: ReadonlySet<string> = new Set()): TreeResult {
   const isOpen = (key: string) => expanded.has(key);
-  const draw = (limit: number) => build(snapshot, isOpen, limit, () => undefined);
-  let built = draw(MAX_TREE_ITEMS);
+  const draw = (limit: number, taskCap: number | null) => build(snapshot, isOpen, limit, () => undefined, taskCap);
+  const result = (built: Built): TreeResult => ({
+    items: built.items,
+    clipped: built.hiddenSpecs > 0,
+    hiddenSpecs: built.hiddenSpecs,
+    open: built.open,
+    hiddenTasks: built.hiddenTasks,
+  });
+  // Stage 1, the base: the 0037 tree, tasks off (no leaves, no notes).
+  let built = draw(MAX_TREE_ITEMS, null);
   if (treeBytes(built) > MAX_TREE_BYTES) {
     // Too many bytes for the item count: look for the largest item limit whose tree fits. A bigger
     // limit never draws less, so the size only grows with it; the cut is still the fair, tail-first
@@ -366,16 +427,44 @@ export function buildTree(snapshot: SpecsListResponse, expanded: ReadonlySet<str
     let hi = MAX_TREE_ITEMS - 1;
     while (lo < hi) {
       const mid = Math.ceil((lo + hi) / 2);
-      const attempt = draw(mid);
+      const attempt = draw(mid, null);
       if (treeBytes(attempt) <= MAX_TREE_BYTES) {
         lo = mid;
         fits = attempt;
       } else hi = mid - 1;
     }
     // `lo` is 0 when nothing but the group rows fits: that is as small as the tree gets.
-    built = lo === 0 ? draw(0) : fits!;
+    built = lo === 0 ? draw(0, null) : fits!;
+    return result(built); // a base that is cut by bytes keeps tasks off
   }
-  return { items: built.items, clipped: built.hiddenSpecs > 0, hiddenSpecs: built.hiddenSpecs, open: built.open };
+  const base = built;
+  // Stage 2, tasks: they are cut before specs, so only a base that cuts no spec may carry them (and
+  // a base with no loaded task list has nothing to draw: the 0037 tree, untouched). The largest cap,
+  // the same for every open spec, whose tree still cuts no spec, closes no open one and fits the
+  // byte budget; a bigger cap never draws less, so the predicate is monotone up to one note leaf (the note disappears when a spec shows all its tasks, so the size may dip by a few bytes there); the result always fits, and may miss the exact maximum by a task or two in that narrow window.
+  if (base.hiddenSpecs === 0 && base.loaded > 0) {
+    const fits = (taskCap: number): Built | undefined => {
+      const attempt = draw(MAX_TREE_ITEMS, taskCap);
+      return attempt.hiddenSpecs === 0 && attempt.open.size === base.open.size && treeBytes(attempt) <= MAX_TREE_BYTES
+        ? attempt
+        : undefined;
+    };
+    let best = fits(0); // even one note per open spec may not fit: then tasks stay off
+    if (best) {
+      let lo = 0;
+      let hi = MAX_TASK_CAP;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        const attempt = fits(mid);
+        if (attempt) {
+          lo = mid;
+          best = attempt;
+        } else hi = mid - 1;
+      }
+      built = best;
+    }
+  }
+  return result(built);
 }
 
 /**
@@ -385,7 +474,7 @@ export function buildTree(snapshot: SpecsListResponse, expanded: ReadonlySet<str
  */
 export function buildActions(snapshot: SpecsListResponse): ReadonlyMap<string, NodeTarget> {
   const targets = new Map<string, NodeTarget>();
-  build(snapshot, () => true, Infinity, (node, target) => targets.set(node.key, target));
+  build(snapshot, () => true, Infinity, (node, target) => targets.set(node.key, target), Infinity);
   return targets;
 }
 
