@@ -1,8 +1,8 @@
-import type { SpecRow, SpecsListResponse, WorktreeGroup } from "../protocol";
+import type { SpecRow, SpecsListResponse, TaskRow, WorktreeGroup } from "../protocol";
 import type { Scope } from "./scope";
 import type { FileSystem } from "../vendor/io/filesystem";
 import { buildSpecModels } from "../vendor/model/aggregate";
-import type { SpecModel } from "../vendor/parser/types";
+import type { SpecModel, Task } from "../vendor/parser/types";
 
 /** Workspace-relative root of the specs (ADR-7: a constant, no setting). */
 const SPECS_ROOT = "specs";
@@ -13,6 +13,7 @@ export const MAX_TITLE_CHARS = 200;
 export const MAX_BRANCH_CHARS = 200;
 export const MAX_NAME_CHARS = 200;
 export const MAX_PARSE_ERROR_CHARS = 300;
+export const MAX_TASK_ID_CHARS = 32;
 const ELLIPSIS = "…";
 
 /** Cut `text` to at most `max` UTF-16 units, ending in an ellipsis, never inside a surrogate pair. */
@@ -22,6 +23,48 @@ export function truncate(text: string, max: number): string {
   const last = text.charCodeAt(end - 1);
   if (last >= 0xd800 && last <= 0xdbff) end -= 1; // would keep a high surrogate without its pair
   return text.slice(0, end) + ELLIPSIS;
+}
+
+/** Cut `text` to at most `max` UTF-16 units with no ellipsis, never inside a surrogate pair. */
+function cut(text: string, max: number): string {
+  if (text.length <= max) return text;
+  let end = max;
+  const last = text.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1; // would keep a high surrogate without its pair
+  return text.slice(0, end);
+}
+
+/**
+ * Project a parsed task into the wire row: id, cut title and status only. No line number and
+ * no path (Art. VI). The id is cut to 32 UTF-16 units, the title like a spec title.
+ */
+export function toTaskRow(task: Task): TaskRow {
+  return {
+    id: cut(task.id, MAX_TASK_ID_CHARS),
+    title: truncate(task.title, MAX_TITLE_CHARS),
+    status: task.status,
+  };
+}
+
+/**
+ * Signature of a task list: FNV-1a (32 bits) over `id|status|title` of each task, tasks joined
+ * by a newline, plus the total count; lowercase hex. It changes when only a status changes
+ * (the `done/total` counter would not) and is equal when nothing changed. Not a secret: it only
+ * lets the service tell whether a re-read changed anything the panel could show.
+ */
+export function tasksSig(tasks: readonly TaskRow[]): string {
+  let hash = 0x811c9dc5;
+  const feed = (text: string): void => {
+    for (let i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+  };
+  for (const t of tasks) {
+    feed(`${t.id}|${t.status}|${t.title}\n`);
+  }
+  feed(`#${tasks.length}`);
+  return hash.toString(16).padStart(8, "0");
 }
 
 /** Project a parsed spec into the lightweight wire row (no tasks, no paths). */
@@ -150,18 +193,26 @@ async function findSpecFiles(fs: FileSystem, worktreeFsPath: string): Promise<st
   return found;
 }
 
+/** What one read of a worktree yields: the rows and the cut tasks of each spec that has some. */
+export interface WorktreeSnapshot {
+  rows: SpecRow[];
+  tasks: Map<string, TaskRow[]>;
+}
+
 /**
  * Rows of one worktree, in the aggregator's order (spec id descending), already mapped by
- * `toSpecRow`. Never rejects on a filesystem error: a spec whose files cannot be read stays
- * listed with `status: 'unknown'` and a sanitized `parseError`; a worktree with no readable
- * `specs/` yields `[]`. `onFailure` hears the first failed read or check of each spec directory
+ * `toSpecRow`, and the cut tasks of each spec (`tasks`, keyed by `specDirName`, in file order;
+ * a spec with no `tasks.md` or no task has no entry). The rows never carry `tasks`: the
+ * service attaches them on request. Never rejects on a filesystem error: a spec whose files
+ * cannot be read stays listed with `status: 'unknown'` and a sanitized `parseError`; a worktree
+ * with no readable `specs/` yields no rows. `onFailure` hears the first failed read or check of each spec directory
  * as a code only (errno token, else `read_failed` / `check_failed`).
  */
 export async function buildWorktreeSnapshot(
   fs: FileSystem,
   worktree: { name: string; fsPath: string },
   onFailure?: (code: string) => void,
-): Promise<SpecRow[]> {
+): Promise<WorktreeSnapshot> {
   const isolating = new IsolatingFileSystem(fs, onFailure);
   const paths = await findSpecFiles(isolating, worktree.fsPath);
   // buildSpecModels runs the glob itself; hand it the located paths instead so the probe's
@@ -172,11 +223,14 @@ export async function buildWorktreeSnapshot(
     exists: (p) => isolating.exists(p),
   };
   const models = await buildSpecModels(located, [worktree], SPECS_ROOT);
-  return models.map((model) => {
+  const tasks = new Map<string, TaskRow[]>();
+  const rows = models.map((model) => {
+    if (model.tasks.length > 0) tasks.set(model.specDirName, model.tasks.map(toTaskRow));
     const reason = isolating.failures.get(dirKey(model.specPath));
     if (reason === undefined) return toSpecRow(model);
     return toSpecRow({ ...model, status: "unknown", parseError: reason });
   });
+  return { rows, tasks };
 }
 
 const HEADS_PREFIX = "refs/heads/";

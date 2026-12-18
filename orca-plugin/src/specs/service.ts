@@ -466,13 +466,14 @@ export class SpecsService {
     const codes = new Set<string>();
     let rows: SpecRow[] | undefined;
     try {
-      rows = await withTimeout(
+      // The snapshot's `tasks` are not used here yet; only the rows are.
+      ({ rows } = await withTimeout(
         buildWorktreeSnapshot(this.fs, { name: state.info.name, fsPath: state.info.path }, (code) =>
           codes.add(code),
         ),
         READ_TIMEOUT_MS,
         this.limitClock,
-      );
+      ));
     } catch (err) {
       codes.add(err instanceof TimeoutError ? "read_timeout" : (errnoCode(err) ?? "read_failed"));
     }

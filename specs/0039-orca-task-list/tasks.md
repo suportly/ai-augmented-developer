@@ -22,7 +22,7 @@
 
 ### T001 — DTO de tasks: tipos, `toTaskRow` e `buildWorktreeSnapshot` com tasks
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - modify: `orca-plugin/src/protocol.ts` (`TaskRow { id, title, status }`, `OpenSpec { workspaceId, specDirName }`, `SpecsListRequest { open?: OpenSpec[] }`, `SpecRow.tasks?: TaskRow[]`; corrigir o comentário "no task list")
