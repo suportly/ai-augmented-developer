@@ -221,7 +221,7 @@
 
 ### T014 — `preflight implement` bloqueia só `modify` compartilhado sem dependência
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T013
 - **Files:**
   - modify: `src/aiadev/preflight.py`
