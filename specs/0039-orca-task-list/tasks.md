@@ -217,7 +217,7 @@
 
 ### T013 — Medições: bytes por task, tamanho da resposta e latência do worker
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T012
 - **Files:**
   - create: `specs/0039-orca-task-list/evidence/commands.txt`
