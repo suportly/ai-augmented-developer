@@ -70,7 +70,7 @@
 
 ### T004 — Orçamento de bytes de tasks por resposta, antes do `capResponse`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T003
 - **Files:**
   - modify: `orca-plugin/src/specs/service.ts`, `orca-plugin/src/specs/snapshot.ts` (orçamento `min(256 KiB, MAX_RESPONSE_BYTES − bytes da resposta sem tasks)`, corte por igual entre as specs abertas pelo fim, conferência final na resposta serializada inteira em laço)

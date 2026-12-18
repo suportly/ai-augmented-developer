@@ -341,6 +341,87 @@ function jsonBytes(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), "utf8");
 }
 
+/** The response with every row's tasks cut to the first `k` (rows without `tasks` are as they were). */
+function withTaskCap(response: SpecsListResponse, k: number): SpecsListResponse {
+  return {
+    ...response,
+    groups: response.groups.map((group) => ({
+      ...group,
+      specs: group.specs.map((spec) => (spec.tasks === undefined ? spec : { ...spec, tasks: spec.tasks.slice(0, k) })),
+    })),
+  };
+}
+
+/** The response with no row carrying `tasks` at all. */
+function withoutTasks(response: SpecsListResponse): SpecsListResponse {
+  return {
+    ...response,
+    groups: response.groups.map((group) => ({
+      ...group,
+      specs: group.specs.map((spec) => {
+        if (spec.tasks === undefined) return spec;
+        const { tasks: _t, ...rest } = spec;
+        return rest;
+      }),
+    })),
+  };
+}
+
+function rowCount(response: SpecsListResponse): number {
+  return response.groups.reduce((n, g) => n + g.specs.length, 0);
+}
+
+/**
+ * Fit the tasks of a `specs.list` response into a byte budget so they never make `capResponse`
+ * cut a spec. `response` carries `tasks` on the requested rows (already at most
+ * `MAX_TASKS_PER_SPEC` each); the base is the same response with no `tasks` key. The tasks part
+ * is what the whole serialized response grows over the base (the `"tasks":[...]` wrapper and
+ * the commas of each requested row included) and it may not pass
+ * `min(maxTasksBytes, maxResponseBytes - base)`. When it does, every requested row is cut to the
+ * same count `k` (its head; a row with fewer keeps all), the largest `k` that fits, down to
+ * `tasks: []`. The check is always on the whole serialized response, so the size cannot be off
+ * by the wrapper. Pure.
+ *
+ * One rule for the edge where not even `k = 0` fits the budget: `capResponse(base)` is the
+ * reference (its row count and `truncated`, i.e. what 0037 answers). The requested rows get
+ * `tasks: []` only when `capResponse` over those rows keeps exactly the same rows and the same
+ * `truncated`; otherwise the base itself is returned (no `tasks` key = "not loaded"), byte for
+ * byte the 0037 answer. So the tasks never cost a spec, whether the rows fit the cap or already
+ * overflow it.
+ *
+ * The 256 KiB ceiling is soft at `k = 0`: the empty `,"tasks":[]` wrappers add about 11 bytes per
+ * requested row (at most about 1.1 KB for 100 rows) even when the budget is spent.
+ */
+export function fitTasks(
+  response: SpecsListResponse,
+  maxResponseBytes: number,
+  maxTasksBytes: number,
+): SpecsListResponse {
+  const hasTasks = response.groups.some((g) => g.specs.some((s) => s.tasks !== undefined));
+  if (!hasTasks) return response;
+  const base = withoutTasks(response);
+  const baseBytes = jsonBytes(base);
+  const budget = Math.min(maxTasksBytes, maxResponseBytes - baseBytes);
+  const fits = (k: number): boolean => jsonBytes(withTaskCap(response, k)) - baseBytes <= budget;
+  if (fits(MAX_TASKS_PER_SPEC)) return response;
+  if (fits(0)) {
+    // Size grows with k, so binary-search the largest k that fits.
+    let lo = 0;
+    let hi = MAX_TASKS_PER_SPEC - 1;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (fits(mid)) lo = mid;
+      else hi = mid - 1;
+    }
+    return withTaskCap(response, lo);
+  }
+  const empty = withTaskCap(response, 0);
+  const reference = capResponse(base, maxResponseBytes);
+  const capped = capResponse(empty, maxResponseBytes);
+  const same = rowCount(capped) === rowCount(reference) && capped.truncated === reference.truncated;
+  return same ? empty : base;
+}
+
 /** First `count` rows across the groups, in order; groups are kept (possibly with no rows). */
 function takeRows(groups: WorktreeGroup[], count: number): WorktreeGroup[] {
   let left = count;

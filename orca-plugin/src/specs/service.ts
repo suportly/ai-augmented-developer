@@ -12,6 +12,7 @@ import {
   attachTasks,
   buildWorktreeSnapshot,
   capResponse,
+  fitTasks,
   markCurrent,
   parseOpenSpecs,
   shortBranch,
@@ -38,6 +39,9 @@ export const READ_TIMEOUT_MS = 10_000;
 
 /** Ceiling for a serialized `specs.list` response; Orca rejects answers over 1 MiB. */
 export const MAX_RESPONSE_BYTES = 900 * 1024;
+
+/** Ceiling for the tasks part of one `specs.list` response (ADR-3); the rest of the cap is for rows. */
+export const MAX_TASKS_BYTES = 256 * 1024;
 
 /**
  * `name` and `branch` come from the host and have no natural bound; cut like the spec rows. An
@@ -165,6 +169,10 @@ export interface SpecsServiceDeps {
   onError?: (info: ServiceErrorInfo) => void;
   /** Called once per applied worktree read, with counts only. Contained like `onError`. */
   onScan?: (info: ScanInfo) => void;
+  /** Ceiling of a serialized `specs.list` answer. Default: `MAX_RESPONSE_BYTES`. Tests only. */
+  maxResponseBytes?: number;
+  /** Ceiling of the tasks part of an answer. Default: `MAX_TASKS_BYTES`. Tests only. */
+  maxTasksBytes?: number;
 }
 
 interface WorktreeState {
@@ -218,6 +226,8 @@ export class SpecsService {
   private readonly onChanged: ((event: { rev: number }) => void) | undefined;
   private readonly onError: ((info: ServiceErrorInfo) => void) | undefined;
   private readonly onScan: ((info: ScanInfo) => void) | undefined;
+  private readonly maxResponseBytes: number;
+  private readonly maxTasksBytes: number;
   /** Monotonic: bumped only when the visible snapshot differs from the last one published. */
   private rev = 0;
   /**
@@ -236,6 +246,8 @@ export class SpecsService {
     this.onChanged = deps.onChanged;
     this.onError = deps.onError;
     this.onScan = deps.onScan;
+    this.maxResponseBytes = deps.maxResponseBytes ?? MAX_RESPONSE_BYTES;
+    this.maxTasksBytes = deps.maxTasksBytes ?? MAX_TASKS_BYTES;
     this.lastKey = this.snapshotKey();
     const clock = deps.clock ?? realClock;
     this.clock = clock;
@@ -311,11 +323,15 @@ export class SpecsService {
     }));
     const marked = markCurrent(groups, this.scope);
     const withTasks = attachTasks(marked, parseOpenSpecs(open), (id, dir) => this.states.get(id)?.tasks.get(dir));
-    // The cap is the last step, so it holds for the response as sent.
-    return capResponse(
-      { epoch: this.epoch, rev: this.rev, groups: withTasks, truncated: this.scope.truncated },
-      MAX_RESPONSE_BYTES,
-    );
+    const response: SpecsListResponse = {
+      epoch: this.epoch,
+      rev: this.rev,
+      groups: withTasks,
+      truncated: this.scope.truncated,
+    };
+    // The tasks are fitted to what the rows leave free first, so they never make the cap cut a
+    // spec; the cap is the last step, so it holds for the response as sent.
+    return capResponse(fitTasks(response, this.maxResponseBytes, this.maxTasksBytes), this.maxResponseBytes);
   }
 
   /** Resolves when the queued events are applied and no read is in flight. */
