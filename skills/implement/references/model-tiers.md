@@ -1,8 +1,6 @@
 # Model tiers (read on demand)
 
-Read this when dispatching an implementer or reviewer. It is the single
-place that maps a tier to a Claude Code model; changing the model of a tier is
-a one-line change in this table.
+Read at every dispatch. Single map from tier to Claude Code model; one line per tier.
 
 | Tier | Claude Code model |
 |---|---|
@@ -28,7 +26,4 @@ a one-line change in this table.
 
 ## Note
 
-superpowers measured that the cheapest model spends 2–3x more turns on
-multi-step work. That is why `barato` applies only to a task with complete code
-in the plan. If the benchmark shows a higher cost, return `barato` to `sonnet`
-by changing that one table line.
+The cheapest model spends 2–3x more turns on multi-step work (superpowers), so `barato` applies only to a task with complete code in the plan; if the benchmark shows a higher cost, return it to `sonnet` in the table.

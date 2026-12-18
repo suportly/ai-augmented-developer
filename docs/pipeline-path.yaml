@@ -9,7 +9,8 @@
 # listing it twice in one stage is an error.
 #
 # What does NOT count: files read only on demand, such as the opt-in
-# task-context skill (skills/task-context/SKILL.md).
+# task-context skill (skills/task-context/SKILL.md) and the conditional
+# implement references (batching.md, fix-loop.md).
 #
 # How to update: paths are relative to the framework root. Add a file to the
 # stage that reads it when a skill or agent gains a default-route read, and
@@ -42,6 +43,7 @@ stages:
   - name: implement
     files:
       - skills/implement/SKILL.md
+      - skills/implement/references/model-tiers.md
       - skills/test-driven-development/SKILL.md
       - agents/implementer.md
       - agents/code-reviewer.md

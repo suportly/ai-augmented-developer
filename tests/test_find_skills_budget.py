@@ -13,7 +13,7 @@ BUDGET = json.loads((ROOT / "docs" / "instruction-budget.json").read_text(encodi
 PRESETS = ("lean", "django-drf-react")
 PATH_TOTAL_BEFORE_0032 = 12624
 PATH_TOTAL_CEILING_0033 = 12640  # measured total as of spec 0033; 0040 raises it explicitly
-PATH_TOTAL_CEILING_0040 = 13627  # final ceiling after spec 0040 (measured)
+PATH_TOTAL_CEILING_0040 = 13914  # final ceiling after spec 0040 (measured)
 
 
 @pytest.fixture(scope="module")
