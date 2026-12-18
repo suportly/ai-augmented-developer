@@ -4,6 +4,7 @@ import type {
   ArtifactKind,
   ArtifactOpenRequest,
   ArtifactOpenResponse,
+  OpenSpec,
   SpecRow,
   SpecsListResponse,
   TaskRow,
@@ -707,6 +708,35 @@ export function shownExpanded(ui: PanelUi, tree: TreeResult): string[] {
   const groups = tree.items.map((g) => g.key).filter((key) => !ui.collapsed.includes(key));
   const marker = ui.resets ? [`%reset${ui.resets}`] : [];
   return [...groups, ...tree.open, ...marker];
+}
+
+/**
+ * True when `before` and `after` have the same open specs (by content, not by count: one key out and
+ * another in, in one tick, is a change). The panel asks the worker again only when this is false.
+ */
+export function sameSpecKeys(before: PanelUi, after: PanelUi): boolean {
+  if (before.specs === after.specs) return true;
+  const kept = new Set(before.specs);
+  return before.specs.length === after.specs.length && after.specs.every((key) => kept.has(key));
+}
+
+/** Most specs the panel names in one `specs.list` (the worker reads only this many, ADR-6; not imported from worker code). */
+const MAX_OPEN_SPECS = 100;
+
+/**
+ * The `open` of `specs.list`: the specs the person has open, as raw ids (never a path), in the order they
+ * opened them, at most `MAX_OPEN_SPECS`. `targets` is `buildActions` of the CURRENT snapshot, so a key
+ * whose spec vanished is skipped (and does not use up the cap), and group, artifact or task keys are
+ * not specs. Pure; a fresh array every time.
+ */
+export function openSpecsOf(ui: PanelUi, targets: ReadonlyMap<string, NodeTarget>): OpenSpec[] {
+  const open: OpenSpec[] = [];
+  for (const key of ui.specs) {
+    if (open.length >= MAX_OPEN_SPECS) break;
+    const target = targets.get(key);
+    if (target?.kind === "spec") open.push({ workspaceId: target.workspaceId, specDirName: target.specDirName });
+  }
+  return open;
 }
 
 /** A fixed-text banner above the content. */

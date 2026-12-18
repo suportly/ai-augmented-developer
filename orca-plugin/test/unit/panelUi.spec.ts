@@ -10,7 +10,9 @@ import {
   TRUNCATED_NOTICE,
   buildActions,
   buildTree,
+  openSpecsOf,
   pressNode,
+  sameSpecKeys,
   screenOf,
   settle,
   shownExpanded,
@@ -498,5 +500,89 @@ describe("settle", () => {
 
   it("without a reset the list is exactly the groups and the open specs", () => {
     expect(shownExpanded(INITIAL_UI, buildTree(full))).to.deep.equal(["ws-main"]);
+  });
+});
+
+describe("openSpecsOf (0039 T011): what the panel asks the worker to read tasks for", () => {
+  const two = snapshot([
+    group({ workspaceId: "ws-a", specs: numbered(3) }),
+    group({ workspaceId: "ws/b%", specs: [row({ specDirName: "0009-x/y", specId: "0009" })] }),
+  ]);
+  const targets = buildActions(two);
+  const ui = (specs: string[]): PanelUi => ({ specs, collapsed: [] });
+
+  it("nothing open -> an empty list", () => {
+    expect(openSpecsOf(INITIAL_UI, targets)).to.deep.equal([]);
+    expect(openSpecsOf(ui([]), new Map())).to.deep.equal([]);
+  });
+
+  it("maps each open spec key to its raw ids, in the order the person opened them", () => {
+    const opened = ui(["ws-a/0003-thing", "ws-a/0001-thing", "ws%2Fb%25/0009-x%2Fy"]);
+    expect(openSpecsOf(opened, targets)).to.deep.equal([
+      { workspaceId: "ws-a", specDirName: "0003-thing" },
+      { workspaceId: "ws-a", specDirName: "0001-thing" },
+      { workspaceId: "ws/b%", specDirName: "0009-x/y" }, // ids, not the escaped key parts
+    ]);
+  });
+
+  it("skips keys that are not in the targets (a spec that vanished from the snapshot)", () => {
+    const opened = ui(["ws-a/0099-gone", "ws-a/0002-thing", "nope"]);
+    expect(openSpecsOf(opened, targets)).to.deep.equal([{ workspaceId: "ws-a", specDirName: "0002-thing" }]);
+  });
+
+  it("ignores group, artifact and task keys: only specs are asked for", () => {
+    const opened = ui(["ws-a", "ws-a/0001-thing/spec", "ws-a/0001-thing/t:T001", "ws-a/0001-thing"]);
+    expect(openSpecsOf(opened, targets)).to.deep.equal([{ workspaceId: "ws-a", specDirName: "0001-thing" }]);
+  });
+
+  it("sends at most 100, the first ones opened (ADR-6)", () => {
+    const many = snapshot([group({ workspaceId: "ws-a", specs: numbered(150) })]);
+    const keys = many.groups[0].specs.map((r) => `ws-a/${r.specDirName}`);
+    const sent = openSpecsOf(ui(keys), buildActions(many));
+    expect(sent).to.have.length(100);
+    expect(sent[0]).to.deep.equal({ workspaceId: "ws-a", specDirName: "0001-thing" });
+    expect(sent[99]).to.deep.equal({ workspaceId: "ws-a", specDirName: "0100-thing" });
+    expect(openSpecsOf(ui(keys.slice(0, 100)), buildActions(many))).to.have.length(100);
+  });
+
+  it("the cap counts specs that were sent, not keys that were skipped", () => {
+    const many = snapshot([group({ workspaceId: "ws-a", specs: numbered(120) })]);
+    const keys = ["ws-a/ghost-1", "ws-a/ghost-2", ...many.groups[0].specs.map((r) => `ws-a/${r.specDirName}`)];
+    const sent = openSpecsOf(ui(keys), buildActions(many));
+    expect(sent).to.have.length(100);
+    expect(sent[0].specDirName).to.equal("0001-thing");
+  });
+
+  it("does not mutate its inputs and returns a fresh list each time", () => {
+    const opened = ui(["ws-a/0001-thing"]);
+    const a = openSpecsOf(opened, targets);
+    const b = openSpecsOf(opened, targets);
+    expect(a).to.deep.equal(b);
+    expect(a).to.not.equal(b);
+    expect(opened.specs).to.deep.equal(["ws-a/0001-thing"]);
+  });
+});
+
+describe("sameSpecKeys (0039 T011 review): did the set of open specs change?", () => {
+  const ui = (specs: string[], collapsed: string[] = []): PanelUi => ({ specs, collapsed });
+
+  it("the same keys (even in another order) are the same set", () => {
+    expect(sameSpecKeys(ui(["a/1", "a/2"]), ui(["a/1", "a/2"]))).to.equal(true);
+    expect(sameSpecKeys(ui(["a/1", "a/2"]), ui(["a/2", "a/1"]))).to.equal(true);
+    expect(sameSpecKeys(INITIAL_UI, ui([]))).to.equal(true);
+  });
+
+  it("one key more or one less is a change", () => {
+    expect(sameSpecKeys(ui([]), ui(["a/1"]))).to.equal(false);
+    expect(sameSpecKeys(ui(["a/1", "a/2"]), ui(["a/1"]))).to.equal(false);
+  });
+
+  it("one key out and another in, at the same length, is a change (a length check would miss it)", () => {
+    expect(sameSpecKeys(ui(["a/9"]), ui(["a/1"]))).to.equal(false);
+    expect(sameSpecKeys(ui(["a/1", "a/2"]), ui(["a/1", "a/3"]))).to.equal(false);
+  });
+
+  it("folding a group, or a reset count, is not a change of the open specs", () => {
+    expect(sameSpecKeys(ui(["a/1"]), { specs: ["a/1"], collapsed: ["a"], resets: 2 })).to.equal(true);
   });
 });

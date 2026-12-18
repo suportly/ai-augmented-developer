@@ -183,7 +183,7 @@
 
 ### T011 — Painel: pede tasks das specs abertas e atualiza ao abrir ou fechar
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T005, T010
 - **Files:**
   - modify: `orca-plugin/src/panel.tsx` (`PluginRequests['specs.list']` com `input`; `fetch` envia `{ open }` com no máximo 100 specs abertas, na ordem em que foram abertas; `onToggle` pede `refresh("changed")`)

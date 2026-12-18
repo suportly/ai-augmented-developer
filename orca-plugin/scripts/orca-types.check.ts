@@ -75,12 +75,10 @@ export const treeProps: TreeProps = {
 // the list answers with are the protocol's own types.
 export const openInput: PluginRequestInput<"artifact.open"> | undefined = pressNode(INITIAL_UI, targets, "").open;
 // What the panel sends to ask for the tasks of the specs it has open: the protocol's request is plain JSON,
-// so it fits the `input` Orca takes. `panel.tsx` declares `specs.list` without an input today (T011 adds
-// `input?: SpecsListRequest`), so `PluginRequestInput<"specs.list">` is `undefined` for now; T011 turns the
-// last line into `= listRequest`.
+// so it fits the `input` Orca takes, and `panel.tsx` declares `specs.list` with `input: SpecsListRequest | undefined`.
 export const listRequest: SpecsListRequest = { open: [{ workspaceId: "ws", specDirName: "0001-widget" }] };
 export const listRequestJson: JsonValue = listRequest as JsonValue;
-export const listInput: PluginRequestInput<"specs.list"> | undefined = undefined;
+export const listInput: PluginRequestInput<"specs.list"> | undefined = listRequest;
 export const listOutput: PluginRequestOutput<"specs.list"> = snapshot;
 export const screen = screenOf(viewState(snapshot, undefined));
 

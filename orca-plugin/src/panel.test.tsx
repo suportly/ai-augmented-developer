@@ -6,21 +6,23 @@ import { assert, hostError, mockHost, mount, test } from 'orca/testing'
 import type { TestPanel } from 'orca/testing'
 import * as panel from './panel'
 import { timers } from './panelTimers'
-import { empty, huge, list, remote } from './panelFixtures'
-import type { ArtifactOpenRequest, SpecsListResponse } from './protocol'
+import { empty, huge, list, remote, withTasks } from './panelFixtures'
+import type { ArtifactOpenRequest, SpecRow, SpecsListRequest, SpecsListResponse, TaskRow } from './protocol'
 
-type Calls = { list: number; open: ArtifactOpenRequest[] }
+/** `inputs` is what each `specs.list` was sent with, in order (`undefined`: no input at all). */
+type Calls = { list: number; open: ArtifactOpenRequest[]; inputs: (SpecsListRequest | undefined)[] }
 
 async function start(
-  snapshot: SpecsListResponse | (() => SpecsListResponse | Promise<SpecsListResponse>),
+  snapshot: SpecsListResponse | ((input?: SpecsListRequest) => SpecsListResponse | Promise<SpecsListResponse>),
   open: (input: ArtifactOpenRequest) => unknown = () => ({ opened: true })
 ): Promise<{ view: TestPanel; calls: Calls; host: ReturnType<typeof mockHost> }> {
-  const calls: Calls = { list: 0, open: [] }
+  const calls: Calls = { list: 0, open: [], inputs: [] }
   const host = mockHost({
     requests: {
-      'specs.list': () => {
+      'specs.list': (input?: SpecsListRequest) => {
         calls.list++
-        return typeof snapshot === 'function' ? snapshot() : snapshot
+        calls.inputs.push(input)
+        return typeof snapshot === 'function' ? snapshot(input) : snapshot
       },
       'artifact.open': (input: ArtifactOpenRequest) => {
         calls.open.push(input)
@@ -370,7 +372,8 @@ test('a burst of events while a request is in flight makes one more request, not
 
 test('a spec that was open and then went away comes back closed, and Orca is told to drop its own open row', async () => {
   const gone: SpecsListResponse = { ...at(2), groups: [list.groups[0], { ...list.groups[1], specs: [] }] }
-  const answers = [at(1), gone, at(3)]
+  // T011: opening the spec is itself a `specs.list` (it asks for the tasks), so the second answer is that one.
+  const answers = [at(1), at(1), gone, at(3)]
   const { view } = await start(() => answers.shift() as SpecsListResponse)
   await view.expand(tree(view), SPEC)
   assert.ok(expandedProp(view).includes(SPEC))
@@ -388,11 +391,11 @@ test('open-error: a missing file shows the message AND asks for the list again, 
   const { view, calls } = await start(() => current, () => ({ opened: false, reason: 'missing' }))
   const spec = `${FEATURE}/0004-gizmo`
   await view.expand(tree(view), spec)
-  assert.equal(calls.list, 1)
+  assert.equal(calls.list, 2, 'mount, and the one the open asked for (T011)')
   current = at(2) // the file (and its spec) really is gone
   await view.activateItem(tree(view), `${spec}/spec`)
   assert.ok(view.find({ text: 'That file no longer exists' }))
-  assert.equal(calls.list, 2, 'the list was asked for again')
+  assert.equal(calls.list, 3, 'the list was asked for again')
   assert.ok(!labels(view).includes('0004 — Gizmo'), 'and the stale row is gone')
   assert.ok(view.find({ type: 'Tree' }))
   await view.unmount()
@@ -403,7 +406,7 @@ test('open-error: an invalid spec also refreshes the list', async () => {
   await view.expand(tree(view), SPEC)
   await view.activateItem(tree(view), `${SPEC}/spec`)
   assert.ok(view.find({ text: 'That spec is no longer in the list' }))
-  assert.equal(calls.list, 2)
+  assert.equal(calls.list, 3, 'mount, the open of the spec (T011), and the refresh after the refused open')
   await view.unmount()
 })
 
@@ -412,7 +415,7 @@ test('open-error: a host failure or a failed request shows its message but does 
   await host.view.expand(tree(host.view), SPEC)
   await host.view.activateItem(tree(host.view), `${SPEC}/spec`)
   assert.ok(host.view.find({ text: 'Orca could not open the file' }))
-  assert.equal(host.calls.list, 1)
+  assert.equal(host.calls.list, 2, 'mount and the open of the spec (T011); the refused file adds none')
   await host.view.unmount()
   const failing = await start(list, () => {
     throw hostError('timeout')
@@ -420,7 +423,7 @@ test('open-error: a host failure or a failed request shows its message but does 
   await failing.view.expand(tree(failing.view), SPEC)
   await failing.view.activateItem(tree(failing.view), `${SPEC}/spec`)
   assert.ok(failing.view.find({ text: 'The file could not be opened' }))
-  assert.equal(failing.calls.list, 1)
+  assert.equal(failing.calls.list, 2, 'mount and the open of the spec (T011); the failed request adds none')
   await failing.view.unmount()
 })
 
@@ -492,7 +495,8 @@ test('the requests carry a time limit well above the worker wait and never below
   await view.expand(tree(view), SPEC)
   await view.activateItem(tree(view), `${SPEC}/spec`)
   const sent = host.callsOf('plugin.request') as { name: string; timeoutMs?: number }[]
-  assert.deepEqual(sent.map((c) => c.name), ['specs.list', 'artifact.open'])
+  // T011: opening the spec in between sends a `specs.list` of its own (it carries `open`).
+  assert.deepEqual(sent.map((c) => c.name), ['specs.list', 'specs.list', 'artifact.open'])
   for (const call of sent) {
     assert.ok(typeof call.timeoutMs === 'number' && call.timeoutMs >= 30_000 && call.timeoutMs <= 120_000, `${call.name}: ${call.timeoutMs}`)
   }
@@ -640,4 +644,436 @@ test('a null answer while a list is shown keeps the list and does not loop', asy
     assert.ok(labels(view).includes('0004 — Gizmo'), 'recovered when the pause ended')
     await view.unmount()
   })
+})
+
+// ---------------------------------------------------------------------------------------------
+// 0039 T011: the panel asks for the tasks of the specs that are open (`specs.list` with `open`), and
+// asks again when a spec opens or closes. The fake worker below answers as the real one does: `tasks`
+// only on the rows named in `open`. Synthetic data only.
+// ---------------------------------------------------------------------------------------------
+
+type Leaf = { key: string; label: string; description?: string; icon?: string; children?: Leaf[] }
+
+/** Every node the Tree was given, depth first (key, label, description, icon). */
+const nodes = (view: TestPanel): Leaf[] => {
+  const parsed = JSON.parse(JSON.stringify(view.tree())) as { children: { type: string; props: { items: Leaf[] } }[] }
+  const found = parsed.children.find((c) => c.type === 'Tree')
+  assert.ok(found, 'a Tree is drawn')
+  const out: Leaf[] = []
+  const walk = (items: Leaf[]): void => items.forEach((i) => (out.push(i), walk(i.children ?? [])))
+  walk(found.props.items)
+  return out
+}
+const nodeOf = (view: TestPanel, key: string): Leaf => {
+  const found = nodes(view).find((n) => n.key === key)
+  assert.ok(found, `${key} is drawn`)
+  return found
+}
+/** The task leaves under a spec key, in the order drawn. */
+const taskLeaves = (view: TestPanel, specKey: string): Leaf[] => nodes(view).filter((n) => n.key.startsWith(`${specKey}/t:`))
+/** The props the panel gives the Tree (its `selected` is Orca's to keep, never the panel's). */
+const treeProps = (view: TestPanel): Record<string, unknown> => {
+  const parsed = JSON.parse(JSON.stringify(view.tree())) as { children: { type: string; props: Record<string, unknown> }[] }
+  const found = parsed.children.find((c) => c.type === 'Tree')
+  assert.ok(found, 'a Tree is drawn')
+  return found.props
+}
+
+const WS = 'ws-tasks'
+const GIZMO = `${WS}/0004-gizmo`
+const COG = `${WS}/0005-cog`
+/** A row of `withTasks` as the worker sends it when the spec is NOT open: counters, no `tasks`. */
+const plainRow = (key: 0 | 1, over: Partial<SpecRow> = {}): SpecRow => {
+  const { tasks: _tasks, ...rest } = withTasks.groups[0].specs[key]
+  return { ...rest, ...over }
+}
+const world = (rev: number, ...groups: SpecsListResponse['groups']): SpecsListResponse => ({ ...withTasks, epoch: 'run-1', rev, groups })
+const wsGroup = (specs: SpecRow[], over: Partial<SpecsListResponse['groups'][number]> = {}): SpecsListResponse['groups'][number] => ({
+  ...withTasks.groups[0],
+  specs,
+  ...over
+})
+const task = (id: string, status: TaskRow['status'], title = `Step ${id}`): TaskRow => ({ id, title, status })
+
+/** What the real worker does with `open`: `tasks` on the rows named there, and only on those. */
+function serve(
+  base: () => SpecsListResponse,
+  tasksOf: () => Record<string, TaskRow[] | undefined>
+): (input?: SpecsListRequest) => SpecsListResponse {
+  return (input) => {
+    const asked = new Set((input?.open ?? []).map((o) => `${o.workspaceId}/${o.specDirName}`))
+    const current = base()
+    return {
+      ...current,
+      groups: current.groups.map((g) => ({
+        ...g,
+        specs: g.specs.map((r) => {
+          const key = `${g.workspaceId}/${r.specDirName}`
+          const tasks = tasksOf()[key]
+          return asked.has(key) && tasks ? { ...r, tasks } : r
+        })
+      }))
+    }
+  }
+}
+
+const five = (): TaskRow[] => [task('T001', 'done'), task('T002', 'done'), task('T003', 'done'), task('T004', 'in_progress'), task('T005', 'pending')]
+const OPEN_GIZMO = { open: [{ workspaceId: WS, specDirName: '0004-gizmo' }] }
+
+test('tasks: the first request goes without open, and opening a spec asks again with it; the leaves arrive with the spec still open and the selection untouched', async () => {
+  const tasks = withTasks.groups[0].specs[0].tasks as TaskRow[]
+  const { view, calls } = await start(serve(() => world(1, wsGroup([plainRow(0), plainRow(1)])), () => ({ [GIZMO]: tasks })))
+  assert.equal(calls.list, 1)
+  assert.equal(calls.inputs[0], undefined, 'mount sends no input: the first request is the one of today')
+  await view.selectItem(tree(view), GIZMO)
+  const selected = view.valueOf(tree(view))
+  assert.equal(selected, GIZMO, 'the row is selected (Orca keeps this, not the panel)')
+  await view.expand(tree(view), GIZMO)
+  assert.equal(calls.list, 2, 'one request for the toggle')
+  assert.deepEqual(calls.inputs[1], OPEN_GIZMO)
+  assert.ok(expandedProp(view).includes(GIZMO), 'the spec stays open after the answer')
+  const leaves = taskLeaves(view, GIZMO)
+  assert.deepEqual(leaves.map((l) => l.key), tasks.map((t) => `${GIZMO}/t:${t.id}`))
+  assert.deepEqual(leaves.map((l) => l.label), ['T001 — First step', 'T002 — Second step', 'T003 — Third step', 'T004 — Fourth step', 'T005 — Fifth step', 'T006 — Sixth step'])
+  assert.deepEqual(leaves.map((l) => l.description), ['done', 'done', 'in progress', 'blocked', 'pending', 'unknown'])
+  assert.deepEqual(leaves.map((l) => l.icon), ['check', 'check', 'play', 'error', 'more', 'info'])
+  assert.deepEqual(nodes(view).filter((n) => n.key.startsWith(`${GIZMO}/`) && !n.key.includes('/t:')).map((n) => n.label), ['spec.md', 'plan.md', 'tasks.md'])
+  assert.deepEqual(view.valueOf(tree(view)), selected, 'the selection did not move when the leaves arrived')
+  assert.equal(treeProps(view).selected, undefined, 'and the panel never drives it')
+  assert.equal(view.find({ text: /Loading/ }), null)
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.refusals, [])
+  await view.unmount()
+})
+
+test('tasks: closing a spec asks again without it, and with none open the request has no input at all', async () => {
+  const { view, calls, host } = await start(serve(() => world(1, wsGroup([plainRow(0), plainRow(1)])), () => ({ [GIZMO]: five(), [COG]: [] })))
+  await view.expand(tree(view), GIZMO)
+  await view.expand(tree(view), COG)
+  assert.deepEqual(calls.inputs[2], { open: [{ workspaceId: WS, specDirName: '0004-gizmo' }, { workspaceId: WS, specDirName: '0005-cog' }] }, 'in the order they were opened')
+  await view.collapse(tree(view), GIZMO)
+  assert.equal(calls.list, 4)
+  assert.deepEqual(calls.inputs[3], { open: [{ workspaceId: WS, specDirName: '0005-cog' }] })
+  assert.equal(taskLeaves(view, GIZMO).length, 0, 'a closed spec draws no tasks')
+  await view.collapse(tree(view), COG)
+  assert.equal(calls.list, 5)
+  assert.equal(calls.inputs[4], undefined, 'nothing open: no input, as before')
+  const sent = host.callsOf('plugin.request') as { name: string; input?: unknown }[]
+  assert.equal(sent[4].input, undefined)
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('tasks: folding or unfolding a worktree group sends no request, even with a spec open', async () => {
+  const { view, calls } = await start(serve(() => world(1, wsGroup([plainRow(0), plainRow(1)])), () => ({ [GIZMO]: five() })))
+  await view.expand(tree(view), GIZMO)
+  assert.equal(calls.list, 2)
+  await view.activateItem(tree(view), WS) // folds the group
+  assert.ok(!expandedProp(view).includes(WS))
+  await view.activateItem(tree(view), WS) // unfolds it
+  assert.ok(expandedProp(view).includes(WS))
+  await view.collapse(tree(view), WS)
+  await view.expand(tree(view), WS)
+  assert.equal(calls.list, 2, 'a group toggle never asks the worker')
+  assert.ok(expandedProp(view).includes(GIZMO), 'and the spec inside stays open')
+  await view.unmount()
+})
+
+test('tasks live: with a spec open a status change moves the leaf and the row counter, a new task lands at the end, and the spec never closes', async () => {
+  const state = { rev: 1, tasks: five(), hasTasks: true }
+  const row = () => plainRow(0, { tasksDone: state.tasks.filter((t) => t.status === 'done').length, tasksTotal: state.tasks.length, hasTasks: state.hasTasks })
+  const { view, calls } = await start(serve(() => world(state.rev, wsGroup([row(), plainRow(1)])), () => ({ [GIZMO]: state.tasks })))
+  await view.expand(tree(view), GIZMO)
+  assert.ok(nodeOf(view, GIZMO).description?.includes('3/5 tasks'))
+  assert.deepEqual(taskLeaves(view, GIZMO).slice(3).map((l) => [l.description, l.icon]), [['in progress', 'play'], ['pending', 'more']])
+  const asked = calls.list
+
+  state.tasks = state.tasks.map((t) => (t.id === 'T004' ? task('T004', 'done') : t))
+  state.rev = 2
+  await view.post('specs.changed', { rev: 2 })
+  assert.equal(calls.list, asked + 1)
+  assert.deepEqual(calls.inputs.at(-1), OPEN_GIZMO, 'a changed hint re-asks WITH open')
+  assert.deepEqual(taskLeaves(view, GIZMO).slice(3).map((l) => [l.description, l.icon]), [['done', 'check'], ['pending', 'more']])
+  assert.ok(nodeOf(view, GIZMO).description?.includes('4/5 tasks'), 'the counter moved with the leaf')
+  assert.ok(expandedProp(view).includes(GIZMO), 'no collapse')
+
+  state.tasks = [...state.tasks, task('T006', 'pending', 'Late addition')]
+  state.rev = 3
+  await view.post('specs.changed', { rev: 3 })
+  const leaves = taskLeaves(view, GIZMO)
+  assert.equal(leaves.length, 6)
+  assert.equal(leaves.at(-1)?.label, 'T006 — Late addition', 'the new task is at the end')
+  assert.ok(nodeOf(view, GIZMO).description?.includes('4/6 tasks'))
+  assert.ok(expandedProp(view).includes(GIZMO))
+
+  state.tasks = [] // tasks.md was deleted: the worker answers the row without it and `tasks: []`
+  state.hasTasks = false
+  state.rev = 4
+  await view.post('specs.changed', { rev: 4 })
+  assert.deepEqual(calls.inputs.at(-1), OPEN_GIZMO)
+  assert.equal(taskLeaves(view, GIZMO).length, 0, 'the leaves are gone')
+  assert.equal(nodes(view).find((n) => n.key === `${GIZMO}/tasks`), undefined, 'and so is the tasks.md leaf')
+  assert.ok(nodeOf(view, GIZMO), 'the spec is still listed')
+  assert.ok(!nodeOf(view, GIZMO).description?.includes('tasks'))
+  assert.ok(expandedProp(view).includes(GIZMO))
+  assert.deepEqual(view.errors, [])
+  assert.equal(view.find({ role: 'alert' }), null)
+  await view.unmount()
+})
+
+/** Two worktrees with the same spec dir and the same T001: only the worktree tells them apart. */
+const twins = (focus: 'ws-one' | 'ws-two' = 'ws-two'): SpecsListResponse =>
+  world(
+    1,
+    wsGroup([plainRow(0, { specDirName: '0007-twin', specId: '0007', title: 'Twin' })], { workspaceId: 'ws-one', name: 'one', current: focus === 'ws-one' }),
+    wsGroup([plainRow(0, { specDirName: '0007-twin', specId: '0007', title: 'Twin' })], { workspaceId: 'ws-two', name: 'two', current: focus === 'ws-two' })
+  )
+const TWIN_TASKS = { 'ws-one/0007-twin': [task('T001', 'done', 'Same id')], 'ws-two/0007-twin': [task('T001', 'pending', 'Same id')] }
+
+test('tasks: pressing a task opens the tasks.md of its own spec and worktree, even when two worktrees share the spec dir and the task id', async () => {
+  const { view, calls } = await start(serve(() => twins(), () => TWIN_TASKS))
+  await view.expand(tree(view), 'ws-one/0007-twin')
+  await view.expand(tree(view), 'ws-two/0007-twin')
+  assert.deepEqual(calls.inputs.at(-1), { open: [{ workspaceId: 'ws-one', specDirName: '0007-twin' }, { workspaceId: 'ws-two', specDirName: '0007-twin' }] })
+  assert.equal(nodeOf(view, 'ws-one/0007-twin/t:T001').description, 'done')
+  assert.equal(nodeOf(view, 'ws-two/0007-twin/t:T001').description, 'pending')
+  await view.activateItem(tree(view), 'ws-two/0007-twin/t:T001')
+  assert.deepEqual(calls.open, [{ workspaceId: 'ws-two', specDirName: '0007-twin', artifact: 'tasks' }])
+  await view.activateItem(tree(view), 'ws-one/0007-twin/t:T001')
+  assert.deepEqual(calls.open.at(-1), { workspaceId: 'ws-one', specDirName: '0007-twin', artifact: 'tasks' })
+  assert.equal(calls.open.length, 2)
+  assert.equal(view.find({ role: 'alert' }), null)
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('tasks: a task of a worktree that is not in focus opens through the same artifact.open, and nothing else is sent', async () => {
+  const { view, calls, host } = await start(serve(() => twins('ws-two'), () => TWIN_TASKS))
+  await view.expand(tree(view), 'ws-one/0007-twin') // ws-one is not the focused worktree
+  await view.activateItem(tree(view), 'ws-one/0007-twin/t:T001')
+  assert.deepEqual(calls.open, [{ workspaceId: 'ws-one', specDirName: '0007-twin', artifact: 'tasks' }])
+  const names = (host.callsOf('plugin.request') as { name: string }[]).map((c) => c.name)
+  assert.deepEqual(names, ['specs.list', 'specs.list', 'artifact.open'], 'the focus move is the worker, not a second request of the panel')
+  assert.equal(view.find({ role: 'alert' }), null)
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.refusals, [])
+  await view.unmount()
+})
+
+test('tasks: pressing a task whose tasks.md is gone shows the message, asks for the list again with open, and the leaves go', async () => {
+  const state = { tasks: five(), hasTasks: true, rev: 1 }
+  const row = () => plainRow(0, { hasTasks: state.hasTasks, tasksTotal: state.tasks.length })
+  const { view, calls } = await start(serve(() => world(state.rev, wsGroup([row(), plainRow(1)])), () => ({ [GIZMO]: state.tasks })), () => ({ opened: false, reason: 'missing' }))
+  await view.expand(tree(view), GIZMO)
+  assert.equal(taskLeaves(view, GIZMO).length, 5)
+  const asked = calls.list
+  state.tasks = [] // the file went away after the list
+  state.hasTasks = false
+  state.rev = 2
+  await view.activateItem(tree(view), `${GIZMO}/t:T002`)
+  assert.deepEqual(calls.open, [{ workspaceId: WS, specDirName: '0004-gizmo', artifact: 'tasks' }])
+  assert.ok(view.find({ text: 'That file no longer exists' }), 'the message of the 0037')
+  assert.equal(calls.list, asked + 1, 'and the list was asked for again')
+  assert.deepEqual(calls.inputs.at(-1), OPEN_GIZMO)
+  assert.equal(taskLeaves(view, GIZMO).length, 0)
+  assert.ok(view.find({ type: 'Tree' }), 'no lock-up')
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+/** One worktree with `count` specs, each with its three artifacts; the key of the n-th is `ws-main/NNNN-thing`. */
+const crowd = (count: number): SpecsListResponse => ({
+  ...list,
+  groups: [
+    {
+      ...list.groups[0],
+      specs: Array.from({ length: count }, (_, i) => {
+        const n = String(i + 1).padStart(4, '0')
+        return { ...list.groups[0].specs[0], specDirName: `${n}-thing`, specId: n, title: `Thing ${n}` }
+      })
+    }
+  ]
+})
+const crowdKey = (n: number) => `ws-main/${String(n).padStart(4, '0')}-thing`
+
+test('tasks: with more than 100 specs open the request names exactly 100, the first ones opened', async () => {
+  const { view, calls } = await start(crowd(120))
+  for (let n = 1; n <= 105; n++) await view.expand(tree(view), crowdKey(n))
+  assert.equal(calls.list, 106)
+  assert.ok(calls.inputs.slice(1).every((i) => (i?.open?.length ?? 0) <= 100), 'never more than 100')
+  const last = calls.inputs.at(-1)?.open ?? []
+  assert.equal(last.length, 100)
+  assert.deepEqual(last[0], { workspaceId: 'ws-main', specDirName: '0001-thing' })
+  assert.deepEqual(last[99], { workspaceId: 'ws-main', specDirName: '0100-thing' })
+  assert.equal(calls.inputs[100]?.open?.length, 100, 'the 100th spec still goes out whole')
+  assert.ok(expandedProp(view).includes(crowdKey(105)), 'the 105th is open on screen, only without tasks')
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('tasks: a spec that vanished from the list is dropped, and the next request has no input once none is left open', async () => {
+  let rev = 1
+  const { view, calls } = await start(() => ({ ...world(rev, wsGroup(rev === 1 ? [plainRow(0), plainRow(1)] : [plainRow(1)])) }))
+  await view.expand(tree(view), GIZMO)
+  rev = 2
+  await view.post('specs.changed', { rev: 2 })
+  assert.deepEqual(calls.inputs.at(-1), OPEN_GIZMO, 'it was still open when this was asked')
+  assert.ok(!expandedProp(view).includes(GIZMO))
+  rev = 3
+  await view.post('specs.changed', { rev: 3 })
+  assert.equal(calls.inputs.at(-1), undefined, 'the vanished key is not sent')
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('tasks: an old worker that ignores open answers rows without tasks, and the spec opens with only its artifacts, no error, no loading', async () => {
+  const { view, calls } = await start(() => world(1, wsGroup([plainRow(0), plainRow(1)])))
+  await view.expand(tree(view), GIZMO)
+  assert.deepEqual(calls.inputs[1], OPEN_GIZMO)
+  assert.deepEqual(nodes(view).filter((n) => n.key.startsWith(`${GIZMO}/`)).map((n) => n.key), [`${GIZMO}/spec`, `${GIZMO}/plan`, `${GIZMO}/tasks`])
+  assert.ok(expandedProp(view).includes(GIZMO))
+  assert.equal(view.find({ text: /Loading/ }), null)
+  assert.equal(view.find({ role: 'alert' }), null)
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('tasks: a burst of opens while a request is in flight makes one more request, which carries every spec open by then', async () => {
+  const held = gate<SpecsListResponse>()
+  let n = 0
+  const { view, calls } = await start(() => (++n === 2 ? held.promise : crowd(5)))
+  void view.expand(tree(view), crowdKey(1)) // request 2 is held, with the first spec
+  await new Promise((resolve) => setImmediate(resolve))
+  void view.expand(tree(view), crowdKey(2))
+  void view.expand(tree(view), crowdKey(3))
+  void view.expand(tree(view), crowdKey(4))
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(calls.list, 2, 'nothing else starts while one is in flight')
+  held.open(crowd(5))
+  await view.settled()
+  await view.settled()
+  assert.equal(calls.list, 3, 'one pending request runs after it')
+  assert.deepEqual(calls.inputs[1]?.open?.map((o) => o.specDirName), ['0001-thing'])
+  assert.deepEqual(calls.inputs[2]?.open?.map((o) => o.specDirName), ['0001-thing', '0002-thing', '0003-thing', '0004-thing'], 'asked when it starts, not when it was queued')
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('tasks: the heartbeat and a changed hint carry open too', async () => {
+  await withClock(async (clock) => {
+    const { view, calls } = await start(serve(() => world(1, wsGroup([plainRow(0), plainRow(1)])), () => ({ [GIZMO]: five() })))
+    await view.expand(tree(view), GIZMO)
+    assert.equal(calls.list, 2)
+    clock.tick(60_000)
+    await view.settled()
+    assert.equal(calls.list, 3, 'the heartbeat ran')
+    assert.deepEqual(calls.inputs[2], OPEN_GIZMO)
+    await view.post('specs.changed', { rev: 1 })
+    assert.equal(calls.list, 4)
+    assert.deepEqual(calls.inputs[3], OPEN_GIZMO)
+    assert.equal(taskLeaves(view, GIZMO).length, 5, 'the leaves survive both')
+    await view.unmount()
+  })
+})
+
+// ---------------------------------------------------------------------------------------------
+// T011 review: the press paths (Enter or double click on a spec), hostile snapshots, a late answer,
+// the cap, and a swap of open keys inside one tick.
+// ---------------------------------------------------------------------------------------------
+
+test('tasks: pressing a closed spec (Enter or double click) opens it AND asks for its tasks, which arrive', async () => {
+  const { view, calls } = await start(serve(() => world(1, wsGroup([plainRow(0), plainRow(1)])), () => ({ [GIZMO]: five() })))
+  await view.activateItem(tree(view), GIZMO)
+  assert.ok(expandedProp(view).includes(GIZMO), 'the press opened it')
+  assert.equal(calls.list, 2, 'one request for the press')
+  assert.deepEqual(calls.inputs[1], OPEN_GIZMO)
+  assert.equal(taskLeaves(view, GIZMO).length, 5, 'and the leaves are there')
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('tasks: pressing a spec already open, a group or an artifact sends no extra specs.list', async () => {
+  const { view, calls } = await start(serve(() => world(1, wsGroup([plainRow(0), plainRow(1)])), () => ({ [GIZMO]: five() })))
+  await view.expand(tree(view), GIZMO)
+  assert.equal(calls.list, 2)
+  await view.activateItem(tree(view), GIZMO) // open already: a press never closes
+  await view.activateItem(tree(view), WS) // folds the group
+  await view.activateItem(tree(view), WS) // unfolds it
+  await view.activateItem(tree(view), `${GIZMO}/plan`) // an artifact leaf: artifact.open only
+  await view.activateItem(tree(view), `${GIZMO}/t:T001`) // a task leaf: the same
+  assert.equal(calls.list, 2)
+  assert.equal(calls.open.length, 2)
+  assert.ok(expandedProp(view).includes(GIZMO))
+  await view.unmount()
+})
+
+test('tasks: a hostile snapshot on screen does not stop the next request, and the good list that follows recovers with the spec still open', async () => {
+  let hostile = false
+  let rev = 1
+  const server = serve(() => world(rev, wsGroup([plainRow(0), plainRow(1)])), () => ({ [GIZMO]: five() }))
+  // The hostile answer bypasses the fake worker (which would choke on a null group itself).
+  const { view, calls } = await start((input) => (hostile ? ({ ...world(2), groups: [null as never] }) : server(input)))
+  await view.expand(tree(view), GIZMO)
+  assert.equal(calls.list, 2)
+  hostile = true
+  rev = 2
+  await view.post('specs.changed', { rev: 2 })
+  assert.equal(calls.list, 3)
+  assert.deepEqual(calls.inputs[2], OPEN_GIZMO, 'it was asked while the good list was still on screen')
+  hostile = false
+  rev = 3
+  await view.post('specs.changed', { rev: 3 })
+  assert.equal(calls.list, 4, 'the request goes out although the list on screen cannot be read')
+  assert.equal(calls.inputs[3], undefined, 'and names nothing it cannot map to a spec')
+  assert.deepEqual(nodes(view).filter((n) => n.key.startsWith(`${WS}`)).length > 0, true, 'the good list is drawn again')
+  rev = 4
+  await view.post('specs.changed', { rev: 4 })
+  assert.deepEqual(calls.inputs[4], OPEN_GIZMO, 'the spec is still open for the person')
+  assert.equal(taskLeaves(view, GIZMO).length, 5)
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('tasks: an answer that arrives after the spec was closed draws no leaves, and the close queued one more request', async () => {
+  const held = gate<SpecsListResponse>()
+  const server = serve(() => world(1, wsGroup([plainRow(0), plainRow(1)])), () => ({ [GIZMO]: five() }))
+  let n = 0
+  const { view, calls } = await start((input) => (++n === 2 ? held.promise : server(input)))
+  void view.expand(tree(view), GIZMO) // request 2, with the spec, is held
+  await new Promise((resolve) => setImmediate(resolve))
+  void view.collapse(tree(view), GIZMO) // closed while it is in flight: queued, not started
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(calls.list, 2)
+  held.open(server(OPEN_GIZMO)) // the answer has tasks, for a spec that is no longer open
+  await view.settled()
+  await view.settled()
+  assert.equal(taskLeaves(view, GIZMO).length, 0, 'a closed spec draws no tasks, whatever the answer carried')
+  assert.ok(!expandedProp(view).includes(GIZMO))
+  assert.equal(calls.list, 3, 'the queued request ran')
+  assert.equal(calls.inputs[2], undefined, 'and it names no spec')
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('tasks: an open the cap refuses sends no request', async () => {
+  // 1899 specs + the group row fill the Tree exactly (as in the cap test above): one more open does not fit.
+  const { view, calls } = await start(crowd(1899))
+  await view.expand(tree(view), crowdKey(1898))
+  assert.ok(!expandedProp(view).includes(crowdKey(1898)))
+  assert.equal(calls.list, 1, 'only mount: the open was refused, the set of open specs did not change')
+  await view.unmount()
+})
+
+test('tasks: a key that leaves and another that enters in the same tick still ask again (equal length, different specs)', async () => {
+  // 1895 specs + the group row + 3 artifacts of one open spec fit; a second open spec at the front cuts the one at the end.
+  const { view, calls } = await start(crowd(1895))
+  await view.expand(tree(view), crowdKey(1895)) // the last one: fits alone
+  assert.deepEqual(calls.inputs.at(-1)?.open?.map((o) => o.specDirName), ['1895-thing'])
+  const asked = calls.list
+  await view.expand(tree(view), crowdKey(1)) // fits only by pushing the last one out
+  assert.ok(expandedProp(view).includes(crowdKey(1)))
+  assert.ok(!expandedProp(view).includes(crowdKey(1895)), 'the last one was dropped by the cap')
+  assert.equal(calls.list, asked + 1, 'one open, one close: the set changed, so it asked')
+  assert.deepEqual(calls.inputs.at(-1)?.open?.map((o) => o.specDirName), ['0001-thing'])
+  await view.unmount()
 })
