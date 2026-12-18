@@ -14,14 +14,14 @@ is dispatched and reviewed alone, as in `SKILL.md`.
 ## Review
 
 - The package covers BASE..HEAD of the whole batch (base = HEAD before dispatch).
-- The batch is ONE task-scoped review: the same two passes (conformance before
-  quality, stop if pass 1 has findings) and `### Why no issues` on APPROVED, with
+- The batch is ONE task-scoped review: the same two passes
+  (conformance before quality, stop if pass 1 has findings) and `### Why no issues` on APPROVED, with
   non-trivial measured on the diff BASE..HEAD of the batch.
 - The reviewer checks the diff file by file against the batch list. A listed file
   with no change in the diff is a finding `faltando`.
 - `faltando` (or any finding): the verdict is CHANGES_REQUESTED, logged with the
-  composite `task_id`. No `tasks done` for any task of the batch, the faltante
-  and the already-fine ones alike, so NOT closed until the re-review of the fix
+  composite `task_id`. The verdict closes nothing: no `tasks done` for any task of the batch,
+  the faltante and the already-fine ones alike, so NOT closed until the re-review of the fix
   approves. The fix follows `fix-loop.md` with the batch as one unit (same
   implementer in rounds 1-3; the re-review gets only the fix diff).
 
