@@ -3,6 +3,7 @@ import {
   CLIPPED_NOTICE,
   MAX_TREE_BYTES,
   MAX_TREE_ITEMS,
+  TASKS_CLIPPED_NOTICE,
   TRUNCATED_NOTICE,
   buildTree,
   viewState,
@@ -298,6 +299,28 @@ describe("viewState: tree and clipped", () => {
     if (state.kind !== "truncated") throw new Error(`expected truncated, got ${state.kind}`);
     expect(state.notices).to.deep.equal([TRUNCATED_NOTICE, CLIPPED_NOTICE]); // order is part of the contract
     expect(new Set(state.notices).size).to.equal(2);
+  });
+
+  it("hidden tasks add TASKS_CLIPPED_NOTICE last, for tree and for truncated; none hidden never does", () => {
+    const tasks = Array.from({ length: 5 }, (_, i) => ({ id: `T00${i + 1}`, title: "t", status: "pending" as const }));
+    const loaded = (truncated: boolean, tasksTotal: number) =>
+      snapshot([withSpecs({ specs: [row({ tasksTotal, tasks })] })], truncated);
+    const open = new Set(["ws-main/0002-widget"]);
+    const hidden = viewState(loaded(false, 9), undefined, open);
+    if (hidden.kind !== "tree") throw new Error("expected tree");
+    expect(hidden.tree.hiddenTasks).to.equal(4);
+    expect(hidden.notices).to.deep.equal([TASKS_CLIPPED_NOTICE]);
+    const cut = viewState(loaded(true, 9), undefined, open);
+    if (cut.kind !== "truncated") throw new Error("expected truncated");
+    expect(cut.notices).to.deep.equal([TRUNCATED_NOTICE, TASKS_CLIPPED_NOTICE]);
+    const one = viewState(loaded(false, 6), undefined, open); // a single hidden task is enough
+    if (one.kind !== "tree") throw new Error("expected tree");
+    expect(one.tree.hiddenTasks).to.equal(1);
+    expect(one.notices).to.deep.equal([TASKS_CLIPPED_NOTICE]);
+    const all = viewState(loaded(false, 5), undefined, open);
+    if (all.kind !== "tree") throw new Error("expected tree");
+    expect(all.tree.hiddenTasks).to.equal(0);
+    expect(all.notices).to.deep.equal([]);
   });
 
   it("truncated without clipping carries only the host warning", () => {

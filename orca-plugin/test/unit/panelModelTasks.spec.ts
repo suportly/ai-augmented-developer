@@ -2,7 +2,20 @@ import { expect } from "chai";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { MAX_TREE_BYTES, MAX_TREE_ITEMS, TASK_ICONS, buildActions, buildTree, type TreeNode, type TreeResult } from "../../src/panelModel";
+import {
+  CLIPPED_NOTICE,
+  MAX_TREE_BYTES,
+  MAX_TREE_ITEMS,
+  TASKS_CLIPPED_NOTICE,
+  TASK_ICONS,
+  TRUNCATED_NOTICE,
+  buildActions,
+  buildTree,
+  screenOf,
+  viewState,
+  type TreeNode,
+  type TreeResult,
+} from "../../src/panelModel";
 import * as fixtures from "../../src/panelFixtures";
 import type { SpecRow, SpecsListResponse, TaskRow, WorktreeGroup } from "../../src/protocol";
 
@@ -627,5 +640,135 @@ describe("panel model: taskCap (T008)", () => {
       }
     }
     expect(seen.sort()).to.deep.equal(Object.keys(frozen).sort());
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// T009: the panel says, in a fixed sentence, that some tasks are not shown (Story 4, criterion #4).
+// ---------------------------------------------------------------------------------------------
+
+describe("panel model: TASKS_CLIPPED_NOTICE (T009)", () => {
+  const SECRET = "sk-live-SECRET-9f3a";
+
+  /** 5 worktrees x 60 open specs x 40 tasks: tasks are cut, no spec is (see T008). */
+  function cutTasks(truncated = false, title = "Thing"): { s: SpecsListResponse; open: Set<string> } {
+    const groups = Array.from({ length: 5 }, (_, gi) =>
+      group({
+        workspaceId: `ws-${gi}`,
+        name: `demo-${gi}`,
+        specs: Array.from({ length: 60 }, (_, i) =>
+          specRow(i, { title: `${title} ${i}`, tasksTotal: 40, tasks: manyTasks(40, `${title} task`) }),
+        ),
+      }),
+    );
+    const s = { ...snap(groups), truncated };
+    return { s, open: openAll(s) };
+  }
+
+  /** The base cuts specs (3000 rows): stage 1 turns tasks off and `hiddenTasks` counts the open rows that carry the field. */
+  function cutSpecsAndTasks(truncated = false): { s: SpecsListResponse; open: Set<string> } {
+    const specs = Array.from({ length: 3000 }, (_, i) => specRow(i, i < 3 ? { tasksTotal: 9, tasks: manyTasks(9) } : {}));
+    const s = { ...snap([group({ specs })]), truncated };
+    return { s, open: new Set(specs.slice(0, 3).map((r) => `ws-main/${r.specDirName}`)) };
+  }
+
+  const alertTexts = (state: ReturnType<typeof viewState>) => screenOf(state).alerts.map((a) => a.text);
+
+  it("is one fixed sentence, with no digit, id, title or path", () => {
+    expect(TASKS_CLIPPED_NOTICE).to.equal("Some tasks are not shown");
+    expect(TASKS_CLIPPED_NOTICE).to.not.match(/\d|\/|`/);
+  });
+
+  it("hiddenTasks > 0 -> the tree is still there and carries the notice", () => {
+    const { s, open } = cutTasks();
+    const state = viewState(s, undefined, open);
+    if (state.kind !== "tree") throw new Error(`expected tree, got ${state.kind}`);
+    expect(state.tree.hiddenTasks).to.be.greaterThan(0);
+    expect(state.tree).to.deep.equal(buildTree(s, open));
+    expect(state.tree.items).to.have.length(5);
+    expect(state.notices).to.deep.equal([TASKS_CLIPPED_NOTICE]);
+  });
+
+  it("hiddenTasks 0 -> no notice, whether the rows carry tasks or not", () => {
+    const fit = snap([group({ specs: [row({ tasksTotal: 2, tasks: manyTasks(2) })] })]);
+    const none = snap([group({ specs: [row({ tasksTotal: 2 })] })]);
+    for (const s of [fit, none]) {
+      const state = viewState(s, undefined, new Set([SPEC_KEY]));
+      if (state.kind !== "tree") throw new Error("expected tree");
+      expect(state.tree.hiddenTasks).to.equal(0);
+      expect(state.notices).to.deep.equal([]);
+      expect(alertTexts(state)).to.deep.equal([]);
+    }
+  });
+
+  it("the host cut plus hidden tasks -> truncated carries [TRUNCATED, TASKS]", () => {
+    const { s, open } = cutTasks(true);
+    const state = viewState(s, undefined, open);
+    if (state.kind !== "truncated") throw new Error(`expected truncated, got ${state.kind}`);
+    expect(state.tree.hiddenTasks).to.be.greaterThan(0);
+    expect(state.notices).to.deep.equal([TRUNCATED_NOTICE, TASKS_CLIPPED_NOTICE]);
+  });
+
+  it("clipped specs plus hidden tasks (the base cut, tasks off) -> [CLIPPED, TASKS]", () => {
+    const { s, open } = cutSpecsAndTasks();
+    const state = viewState(s, undefined, open);
+    if (state.kind !== "tree") throw new Error(`expected tree, got ${state.kind}`);
+    expect(state.tree.clipped).to.equal(true);
+    expect(state.tree.hiddenTasks).to.equal(27);
+    expect(state.notices).to.deep.equal([CLIPPED_NOTICE, TASKS_CLIPPED_NOTICE]);
+  });
+
+  it("truncated, clipped specs AND hidden tasks -> [TRUNCATED, CLIPPED, TASKS], in that order, no repeats", () => {
+    const { s, open } = cutSpecsAndTasks(true);
+    const state = viewState(s, undefined, open);
+    if (state.kind !== "truncated") throw new Error(`expected truncated, got ${state.kind}`);
+    expect(state.notices).to.deep.equal([TRUNCATED_NOTICE, CLIPPED_NOTICE, TASKS_CLIPPED_NOTICE]);
+    expect(new Set(state.notices).size).to.equal(3);
+  });
+
+  it("calling viewState again neither duplicates the notice nor mutates the input", () => {
+    const { s, open } = cutTasks();
+    const before = JSON.stringify(s);
+    const first = viewState(s, undefined, open);
+    const second = viewState(s, undefined, open);
+    const third = viewState(s, undefined, open);
+    for (const state of [first, second, third]) {
+      if (state.kind !== "tree") throw new Error("expected tree");
+      expect(state.notices.filter((n) => n === TASKS_CLIPPED_NOTICE)).to.have.length(1);
+    }
+    expect(second).to.deep.equal(first);
+    expect(JSON.stringify(s)).to.equal(before);
+  });
+
+  it("screenOf shows it as a warning alert, for tree and for truncated, after the other notices", () => {
+    const tree = cutTasks();
+    expect(screenOf(viewState(tree.s, undefined, tree.open)).alerts).to.deep.equal([{ tone: "warning", text: TASKS_CLIPPED_NOTICE }]);
+    const cut = cutTasks(true);
+    expect(screenOf(viewState(cut.s, undefined, cut.open)).alerts).to.deep.equal([
+      { tone: "warning", text: TRUNCATED_NOTICE },
+      { tone: "warning", text: TASKS_CLIPPED_NOTICE },
+    ]);
+    const all = cutSpecsAndTasks(true);
+    expect(screenOf(viewState(all.s, undefined, all.open)).alerts.map((a) => a.text)).to.deep.equal([
+      TRUNCATED_NOTICE,
+      CLIPPED_NOTICE,
+      TASKS_CLIPPED_NOTICE,
+    ]);
+    // the open error keeps the list and its notice underneath
+    const failed = screenOf(viewState(tree.s, "missing", tree.open));
+    expect(failed.alerts.map((a) => a.tone)).to.deep.equal(["danger", "warning"]);
+    expect(failed.alerts[1].text).to.equal(TASKS_CLIPPED_NOTICE);
+  });
+
+  it("never echoes a title, id or path, even when the specs and tasks are hostile", () => {
+    const { s, open } = cutTasks(false, SECRET);
+    for (const g of s.groups) g.name = SECRET;
+    const state = viewState(s, undefined, open);
+    if (state.kind !== "tree") throw new Error("expected tree");
+    expect(state.tree.hiddenTasks).to.be.greaterThan(0);
+    expect(JSON.stringify(state.tree.items)).to.include(SECRET); // the secret is in the tree, where it belongs
+    expect(state.notices).to.deep.equal([TASKS_CLIPPED_NOTICE]);
+    for (const text of alertTexts(state)) expect(text).to.not.include(SECRET);
+    expect(JSON.stringify(screenOf(state).alerts)).to.not.include(SECRET);
   });
 });

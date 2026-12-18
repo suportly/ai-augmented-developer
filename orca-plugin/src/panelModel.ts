@@ -487,6 +487,8 @@ export const EMPTY_MESSAGE = "No specs found under `specs/`";
 export const REMOTE_MESSAGE = "Only local workspaces are read";
 export const TRUNCATED_NOTICE = "The list was cut to fit the response limit; some specs are not shown";
 export const CLIPPED_NOTICE = "The list is too long for the panel; some specs are not shown";
+/** Fixed, like the others: no id, title, path or count of the specs whose tasks were cut (Art. VI). */
+export const TASKS_CLIPPED_NOTICE = "Some tasks are not shown";
 export const UNAVAILABLE_MESSAGE = "The spec list could not be displayed";
 export const REMOTE_OTHERS_NOTICE = "Remote workspaces are not read";
 
@@ -553,10 +555,13 @@ function baseState(snapshot: SpecsListResponse, expanded: ReadonlySet<string> | 
       return { kind: "remote", message: REMOTE_MESSAGE };
     }
     const tree = buildTree(snapshot, expanded);
-    const notices = tree.clipped ? [CLIPPED_NOTICE] : [];
-    if (snapshot.truncated === true) {
-      return { kind: "truncated", tree, notices: [TRUNCATED_NOTICE, ...notices] };
-    }
+    // Order is part of the contract: the host cut, the panel cut specs, the panel cut tasks.
+    const notices = [
+      ...(snapshot.truncated === true ? [TRUNCATED_NOTICE] : []),
+      ...(tree.clipped ? [CLIPPED_NOTICE] : []),
+      ...(tree.hiddenTasks > 0 ? [TASKS_CLIPPED_NOTICE] : []),
+    ];
+    if (snapshot.truncated === true) return { kind: "truncated", tree, notices };
     if (groups.every((g) => g.specs.length === 0)) {
       return groups.some((g) => g.remote === true)
         ? { kind: "empty", message: EMPTY_MESSAGE, notices: [REMOTE_OTHERS_NOTICE] }
@@ -574,9 +579,9 @@ function baseState(snapshot: SpecsListResponse, expanded: ReadonlySet<string> | 
  * 1. `error`: the last open failed (`missing`, `host`, `invalid`, anything else is `unknown`); it
  *    carries the view underneath as `base`.
  * 2. `remote`: the worktree in focus is remote (shown instead of an empty list).
- * 3. `truncated`: the host cut the list (carries the tree that fits; also holds the `clipped` note).
+ * 3. `truncated`: the host cut the list (carries the tree that fits; also holds the `clipped` note and, last, `TASKS_CLIPPED_NOTICE`).
  * 4. `empty`: no group has a spec.
- * 5. `tree`, with the `clipped` note when `buildTree` cut specs.
+ * 5. `tree`, with the `clipped` note when `buildTree` cut specs and, last, `TASKS_CLIPPED_NOTICE` when `hiddenTasks > 0`.
  *
  * A snapshot that cannot be drawn is `error` / `unavailable` (or, when an open error is also
  * present, that open error without a `base`). `expanded` goes to `buildTree`.

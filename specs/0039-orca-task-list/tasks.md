@@ -149,7 +149,7 @@
 
 ### T009 — Aviso do painel quando tasks foram omitidas
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T008
 - **Files:**
   - modify: `orca-plugin/src/panelModel.ts` (`TASKS_CLIPPED_NOTICE`, fixo, sem conteúdo de spec; entra em `notices` quando `hiddenTasks > 0`)
