@@ -349,7 +349,7 @@
 
 ### T022 — Orçamento de instruções, validação e lint
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T018, T021, T020
 - **Files:**
   - modify: `docs/instruction-budget.json`
