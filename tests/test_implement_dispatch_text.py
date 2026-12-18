@@ -174,6 +174,7 @@ def test_skill_points_to_model_tiers_and_names_levels() -> None:
 
 
 # --- T009: correction loop in rounds (Story 2 scenarios 1-3, SC #7) ---
+REPO = pathlib.Path(__file__).resolve().parent.parent
 FIX_LOOP = (
     pathlib.Path(__file__).resolve().parent.parent
     / "skills" / "implement" / "references" / "fix-loop.md"
@@ -204,6 +205,18 @@ def test_fix_loop_re_review_gets_only_the_fix_diff() -> None:
     body = _fix_loop()
     assert "aiadev review-package" in body
     assert "only the diff of the fix commit" in body
+    assert "aiadev review-package --feature <slug> <base> <head>" in body
+    assert "base = HEAD before the fix round" in body
+    assert "head = the fix commit" in body
+
+
+def test_fix_loop_stays_at_capaz_and_fallback_is_rounds_1_to_3() -> None:
+    body = _fix_loop()
+    assert "already `capaz`, stay at `capaz`" in body
+    assert "In rounds 1-3, if the target cannot resume" in body
+    assert "In rounds 4-5 the tier still goes up" in body
+    tiers = (REPO / "skills/implement/references/model-tiers.md").read_text(encoding="utf-8")
+    assert "já estiver em `capaz`, permanece em `capaz`" in " ".join(tiers.split())
 
 
 def test_fix_loop_caps_at_5_and_escalates_without_round_6() -> None:
