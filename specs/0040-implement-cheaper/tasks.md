@@ -236,7 +236,7 @@
 
 ### T015 — Passo de varredura de conflitos antes da T001
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T014, T011
 - **Files:**
   - modify: `skills/implement/SKILL.md`
