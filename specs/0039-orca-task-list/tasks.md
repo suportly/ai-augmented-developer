@@ -118,7 +118,7 @@
 
 ### T007 — Nós de task: ícones, rótulo, descrição, chaves e alvo de clique
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T001
 - **Files:**
   - modify: `orca-plugin/src/panelModel.ts` (`TaskIcon`, tabela `pending`→`more`, `in_progress`→`play`, `blocked`→`error`, `done`→`check`, `unknown`→`info`; folha por task depois dos artefatos; chave `<chave da spec>/t:<id escapado>` com `distinct`; descrição = estado em texto; rótulo `id — título` ≤ 256 unidades, só o id se o título for vazio; `buildActions` leva a folha ao alvo `artifact: "tasks"` da spec)

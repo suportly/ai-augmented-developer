@@ -6,24 +6,39 @@ import type {
   ArtifactOpenResponse,
   SpecRow,
   SpecsListResponse,
+  TaskRow,
   WorktreeGroup,
 } from "./protocol";
+import type { TaskStatus } from "./vendor/parser/types";
 
 /**
  * Tree node, structurally the same as Orca's `TreeItem` (`key`, `label`, `description?`, `icon?`,
  * `disabled?`, `hasChildren?`, `children?`). It carries no extra fields: Orca's Tree takes plain
- * items, so what a press means lives in `buildActions`, keyed by `key`. `icon` is left out on
- * purpose (Orca types it as the `IconName` literal union; nothing here uses it).
+ * items, so what a press means lives in `buildActions`, keyed by `key`. `icon` is only set on a task
+ * leaf, and only to a `TaskIcon`: a subset of Orca's `IconName` literal union.
  * `scripts/orca-types.check.ts` assigns `buildTree(...).items` to `readonly TreeItem[]`.
  */
 export interface TreeNode {
   key: string;
   label: string;
   description?: string;
+  icon?: TaskIcon;
   disabled?: boolean;
   hasChildren?: boolean;
   children?: readonly TreeNode[];
 }
+
+/** The Orca icons a task leaf can wear (each one is a member of Orca's `IconName`). */
+export type TaskIcon = "more" | "play" | "error" | "check" | "info";
+
+/** One icon per task status, five distinct ones: the icon is the main signal in a 258 px panel. */
+export const TASK_ICONS: Record<TaskStatus, TaskIcon> = {
+  pending: "more",
+  in_progress: "play",
+  blocked: "error",
+  done: "check",
+  unknown: "info",
+};
 
 /** What a node stands for, with the raw (unescaped) ids the worker expects. */
 export type NodeTarget =
@@ -211,9 +226,29 @@ function treeBytes(built: Built): number {
   return utf8Length(JSON.stringify(built.items)) + utf8Length(JSON.stringify(expanded));
 }
 
-/** Items a spec costs against the budget: itself, plus its artifacts when expanded. */
+/** A task as the worker sent it, once known to be drawable (non-empty string id, string title); anything else is skipped. */
+function drawableTasks(row: SpecRow): TaskRow[] {
+  const { tasks } = row;
+  if (!Array.isArray(tasks)) return [];
+  return tasks.filter(
+    (t): t is TaskRow => typeof t === "object" && t !== null && typeof t.id === "string" && t.id !== "" && typeof t.title === "string",
+  );
+}
+
+/** A status the worker sent, or `unknown` for anything that is not one of ours (never throws). */
+function statusOf(task: TaskRow): TaskStatus {
+  const raw: unknown = task.status;
+  return typeof raw === "string" && Object.prototype.hasOwnProperty.call(TASK_ICONS, raw) ? (raw as TaskStatus) : "unknown";
+}
+
+function taskLabel(task: TaskRow): string {
+  const title = task.title.trim();
+  return clampLabel(title ? `${task.id} — ${title}` : task.id);
+}
+
+/** Items a spec costs against the budget: itself, plus its artifacts and task leaves when expanded. */
 function specCost(row: SpecRow, expanded: boolean): number {
-  return expanded ? 1 + ARTIFACTS.filter((a) => a.present(row)).length : 1;
+  return expanded ? 1 + ARTIFACTS.filter((a) => a.present(row)).length + drawableTasks(row).length : 1;
 }
 
 /**
@@ -267,7 +302,7 @@ function build(
       const spec: TreeNode = { key: specKey, label: specLabel(row), description: specDescription(row) };
       if (showOpen) {
         open.add(specKey);
-        spec.children = ARTIFACTS.filter((a) => a.present(row)).map((a) => {
+        const leaves: TreeNode[] = ARTIFACTS.filter((a) => a.present(row)).map((a) => {
           const node: TreeNode = { key: `${specKey}/${a.artifact}`, label: a.file };
           onNode(node, {
             kind: "artifact",
@@ -277,6 +312,21 @@ function build(
           });
           return node;
         });
+        const tasks = drawableTasks(row);
+        const taskKeys = distinct(tasks.map((t) => `t:${part(t.id)}`));
+        tasks.forEach((t, ti) => {
+          const status = statusOf(t);
+          const node: TreeNode = {
+            key: `${specKey}/${taskKeys[ti]}`,
+            label: taskLabel(t),
+            description: status.replace(/_/g, " "),
+            icon: TASK_ICONS[status],
+          };
+          // A task opens the `tasks.md` of its own spec (and worktree): no line, no new target kind.
+          onNode(node, { kind: "artifact", workspaceId: group.workspaceId, specDirName: row.specDirName, artifact: "tasks" });
+          leaves.push(node);
+        });
+        spec.children = leaves;
       } else {
         spec.hasChildren = true; // lazy: Orca asks for the children when the row opens
       }
