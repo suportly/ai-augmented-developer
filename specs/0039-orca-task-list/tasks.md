@@ -85,7 +85,7 @@
 
 ### T005 — Handler de `specs.list` lê `open` e o log não vê conteúdo
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T004
 - **Files:**
   - modify: `orca-plugin/src/worker.ts` (o handler passa o input a `service.list`; nenhum campo novo no log)
