@@ -22,8 +22,8 @@ is dispatched and reviewed alone, as in `SKILL.md`.
 - `faltando` (or any finding): the verdict is CHANGES_REQUESTED, logged with the
   composite `task_id`. The verdict closes nothing: no `tasks done` for any task of the batch,
   the faltante and the already-fine ones alike, so NOT closed until the re-review of the fix
-  approves. The fix follows `fix-loop.md` with the batch as one unit (same
-  implementer in rounds 1-3; the re-review gets only the fix diff).
+  approves. The fix follows `fix-loop.md` with the batch as one unit
+  (same implementer in rounds 1-3; the re-review gets only the fix diff).
 
 ## Close
 
