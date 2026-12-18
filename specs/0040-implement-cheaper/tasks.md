@@ -267,7 +267,7 @@
 
 ### T017 — Regras de lote no preflight
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T016, T014
 - **Files:**
   - modify: `src/aiadev/preflight.py`
