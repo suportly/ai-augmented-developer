@@ -144,3 +144,30 @@ def test_rule_non_resolving_targets_and_agent_model_param() -> None:
         assert target in rule
     assert "recomendação" in rule
     assert "`model`" in rule
+
+
+# --- T007: every dispatch names a tier (Story 3 scenario 5, SC #9) ---
+def _dispatch_blocks() -> list[str]:
+    import re
+
+    text = SKILL.read_text(encoding="utf-8")
+    out = []
+    for heading in ("## Implementer prompt", "## Reviewer prompt"):
+        start = text.index(heading)
+        section = text[start: text.index("\n## ", start + 5)]
+        out += re.findall(r"```markdown\n(.*?)```", section, re.S)
+    return out
+
+
+def test_every_dispatch_prompt_names_a_tier() -> None:
+    blocks = _dispatch_blocks()
+    assert len(blocks) == 2
+    for block in blocks:
+        assert "Level: <barato|intermediário|capaz>" in block
+
+
+def test_skill_points_to_model_tiers_and_names_levels() -> None:
+    text = SKILL.read_text(encoding="utf-8")
+    assert "references/model-tiers.md" in text
+    for level in ("barato", "intermediário", "capaz"):
+        assert level in text

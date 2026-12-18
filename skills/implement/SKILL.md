@@ -41,6 +41,7 @@ The **orchestrator** (you), not the implementer, owns every step that reads or m
 2. **Skip if `done`** (resume guard). `in_progress` counts as `pending` (crashed run): re-dispatch.
 3. **Task context.** When `task_context: true` in `preset.yaml` or `--task-context`, read `references/task-context.md` and follow it; otherwise skip this step.
 4. **Dispatch the `implementer` agent** with the prompt below, `description` `implement: <TID> <title>` (reviewer: `review: <TID> <title>`). Hand-craft the context, no history.
+   Every dispatch (implementer, reviewer, later the branch review) names a level `barato|intermediário|capaz`, chosen with `references/model-tiers.md`; Claude Code: pass the resolved model as `model` of `Agent`; other targets: the level is only a recommendation in the text.
 5. **Act on the return status** (below).
 6. **Prose tier: no reviewer.** If every file of the task is prose markdown under `docs/` or root docs (README, CHANGELOG, CONTRIBUTING), run `npx markdownlint-cli2 <files>` (plus `python3 scripts/validate_skills.py` if it exists), record the result in the commit message and do not dispatch a reviewer. Not prose: `docs/instruction-budget.json`, `docs/pipeline-path.yaml`, anything under `skills/`, `agents/`, `rules/`, `templates/`, `commands/`, `src/`, `tests/`.
    Otherwise, after `DONE`, build the package: `aiadev review-package --feature <slug> <base> <head>` (base = HEAD before dispatch, head = HEAD after the implementer's commit; prints `PATH<TAB>BYTES`), then dispatch the single reviewer (prompt below) with that path.
@@ -65,6 +66,8 @@ Plan context:
 
 Files to create or modify:
 <exact file list, no wildcards>
+
+Level: <barato|intermediário|capaz>
 ```
 
 The agent carries the test-first flow and the status list; the prompt carries only what changes per task.
@@ -95,6 +98,8 @@ If pass 1 has findings: STOP. Return CHANGES_REQUESTED with only those
 findings and skip quality.
 
 First line: APPROVED or CHANGES_REQUESTED, then file:line fixes.
+
+Level: <barato|intermediário|capaz>
 ```
 
 Correction loop: after 5 fix → re-review iterations on one task, stop and escalate to the user. Commit messages carry the task id.
