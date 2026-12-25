@@ -53,7 +53,7 @@ The **orchestrator** (you), not the implementer, owns every step that reads or m
 8. Not green: fix and re-dispatch; the row stays `pending` until step 7 lands.
 9. `tasks.md` has `Batch` on ≥2 tasks: read `references/batching.md`.
 
-After the last clean review, `aiadev review-package --feature <slug> --clean` deletes packages and reports. Then hand off to `analyze` and then `requesting-code-review` (owns the branch review).
+After the last clean review, hand off to `analyze` and then `requesting-code-review` (owns the branch review). Do not run `--clean` here: the branch reviewer still triages `minors.md`.
 
 ## Implementer prompt
 

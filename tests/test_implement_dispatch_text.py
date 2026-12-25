@@ -51,10 +51,16 @@ def test_reviewer_prompt_passes_only_paths() -> None:
     assert "file:line" in section
 
 
-def test_orchestrator_builds_package_and_cleans_up() -> None:
+def test_orchestrator_builds_package() -> None:
     text = SKILL.read_text(encoding="utf-8")
     assert "aiadev review-package --feature <slug> <base> <head>" in text
-    assert "aiadev review-package --feature <slug> --clean" in text
+
+
+def test_implement_does_not_clean_before_branch_review() -> None:
+    # --clean removes minors.md, which the branch reviewer still has to triage.
+    text = SKILL.read_text(encoding="utf-8")
+    assert "aiadev review-package --feature <slug> --clean" not in text
+    assert "Do not run `--clean` here" in text
 
 
 def test_code_reviewer_agent_takes_paths_not_embedded() -> None:
@@ -432,7 +438,7 @@ def test_credits_names_superpowers_commit_and_five_mechanisms() -> None:
 
 def test_changelog_unreleased_records_0040_changes() -> None:
     body = _unreleased()
-    for term in ("review-package", "tasks scan", "Batch", "522986d", "13910", "+1270", "11 of the existing specs"):
+    for term in ("review-package", "tasks scan", "Batch", "522986d", "13907", "+1267", "11 of the existing specs"):
         assert term in body
     assert "`aiadev tasks done` now commits only the status" in body
     assert "No cost reduction is claimed" in body
