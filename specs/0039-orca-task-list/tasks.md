@@ -288,7 +288,7 @@
   - modify: `orca-plugin/test/unit/docs.spec.ts` (exige cada um desses limites no README)
   - modify: `specs/0039-orca-task-list/plan.md` (a nota do ADR-2 ganha o A/B contra `main`; `Plan version` sobe para 2)
   - test: `orca-plugin/test/unit/docs.spec.ts`
-- **Spec scenarios:** Open risks da spec (corte esconde o estado ativo; teto de specs com tasks)
+- **Spec scenarios:** Success criterion #4; Success criterion #6
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason: `docs.spec.ts` exige as quatro frases de limite no README e falha porque o README não as tem.
   - [ ] Minimum implementation makes the test pass: README com os quatro limites, sem promessa de latência; suíte inteira verde.
