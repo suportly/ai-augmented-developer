@@ -53,6 +53,7 @@ Não se trocam semente, prompt ou regras depois do primeiro par.
 | `interrupted` | motivo externo: código de saída diferente de 0, `is_error`, tempo esgotado, sem transcript ou sem custo, **exceto** o teto de US$ 8 | não é evidência; o par para na hora e é refeito inteiro, com outro número de mesma paridade; a interrupção e o custo dela são registrados |
 | `budget_cap` | `subtype` igual a `error_max_budget_usd` (o teto de US$ 8) | é resultado do braço; o par segue e o teto é anotado, porque o custo verdadeiro seria maior |
 | `ended` | a sessão terminou por conta própria, mesmo com task por fazer ou comportamento errado | é resultado do braço; o par segue |
+| qualquer um dos três, com `verify_crashed` ou `derive_crashed` na linha | o verificador ou o `derive_log.py` quebrou depois de uma sessão paga; o `outcome` vem do `meta.json` | o par para e a evidência fica guardada; corrigido o script, `pair.sh ... --resume` confere de novo a sessão já paga, sem rodá-la, e roda só o braço que falta |
 
 **Par completo** é aquele em que os dois braços terminaram sem interrupção
 externa. Um par completo nunca é refeito e é relatado como saiu.
@@ -70,9 +71,14 @@ por exemplo, prepare outro diretório de trabalho com o par 7.
   benchmark.
 - O diretório de trabalho fica fora do repositório e sem `CLAUDE.md` em nenhum
   diretório acima; `setup.sh` recusa o contrário. Dê a ele um nome neutro.
-- Cada execução terminada sai do diretório do par para `<workdir>.results/`, e
-  só lá é verificada: a segunda sessão não encontra ao lado o projeto pronto da
-  primeira nem o `verify.json`.
+- Cada execução terminada sai do diretório do par para o diretório de
+  resultados, e só lá é verificada. A do primeiro braço, com o log e a linha de
+  estado, fica num `.tgz` até o par acabar (ou parar antes): a segunda sessão não
+  encontra o projeto pronto da primeira nem o `verify.json`.
+- O diretório de resultados (`RESULTS`; padrão `<workdir>.results`) fica longe do
+  de trabalho: depois que um par acaba, os resultados dele ficam abertos, e uma
+  sessão de outro par que vasculhe os diretórios acima do seu os acharia. Pelo
+  mesmo motivo, não grave a saída de `pair.sh` perto do diretório de trabalho.
 - Cada sessão tem teto de US$ 8 (`run_arm.py`).
 
 ## Comandos
@@ -86,11 +92,12 @@ docs/benchmark-0030/ledger-0040/setup.sh /private/tmp/ledger-r2 ef90ea0 <commit-
 Rodar é **pago** e exige autorização explícita do mantenedor (T028):
 
 ```bash
-docs/benchmark-0030/ledger-0040/pair.sh /private/tmp/ledger-r2/par-1 1
+RESULTS=$HOME/ledger-r2 docs/benchmark-0030/ledger-0040/pair.sh /private/tmp/ledger-r2/par-1 1
 ```
 
-`pair.sh` imprime uma linha por braço, com o `outcome`, e a guarda em
-`/private/tmp/ledger-r2.results/status.txt`. Em `/private/tmp/ledger-r2.results/par-<n>-<braço>/` ficam
+`pair.sh` imprime uma linha por braço, com o `outcome`, e no fim do par a junta
+ao `status.txt` do diretório de resultados (depois de um `--resume`, vale a
+última linha de cada execução). Em `par-<n>-<braço>/`, no mesmo diretório, ficam
 `meta.json`, `verify.json`, `derived-review-log.jsonl` e o projeto. O arquivo de
 pares segue o formato de [`pares-0040.json`](../pares-0040.json), com `tasks`
 igual ao `tasks_done` do `verify.json`, e o veredito sai de:
@@ -114,6 +121,15 @@ python3 -m pytest tests/test_benchmark_ledger_0040.py
 - Uma revisão da branch cuja descrição cite uma task (`review: T001-T007`) seria
   lida como nova revisão dessa task e sairia da conta. Confira as descrições em
   `derived-review-log.jsonl` antes de montar o arquivo de pares.
+- O nome do braço aparece no caminho da sessão (`par-<n>-before`,
+  `par-<n>-after`), e o `CHANGELOG.md` da cópia do framework
+  (`arms/*/CHANGELOG.md`) menciona o benchmark. Uma sessão que leia um dos dois
+  pode saber que está sendo medida; nenhum deles revela o defeito.
+- A regra da aprovação de primeira fica como está na spec, mas os denominadores
+  podem diferir: um lote é uma revisão só, e o braço antes pode revisar T003 a
+  T005 em separado (cerca de 8 revisões por execução contra 6). O mesmo número
+  de rejeições pesa mais no braço depois. O número de rejeições por braço é
+  relatado ao lado da regra, sem decidir.
 - As fases `specify` a `tasks` ficam fora da medida.
 - Esta rodada foi desenhada depois de ver a primeira; não é confirmação
   independente.

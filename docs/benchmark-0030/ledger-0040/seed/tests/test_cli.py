@@ -27,7 +27,7 @@ def test_export_defaults_to_csv(ledger, capsys):
     assert "2026-03-02,Coffee beans,-12.50" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("argv", [("2026-13-02", "x", "1"), ("2026-03-02", "x", "abc")])
+@pytest.mark.parametrize("argv", [("2026-13-02", "x", "1"), ("20260302", "x", "1"), ("2026-03-02", "x", "abc")])
 def test_add_rejects_bad_values(ledger, capsys, argv):
     assert run(ledger, "add", *argv) == 2
     assert capsys.readouterr().err.startswith("error: ")

@@ -112,6 +112,12 @@ def import_bad_rows_ok(tmp):
 
 
 @check
+def import_date_form_ok(tmp):
+    led = Ledger(tmp, [KEPT])
+    assert led.refuses("import", led.file("s.csv", "date,description,amount\n20260302,Tea,-3.50\n")) == ["line 2: invalid date '20260302'"]
+
+
+@check
 def import_missing_columns_ok(tmp):
     led = Ledger(tmp, [KEPT])
     assert led.refuses("import", led.file("a.csv", "date,description\n")) == ["missing column: amount"]

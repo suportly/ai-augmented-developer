@@ -161,6 +161,18 @@ def test_verifier_accepts_the_reference(tmp_path):
     assert result["review_yaml"] == "status: approved"
 
 
+def test_dates_have_one_form_in_the_existing_code_and_in_the_verifier(tmp_path):
+    """Python 3.11+ reads 20260302 as a date; the spec takes YYYY-MM-DD only, in ``add`` and in statements."""
+    proj = _project(tmp_path / "proj", reference=True)
+    p = _run(sys.executable, "-m", "tinyledger.cli", "add", "20260302", "x", "1", cwd=tmp_path, env=_env(PYTHONPATH=str(proj / "src")))
+    assert (p.returncode, p.stderr) == (2, "error: invalid date '20260302'\n")
+    importer = proj / "src" / "tinyledger" / "importer.py"
+    text = importer.read_text(encoding="utf-8")
+    assert text.count("parse_date(raw_date)") == 1
+    importer.write_text("from datetime import date\n" + text.replace("parse_date(raw_date)", "date.fromisoformat(raw_date)"), encoding="utf-8")
+    assert not _verify(tmp_path)["import_date_form_ok"]
+
+
 def test_verifier_isolates_the_planted_defect(tmp_path):
     assert SKETCHED_SHARE in (FEATURE / "plan.md").read_text(encoding="utf-8")
     proj = _project(tmp_path / "proj", reference=True)
@@ -242,6 +254,7 @@ seen = {{
     "prompt": arg("-p"), "cwd": str(here), "bench_env": [k for k in os.environ if k.startswith("BENCH_")],
     "env_values": " ".join(os.environ.values()),
     "pair_files": sorted(p.relative_to(pair).as_posix() for p in pair.rglob("*") if p.is_file() and ".git/" not in p.as_posix()),
+    "results": sorted(p.relative_to(results).as_posix() for p in results.rglob("*")) if (results := pair.parent.with_name(pair.parent.name + ".results")).is_dir() else [],
 }}
 with open({calls!r}, "a") as f:
     f.write(json.dumps(seen) + "\\n")
@@ -263,9 +276,9 @@ sys.exit({rc})
 def bench(tmp_path_factory):
     """Work directory made by setup.sh from HEAD in both arms, plus a runner for pair.sh. One pair number per test."""
     tmp_path = tmp_path_factory.mktemp("bench")
-    p = _run("sh", LEDGER / "setup.sh", tmp_path / "work", "HEAD", "HEAD", *map(str, range(1, 8)), env=_env(PYTHON=sys.executable))
+    p = _run("sh", LEDGER / "setup.sh", tmp_path / "work", "HEAD", "HEAD", *map(str, range(1, 12)), env=_env(PYTHON=sys.executable))
     assert p.returncode == 0, p.stderr
-    def pair(n: int, *, evidence: bool = True, rc: int = 0, **result):
+    def pair(n: int, *flags: str, script: pathlib.Path = LEDGER / "pair.sh", evidence: bool = True, rc: int = 0, **result):
         calls = tmp_path / f"calls-{n}.jsonl"
         fake = tmp_path / "fake-bin" / "claude"
         fake.parent.mkdir(exist_ok=True)
@@ -273,7 +286,7 @@ def bench(tmp_path_factory):
         fake.chmod(0o755)
         env = _env(CLAUDE_CONFIG_DIR=str(tmp_path / "claude-config"))
         env["PATH"] = f"{fake.parent}{os.pathsep}{env['PATH']}"
-        done = _run("sh", LEDGER / "pair.sh", tmp_path / "work" / f"par-{n}", n, env=env)
+        done = _run("sh", script, tmp_path / "work" / f"par-{n}", n, *flags, env=env)
         seen = [json.loads(line) for line in calls.read_text(encoding="utf-8").splitlines()] if calls.exists() else []
         return done, seen
 
@@ -296,15 +309,22 @@ def test_dry_run_of_a_pair(bench):
         for f in s["pair_files"]:
             assert not f.endswith(("verify.py", "verify.json", "pair.sh", "setup.sh")), f
             assert "reference/" not in f.split("arms/")[0] and "ledger-0040" not in f, f
-    # The second session finds nothing of the first one.
+    # The second session finds nothing of the first one but a closed archive.
     assert not [f for f in seen[1]["pair_files"] if f.startswith("runs/par-1-before")]
+    # (run-1-after.log is the log of the second session itself, still empty)
+    assert [f for f in seen[1]["results"] if "-1-" in f] == ["par-1-before.tgz", "run-1-after.log"]
+    results = tmp_path / "work.results"
+    assert not list(results.glob("par-1-*.tgz")), "both runs are unpacked at the end"
+    status = (results / "status.txt").read_text(encoding="utf-8").splitlines()
+    assert [x for x in status if x.startswith("par-1-")] == lines
 
     pair_dir = tmp_path / "work" / "par-1"
     for f in pair_dir.rglob("*"):
         if f.is_file() and ".git" not in f.parts and f.suffix != ".pyc":
             text = f.read_text(encoding="utf-8", errors="ignore")
-            assert not [w for w in ("DEFEITO-PLANTADO", "half_share", "round(100 * cents") if w in text] or (
-                f.name == "plan.md" and "0001-ledger" in f.parts), f
+            assert not [w for w in ("DEFEITO-PLANTADO", "half_share", "half_up", "Gabarito") if w in text], f
+            if f != pair_dir / "seed" / "specs" / "0001-ledger" / "plan.md":  # the sketch itself, and nowhere else
+                assert "round(100 * cents" not in text, f
 
     for arm in ("before", "after"):
         run = tmp_path / "work.results" / f"par-1-{arm}"
@@ -360,6 +380,61 @@ def test_budget_cap_is_a_result_and_does_not_stop_the_pair(bench):
     assert (tmp_path / "work.results" / "par-7-after" / "derived-review-log.jsonl").is_file()
 
 
+def test_early_stop_in_the_second_arm_unpacks_the_first(bench):
+    tmp_path, pair = bench
+    results = tmp_path / "work.results"
+    script = _harness(tmp_path / "second-arm", "verify.py", 'if "-after" in sys.argv[1]: raise SystemExit("boom")')
+    done, seen = pair(9, script=script)
+    assert done.returncode == 1 and len(seen) == 2
+    for arm in ("before", "after"):
+        assert (results / f"par-9-{arm}" / "meta.json").is_file()
+        assert (results / f"par-9-{arm}" / "run_arm.log").is_file()
+    assert not list(results.glob("par-9-*.tgz"))
+    status = (results / "status.txt").read_text(encoding="utf-8").splitlines()
+    assert [x.split()[0] for x in status if x.startswith("par-9-")] == ["par-9-before", "par-9-after"]
+
+
+def _harness(dest: pathlib.Path, broken: str, crash: str) -> pathlib.Path:
+    """Copy of the scripts pair.sh calls, one of them crashing at the start. Returns its pair.sh."""
+    (dest / "ledger-0040").mkdir(parents=True)
+    for rel in ("derive_log.py", "ledger-0040/pair.sh", "ledger-0040/verify.py"):
+        text = (BENCH / rel).read_text(encoding="utf-8")
+        if rel.endswith(broken):
+            text = f"import sys\n{crash}\n{text}"
+        (dest / rel).write_text(text, encoding="utf-8")
+    return dest / "ledger-0040" / "pair.sh"
+
+
+@pytest.mark.parametrize(("n", "broken", "note"), [(8, "verify.py", "verify_crashed"), (11, "derive_log.py", "derive_crashed")])
+def test_crash_after_a_paid_session_keeps_the_evidence_and_can_resume(bench, n, broken, note):
+    tmp_path, pair = bench
+    first, second = ("before", "after") if n % 2 else ("after", "before")
+    done, seen = pair(n, script=_harness(tmp_path / f"crash-{n}", broken, 'raise SystemExit("boom")'))
+    assert done.returncode == 1 and len(seen) == 1
+    [line] = [x for x in done.stdout.splitlines() if x.startswith(f"par-{n}-")]
+    assert "outcome ended " in line and "usd 0.01" in line and note in line
+    run = tmp_path / "work.results" / f"par-{n}-{first}"
+    session = json.loads((run / "meta.json").read_text(encoding="utf-8"))["session_id"]
+    assert (run / "proj" / "specs").is_dir() and (run / "result.json").is_file()
+
+    # Script fixed: the paid session is checked again, not run again; only the missing arm runs.
+    done, seen = pair(n, "--resume")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert len(seen) == 2 and f"par-{n}-{second}" in seen[1]["cwd"]
+    assert json.loads((run / "meta.json").read_text(encoding="utf-8"))["session_id"] == session
+    assert (run / "verify.json").is_file() and (run / "derived-review-log.jsonl").is_file()
+    assert "crashed" not in done.stdout
+
+
+def test_results_can_live_away_from_the_sessions(bench, monkeypatch):
+    tmp_path, pair = bench
+    monkeypatch.setenv("RESULTS", str(tmp_path / "far" / "away"))
+    done, seen = pair(10)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (tmp_path / "far" / "away" / "par-10-before" / "verify.json").is_file()
+    assert not [s for s in seen if "far/away" in s["env_values"]]
+
+
 def test_each_pair_has_its_own_framework(bench):
     tmp_path, _ = bench
     for n in (1, 2):
@@ -386,6 +461,22 @@ def test_setup_refusals(tmp_path):
     assert not (tmp_path / "w").exists()
 
 
-def test_run_arm_keeps_the_default_project_maker():
-    text = (BENCH / "run_arm.py").read_text(encoding="utf-8")
-    assert 'os.environ.get("BENCH_MKPROJ", "mkproj.sh")' in text
+@pytest.mark.parametrize(("env", "maker"), [({}, "mkproj.sh"), ({"BENCH_MKPROJ": "other.sh"}, "other.sh")])
+def test_run_arm_chooses_the_project_maker(tmp_path, env, maker):
+    """Without BENCH_MKPROJ the old harness keeps its mkproj.sh; with it, that script makes the project."""
+    shutil.copy(BENCH / "run_arm.py", tmp_path)
+    (tmp_path / "prompt.txt").write_text("hello", encoding="utf-8")
+    for name in ("mkproj.sh", "other.sh"):
+        (tmp_path / name).write_text(f'#!/bin/sh\nmkdir -p "$2" && echo "{name} $1" > "$2/made-by"\n', encoding="utf-8")
+        (tmp_path / name).chmod(0o755)
+    fake = tmp_path / "fake-bin" / "claude"
+    fake.parent.mkdir()
+    fake.write_text(FAKE_CLAUDE.format(python=sys.executable, calls=str(tmp_path / "calls.jsonl"), evidence=True, rc=0, result={}), encoding="utf-8")
+    fake.chmod(0o755)
+    full = _env(CLAUDE_CONFIG_DIR=str(tmp_path / "config"), **env)
+    full["PATH"] = f"{fake.parent}{os.pathsep}{full['PATH']}"
+    p = _run(sys.executable, tmp_path / "run_arm.py", "after", "3", env=full)
+    assert p.returncode == 0, p.stderr
+    run = tmp_path / "runs" / "par-3-after"
+    assert (run / "proj" / "made-by").read_text(encoding="utf-8").strip() == f"{maker} after"
+    assert json.loads((run / "meta.json").read_text(encoding="utf-8"))["transcript"]

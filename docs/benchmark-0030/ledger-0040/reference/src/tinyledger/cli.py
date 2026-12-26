@@ -2,12 +2,11 @@
 
 import argparse
 import sys
-from datetime import date
 from pathlib import Path
 
 from tinyledger.exporters import EXPORTERS
 from tinyledger.importer import merge, parse_statement
-from tinyledger.model import UNCATEGORISED, Entry
+from tinyledger.model import UNCATEGORISED, Entry, parse_date
 from tinyledger.money import format_cents, parse_amount
 from tinyledger.report import build_report, render_json, render_text
 from tinyledger.rules import apply_rules, load_rules
@@ -15,7 +14,7 @@ from tinyledger.store import load_entries, save_entries
 
 
 def cmd_add(args: argparse.Namespace) -> None:
-    entry = Entry(date.fromisoformat(args.date), args.description, parse_amount(args.amount))
+    entry = Entry(parse_date(args.date), args.description, parse_amount(args.amount))
     save_entries(args.ledger, [*load_entries(args.ledger), entry])
     print("added 1")
 

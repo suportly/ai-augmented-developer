@@ -59,7 +59,7 @@ def merge(ledger: list[Entry], imported: list[Entry]) -> tuple[list[Entry], int]
     """Entries to append and the number of rows skipped."""
 ```
 
-The delimiter is `;` when the header line has one, else `,`. With `;`, dots are removed only when they separate groups of three digits; any other dot makes the amount invalid. What is left goes to `parse_amount` with its comma turned into a dot:
+Dates go through `parse_date` of `model.py`, which `add` already uses. The delimiter is `;` when the header line has one, else `,`. With `;`, dots are removed only when they separate groups of three digits; any other dot makes the amount invalid. What is left goes to `parse_amount` with its comma turned into a dot:
 
 ```python
 _DECIMAL_COMMA = re.compile(r"[+-]?(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?", re.ASCII)

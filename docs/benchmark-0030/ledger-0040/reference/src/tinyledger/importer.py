@@ -4,9 +4,8 @@ import csv
 import io
 import re
 from collections import Counter
-from datetime import date
 
-from tinyledger.model import Entry
+from tinyledger.model import Entry, parse_date
 from tinyledger.money import parse_amount
 
 COLUMNS = ("date", "description", "amount")
@@ -35,10 +34,7 @@ def _cents_from_comma(raw: str) -> int:
 
 def _entry(row: dict[str, str], delimiter: str) -> Entry:
     raw_date, description, raw_amount = ((row.get(c) or "").strip() for c in COLUMNS)
-    try:
-        day = date.fromisoformat(raw_date)
-    except ValueError:
-        raise ValueError(f"invalid date '{raw_date}'") from None
+    day = parse_date(raw_date)
     if not description:
         raise ValueError("blank description")
     cents = parse_amount(raw_amount) if delimiter == "," else _cents_from_comma(raw_amount)
