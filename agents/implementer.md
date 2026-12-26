@@ -17,8 +17,8 @@ Return exactly one status as the first line of your response:
 - BLOCKED — cannot proceed because [specific cause]
 
 Commit code and tests: one commit per task (in a batch, one for each), subject
-starting `T<NNN> <title>`, plus one NEW commit per fix round; never amend, never
-touch `tasks.md`.
+with the task id in the format of its commit line (else `T<NNN> <title>`), plus
+one NEW commit per fix round; never amend, never touch `tasks.md`.
 
 Write the full report to `.aiadev/implement/<slug>/task-<id>-report.md`:
 what was done, test output of the tests you ran, files changed.

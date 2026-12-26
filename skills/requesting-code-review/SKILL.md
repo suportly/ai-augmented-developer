@@ -9,8 +9,6 @@ description: Use before opening a PR. Dispatches a reviewer subagent.
 
 ## Review Preparation Checklist
 
-Before dispatching the reviewer:
-
 - [ ] Tests pass; no type or lint errors; no pending migrations
 - [ ] All planned tasks completed (no unchecked `- [ ]`)
 - [ ] Commits are clean and atomic
@@ -28,8 +26,8 @@ they touch, citing each edge as `path:symbol` with its confidence label per `rul
 
 This is the only review of the branch. Use the `code-reviewer` agent, `description` `review: branch <slug>`. No
 side document: the prompt carries paths and base ref; the reviewer reads the diff.
-Resolve every `Level` through `skills/implement/references/model-tiers.md`; Claude
-Code: pass that model as `model` of `Agent`.
+Every `Level` resolves through `skills/implement/references/model-tiers.md` (read it
+unless already read in this session); Claude Code: pass that model as `model` of `Agent`.
 
 **Never pass session history**; send a focused prompt:
 

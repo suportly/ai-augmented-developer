@@ -11,6 +11,8 @@
 # What does NOT count: files read only on demand, such as the opt-in
 # task-context skill (skills/task-context/SKILL.md) and the conditional
 # implement references (batching.md, fix-loop.md).
+# Likewise, requesting-code-review re-reads model-tiers.md only when run in a
+# fresh session (the implement stage already read it), so it is not listed there.
 #
 # How to update: paths are relative to the framework root. Add a file to the
 # stage that reads it when a skill or agent gains a default-route read, and

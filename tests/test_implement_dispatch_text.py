@@ -455,7 +455,7 @@ def test_credits_names_superpowers_commit_and_five_mechanisms() -> None:
 
 def test_changelog_unreleased_records_0040_changes() -> None:
     body = _unreleased()
-    for term in ("review-package", "tasks scan", "Batch", "522986d", "13882", "+1242", "11 of the existing specs"):
+    for term in ("review-package", "tasks scan", "Batch", "522986d", "13900", "+1260", "11 of the existing specs"):
         assert term in body
     assert "`aiadev tasks done` now commits only the status" in body
     assert "No cost reduction is claimed" in body
@@ -490,8 +490,9 @@ def test_task_context_prompt_carries_slug_and_level() -> None:
 def test_implementer_commits_per_task_and_per_fix_round_without_amend() -> None:
     body = " ".join(_body().split())
     assert (
-        "one commit per task (in a batch, one for each), subject starting `T<NNN> <title>`, "
-        "plus one NEW commit per fix round; never amend, never touch `tasks.md`."
+        "one commit per task (in a batch, one for each), subject with the task id in the "
+        "format of its commit line (else `T<NNN> <title>`), plus one NEW commit per fix "
+        "round; never amend, never touch `tasks.md`."
     ) in body
     assert "one commit per task of the batch" in _flat(BATCHING)
 
@@ -534,7 +535,7 @@ def test_package_base_survives_a_resume() -> None:
     body = _flat(SKILL)
     assert (
         "base = HEAD before the task's FIRST dispatch; on resume, the parent of the "
-        "first hash of `git log --reverse --format=%h --grep='^<TID> ' "
+        "first hash of `git log --reverse --format=%h -E --grep='<TID>([^0-9]|$)' "
         "$(git merge-base HEAD main)..HEAD`"
     ) in body
     assert "head = HEAD after the implementer returns, reviewed even with no new commit" in body
@@ -545,7 +546,11 @@ def test_package_base_survives_a_resume() -> None:
     assert "base = HEAD before the fix round" in _fix_loop()
 
 
-def test_resumed_range_contains_the_original_code(tmp_path: pathlib.Path) -> None:
+@pytest.mark.parametrize(
+    "subject",
+    ["T001 add code", "feat(area): T001 add code", "T001: add code", "chore: add code for T001"],
+)
+def test_resumed_range_contains_the_original_code(tmp_path: pathlib.Path, subject: str) -> None:
     import os
     import re
     import subprocess
@@ -572,8 +577,9 @@ def test_resumed_range_contains_the_original_code(tmp_path: pathlib.Path) -> Non
     sh("git init -q -b main")
     commit("old.py", "T001 same id in an older feature")
     sh("git checkout -q -b feature/x")
-    commit("original.py", "T001 add code")
-    commit("extra.py", "T001 partial follow-up")
+    commit("other.py", "feat(area): T0010 another task")
+    commit("original.py", subject)
+    commit("extra.py", "fix(area): T001 partial follow-up")
     redispatch_head = sh("git rev-parse HEAD")
     with pytest.raises(ReviewPackageError, match="empty"):
         write_review_package(tmp_path, "x", redispatch_head, "HEAD")
@@ -583,15 +589,30 @@ def test_resumed_range_contains_the_original_code(tmp_path: pathlib.Path) -> Non
     path, _ = write_review_package(tmp_path, "x", f"{first}^", "HEAD")
     package = path.read_text(encoding="utf-8")
     assert "+content of original.py" in package and "+content of extra.py" in package
-    assert "old.py" not in package
+    assert "old.py" not in package and "other.py" not in package
 
 
 def test_branch_review_resolves_level_to_a_model() -> None:
     body = _rcr()
     assert (
-        "Resolve every `Level` through `skills/implement/references/model-tiers.md`; "
-        "Claude Code: pass that model as `model` of `Agent`."
+        "Every `Level` resolves through `skills/implement/references/model-tiers.md` "
+        "(read it unless already read in this session); Claude Code: pass that model as "
+        "`model` of `Agent`."
     ) in body
     assert "If the wave re-review is APPROVED, follow the whole APPROVED path." in body
     tiers = _flat(TIERS)
     assert "Revisão da branch e re-revisão da onda (`code-reviewer`): `capaz`." in tiers
+
+
+def test_conditional_tier_read_is_declared_in_path_and_changelog() -> None:
+    comment = " ".join(
+        line.lstrip("# ")
+        for line in (REPO / "docs/pipeline-path.yaml").read_text(encoding="utf-8").splitlines()
+        if line.startswith("#")
+    )
+    assert (
+        "requesting-code-review re-reads model-tiers.md only when run in a fresh session" in comment
+    )
+    assert "re-read by the branch review only in a fresh session, not counted there" in " ".join(
+        _unreleased().split()
+    )
