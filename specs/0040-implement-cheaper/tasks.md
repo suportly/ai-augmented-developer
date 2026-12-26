@@ -409,7 +409,7 @@
 
 ### T024 — Rodada paga do benchmark e resultado
 
-- **Status:** blocked
+- **Status:** done
 - **Depends on:** T025, T023, T020, T019
 - **Files:**
   - modify: `docs/benchmark-0030.md`
