@@ -424,7 +424,7 @@
 
 ### T026 — Cortar turnos do `implement` e devolver a revisão da branch ao `intermediário`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T025
 - **Files:**
   - modify: `agents/implementer.md`
