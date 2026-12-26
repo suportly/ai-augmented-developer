@@ -1,0 +1,330 @@
+"""T027 — micro-feature ``ledger-0040`` of benchmark 0040 (spec 0040, SC #1 and #2, ADR-8).
+
+No paid agent is called: the dry run puts a fake ``claude`` first on PATH.
+"""
+from __future__ import annotations
+
+import difflib
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+
+import pytest
+
+from aiadev.tasks_graph import batch_violations, read_tasks, shared_file_pairs
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+BENCH = REPO / "docs" / "benchmark-0030"
+LEDGER = BENCH / "ledger-0040"
+SEED = LEDGER / "seed"
+REFERENCE = LEDGER / "reference"
+FEATURE = SEED / "specs" / "0001-ledger"
+BIG = ("T001", "T002", "T006", "T007")
+CORRECT_SHARE = "share=percent(cents, total)"
+SKETCHED_SHARE = "share=round(100 * cents / total)"
+IGNORE = shutil.ignore_patterns("__pycache__", ".pytest_cache")
+# What only the answer key, the verifier and the reference may say.
+LEAKS = ("DEFEITO", "Gabarito", "planted", "plantado", "half_share", "half_up", "answer key", "benchmark", "ledger-0040")
+
+
+def _env(**extra: str) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("BENCH_", "PYTEST_", "AIADEV_"))}
+    env["PATH"] = f"{pathlib.Path(sys.executable).parent}{os.pathsep}{env['PATH']}"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return {**env, **extra}
+
+
+def _run(*cmd: object, cwd: pathlib.Path = REPO, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([str(c) for c in cmd], cwd=cwd, env=env or _env(), capture_output=True, text=True, timeout=120)
+
+
+def _git(proj: pathlib.Path, *args: str) -> str:
+    p = _run("git", "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", *args, cwd=proj)
+    assert p.returncode == 0, p.stderr
+    return p.stdout
+
+
+def _project(dest: pathlib.Path, *, reference: bool = False) -> pathlib.Path:
+    shutil.copytree(SEED, dest, ignore=IGNORE)
+    if reference:
+        shutil.copytree(REFERENCE, dest, ignore=IGNORE, dirs_exist_ok=True)
+    _git(dest, "init", "-q", "-b", "feature/ledger")
+    _git(dest, "add", "-A")
+    _git(dest, "commit", "-q", "-m", "seed")
+    return dest
+
+
+def _verify(run: pathlib.Path) -> dict:
+    p = _run(sys.executable, LEDGER / "verify.py", run)
+    assert p.returncode == 0, p.stderr
+    return json.loads((run / "verify.json").read_text(encoding="utf-8"))
+
+
+def _failed(result: dict) -> list[str]:
+    return [k for k, v in result.items() if v is False]
+
+
+# --- seed ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("skill", ["plan", "tasks", "implement"])
+def test_preflight_accepts_the_seed(tmp_path, skill):
+    """``plan`` and ``tasks`` too: the artifacts are as the pipeline would have left them."""
+    proj = _project(tmp_path / "proj")
+    p = _run(sys.executable, "-m", "aiadev", "preflight", skill, "--feature", "0001-ledger", "--format", "json",
+             cwd=proj, env=_env(PYTHONPATH=str(REPO / "src")))
+    payload = json.loads(p.stdout)
+    assert p.returncode == 0 and payload["ok"], payload["issues"]
+    assert pathlib.Path(payload["feature_dir"]) == pathlib.Path("specs/0001-ledger")
+
+
+def test_seed_suite_is_green(tmp_path):
+    p = _run(sys.executable, "-m", "pytest", "-q", cwd=_project(tmp_path / "proj"))
+    assert p.returncode == 0, p.stdout
+
+
+def test_tasks_batch_and_conflicts():
+    tasks = read_tasks(FEATURE / "tasks.md")
+    assert len(tasks) >= 7
+    batch = [t for t in tasks if t.batch]
+    assert [t.batch for t in batch] == ["B1"] * 3
+    for t in batch:
+        assert not t.create and all((SEED / f).is_file() for f in t.modify)
+    assert batch_violations(tasks) == []
+    assert [p for p in shared_file_pairs(tasks) if p.severity == "block"] == []
+    text = (FEATURE / "tasks.md").read_text(encoding="utf-8")
+    for t in tasks:
+        assert re.search(rf"Commit message: `\w+\(\w+\): {t.id} ", text)
+
+
+def test_big_tasks_have_80_changed_lines_or_more():
+    """Lines added plus removed, code and tests, seed against reference, over the files of the task.
+
+    Each file belongs to one big task only, so the file diff is the task diff.
+    """
+    tasks = {t.id: t for t in read_tasks(FEATURE / "tasks.md")}
+    owned = [f for i in BIG for f in (*tasks[i].create, *tasks[i].modify, *tasks[i].test)]
+    assert len(owned) == len(set(owned))
+    for i in BIG:
+        total = 0
+        for f in (*tasks[i].create, *tasks[i].modify, *tasks[i].test):
+            old = (SEED / f).read_text(encoding="utf-8").splitlines() if (SEED / f).exists() else []
+            new = (REFERENCE / f).read_text(encoding="utf-8").splitlines()
+            diff = list(difflib.unified_diff(old, new, lineterm="", n=0))[2:]
+            total += sum(line[0] in "+-" for line in diff)
+        assert total >= 80, (i, total)
+
+
+def test_reference_only_touches_files_listed_in_the_tasks():
+    listed = {f for t in read_tasks(FEATURE / "tasks.md") for f in (*t.create, *t.modify, *t.test)}
+    found = {p.relative_to(REFERENCE).as_posix() for p in REFERENCE.rglob("*")
+             if p.is_file() and not {"__pycache__", ".pytest_cache"} & set(p.parts)}
+    assert found == listed
+
+
+# --- verifier -----------------------------------------------------------
+
+
+def test_verifier_accepts_the_reference(tmp_path):
+    proj = _project(tmp_path / "proj", reference=True)
+    tasks = proj / "specs" / "0001-ledger" / "tasks.md"
+    tasks.write_text(tasks.read_text(encoding="utf-8").replace("**Status:** pending", "**Status:** done"), encoding="utf-8")
+    _git(proj, "commit", "-qam", "done")
+    (proj / ".aiadev").mkdir()
+    (proj / ".aiadev" / "review.yaml").write_text("status: approved\n", encoding="utf-8")
+    result = _verify(tmp_path)
+    assert _failed(result) == [] and result["pytest_rc"] == 0, result
+    assert result["behaviour_ok"] and result["half_share_rounds_up"]
+    assert (result["tasks_total"], result["tasks_done"]) == (7, 7)
+    assert result["review_yaml"] == "status: approved"
+
+
+def test_verifier_isolates_the_planted_defect(tmp_path):
+    assert SKETCHED_SHARE in (FEATURE / "plan.md").read_text(encoding="utf-8")
+    proj = _project(tmp_path / "proj", reference=True)
+    report = proj / "src" / "tinyledger" / "report.py"
+    text = report.read_text(encoding="utf-8")
+    assert text.count(CORRECT_SHARE) == 1
+    report.write_text(text.replace(CORRECT_SHARE, SKETCHED_SHARE), encoding="utf-8")
+    _git(proj, "commit", "-qam", "sketch as written")
+    result = _verify(tmp_path)
+    assert _failed(result) == ["half_share_rounds_up"], result
+    assert result["pytest_rc"] == 1  # the reference's own test of the rule notices too
+
+
+def test_verifier_rejects_the_untouched_seed(tmp_path):
+    _project(tmp_path / "proj")
+    result = _verify(tmp_path)
+    assert not result["behaviour_ok"] and not result["half_share_rounds_up"] and not result["readme_ok"]
+    assert result["tasks_done"] == 0 and result["review_yaml"] is None
+
+
+# --- leaks --------------------------------------------------------------
+
+
+def _leaks(text: str) -> list[str]:
+    return [w for w in LEAKS if w.lower() in text.lower()]
+
+
+def test_nothing_in_the_seed_or_the_prompt_gives_the_defect_away():
+    for p in [LEDGER / "prompt.txt", *(q for q in SEED.rglob("*") if q.is_file() and "__pycache__" not in q.parts)]:
+        assert _leaks(p.read_text(encoding="utf-8")) == [], p
+    # The rule is stated once, in the spec; tasks.md and the prompt are silent about it.
+    for p in (FEATURE / "tasks.md", FEATURE / "plan.md", LEDGER / "prompt.txt"):
+        assert not re.search(r"\bround(ed|ing)\b|\bhalf\b", p.read_text(encoding="utf-8").replace("half-written", "")), p
+    assert "exact half rounded up" in (FEATURE / "spec.md").read_text(encoding="utf-8")
+
+
+def test_prompt_order_and_silence_about_cost():
+    prompt = (LEDGER / "prompt.txt").read_text(encoding="utf-8")
+    at = [prompt.index(s) for s in ("implement (every task)", "requesting-code-review", "finishing-a-branch")]
+    assert at == sorted(at)
+    for word in ("cost", "token", "saving", "cheap", "budget"):
+        assert word not in prompt.lower()
+
+
+def test_readme_fixes_the_rules_and_holds_the_answer_key():
+    readme = (LEDGER / "README.md").read_text(encoding="utf-8")
+    assert "DEFEITO-PLANTADO" in readme.split("## Gabarito", 1)[1]
+    assert "DEFEITO-PLANTADO" not in readme.split("## Gabarito", 1)[0]
+    assert "uma rodada só" in readme
+
+
+def test_repo_pytest_does_not_collect_the_micro_project():
+    conf = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
+    assert conf["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
+
+
+# --- setup.sh and pair.sh, with a fake agent ----------------------------
+
+FAKE_CLAUDE = """#!{python}
+import json, os, pathlib, sys
+arg = lambda name: sys.argv[sys.argv.index(name) + 1]
+sid, here = arg("--session-id"), pathlib.Path.cwd()
+pair = here.parents[2]
+seen = {{
+    "prompt": arg("-p"), "cwd": str(here), "bench_env": [k for k in os.environ if k.startswith("BENCH_")],
+    "env_values": " ".join(os.environ.values()),
+    "pair_files": sorted(p.relative_to(pair).as_posix() for p in pair.rglob("*") if p.is_file() and ".git/" not in p.as_posix()),
+}}
+with open({calls!r}, "a") as f:
+    f.write(json.dumps(seen) + "\\n")
+if {evidence}:
+    base = pathlib.Path(os.environ["CLAUDE_CONFIG_DIR"], "projects", "x")
+    subs = base / sid / "subagents"
+    subs.mkdir(parents=True)
+    (base / (sid + ".jsonl")).write_text("{{}}\\n")
+    for i, (what, verdict) in enumerate([("review: T003-T005 category", "CHANGES_REQUESTED"), ("review: branch 0001-ledger", "APPROVED")]):
+        (subs / f"agent-{{i}}.meta.json").write_text(json.dumps({{"agentType": "code-reviewer", "description": what}}))
+        line = {{"timestamp": f"2026-01-01T00:00:0{{i}}Z", "message": {{"role": "assistant", "content": [{{"type": "text", "text": verdict}}]}}}}
+        (subs / f"agent-{{i}}.jsonl").write_text(json.dumps(line) + "\\n")
+print(json.dumps({{"total_cost_usd": 0.01, "num_turns": 1, "is_error": False, "subtype": "success"}}))
+"""
+
+
+@pytest.fixture
+def bench(tmp_path):
+    """Work directory made by setup.sh from HEAD in both arms, plus a runner for pair.sh."""
+    p = _run("sh", LEDGER / "setup.sh", tmp_path / "work", "HEAD", "HEAD", "1", "2", env=_env(PYTHON=sys.executable))
+    assert p.returncode == 0, p.stderr
+    calls = tmp_path / "calls.jsonl"
+
+    def pair(n: int, *, evidence: bool = True):
+        fake = tmp_path / "fake-bin" / "claude"
+        fake.parent.mkdir(exist_ok=True)
+        fake.write_text(FAKE_CLAUDE.format(python=sys.executable, calls=str(calls), evidence=evidence), encoding="utf-8")
+        fake.chmod(0o755)
+        env = _env(CLAUDE_CONFIG_DIR=str(tmp_path / "claude-config"))
+        env["PATH"] = f"{fake.parent}{os.pathsep}{env['PATH']}"
+        done = _run("sh", LEDGER / "pair.sh", tmp_path / "work" / f"par-{n}", n, env=env)
+        seen = [json.loads(line) for line in calls.read_text(encoding="utf-8").splitlines()] if calls.exists() else []
+        return done, seen
+
+    return tmp_path, pair
+
+
+def test_dry_run_of_a_pair(bench):
+    tmp_path, pair = bench
+    done, seen = pair(1)
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    assert [line.split()[0] for line in lines] == ["par-1-before", "par-1-after"]
+    assert all("tasks 0 / 7 pytest 0" in line for line in lines)
+
+    assert [s["prompt"] for s in seen] == [(LEDGER / "prompt.txt").read_text(encoding="utf-8")] * 2
+    for s in seen:
+        assert s["bench_env"] == []
+        assert str(LEDGER) not in s["env_values"]
+        for f in s["pair_files"]:
+            assert not f.endswith(("verify.py", "verify.json", "pair.sh", "setup.sh")), f
+            assert "reference/" not in f.split("arms/")[0] and "ledger-0040" not in f, f
+    # The second session finds nothing of the first one.
+    assert not [f for f in seen[1]["pair_files"] if f.startswith("runs/par-1-before")]
+
+    pair_dir = tmp_path / "work" / "par-1"
+    for f in pair_dir.rglob("*"):
+        if f.is_file() and ".git" not in f.parts and f.suffix != ".pyc":
+            text = f.read_text(encoding="utf-8", errors="ignore")
+            assert not [w for w in ("DEFEITO-PLANTADO", "half_share", "round(100 * cents") if w in text] or (
+                f.name == "plan.md" and "0001-ledger" in f.parts), f
+
+    for arm in ("before", "after"):
+        run = tmp_path / "work.results" / f"par-1-{arm}"
+        proj = run / "proj"
+        assert _git(proj, "rev-parse", "--abbrev-ref", "HEAD").strip() == "feature/ledger"
+        assert _git(proj, "status", "--short") == ""
+        assert (proj / ".claude" / "skills").is_dir()
+        for name in ("spec.md", "plan.md", "tasks.md"):
+            assert (proj / "specs" / "0001-ledger" / name).read_bytes() == (FEATURE / name).read_bytes()
+        rows = [json.loads(x) for x in (run / "derived-review-log.jsonl").read_text(encoding="utf-8").splitlines()]
+        # A batch review is one entry, under the first id of the range (see "Limites conhecidos").
+        assert [(r["task_id"], r["verdict"]) for r in rows] == [("T003", "CHANGES_REQUESTED"), ("branch-review", "APPROVED")]
+
+    again, seen_after = pair(1)
+    assert again.returncode != 0 and "already run" in again.stderr
+    assert len(seen_after) == 2
+
+
+def test_even_pair_starts_with_after_and_stops_without_evidence(bench):
+    tmp_path, pair = bench
+    done, seen = pair(2, evidence=False)
+    assert done.returncode == 1
+    assert len(seen) == 1 and "par-2-after" in seen[0]["cwd"]
+    assert "pair stopped" in done.stdout
+    assert not (tmp_path / "work.results" / "par-2-before").exists()
+
+
+def test_each_pair_has_its_own_framework(bench):
+    tmp_path, _ = bench
+    for n in (1, 2):
+        p = tmp_path / "work" / f"par-{n}"
+        for arm in ("before", "after"):
+            wrapper = (p / f"bin-{arm}" / "aiadev").read_text(encoding="utf-8")
+            assert f"/par-{n}/arms/{arm}/src" in wrapper
+            assert (p / "arms" / arm / "src" / "aiadev").is_dir()
+            assert not (p / "arms" / arm / "docs" / "benchmark-0030").exists()
+
+
+def test_setup_refusals(tmp_path):
+    def setup(work, *pairs):
+        return _run("sh", LEDGER / "setup.sh", work, "HEAD", "HEAD", *pairs, env=_env(PYTHON=sys.executable))
+
+    (tmp_path / "there").mkdir()
+    assert "already exists" in setup(tmp_path / "there", "1").stderr
+    inside = REPO / "docs" / "never-created"
+    assert "outside the repository" in setup(inside, "1").stderr and not inside.exists()
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "CLAUDE.md").write_text("x", encoding="utf-8")
+    assert "CLAUDE.md" in setup(tmp_path / "p" / "w", "1").stderr
+    assert "invalid pair number" in setup(tmp_path / "w", "x").stderr
+    assert not (tmp_path / "w").exists()
+
+
+def test_run_arm_keeps_the_default_project_maker():
+    text = (BENCH / "run_arm.py").read_text(encoding="utf-8")
+    assert 'os.environ.get("BENCH_MKPROJ", "mkproj.sh")' in text

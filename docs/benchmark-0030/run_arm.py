@@ -8,13 +8,13 @@ arm, pair = sys.argv[1], sys.argv[2]
 run = B / "runs" / f"par-{pair}-{arm}"
 proj = run / "proj"
 run.mkdir(parents=True, exist_ok=True)
-subprocess.run([str(B / "mkproj.sh"), arm, str(proj)], check=True)
+subprocess.run([str(B / os.environ.get("BENCH_MKPROJ", "mkproj.sh")), arm, str(proj)], check=True)
 sid = str(uuid.uuid4())
 # The parent agent session exports its own CLAUDE*/ORCA* state (effort, messaging, child flags): drop it
 # so both arms start clean; keep only the profile, where login and transcripts live.
 config_dir = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
 env = {k: v for k, v in os.environ.items()
-       if k == "CLAUDE_CONFIG_DIR" or not k.startswith(("CLAUDE", "ORCA_", "AI_AGENT"))}
+       if k == "CLAUDE_CONFIG_DIR" or not k.startswith(("CLAUDE", "ORCA_", "AI_AGENT", "BENCH_"))}
 env["PATH"] = f"{B}/bin-{arm}:{env['PATH']}"
 cmd = ["claude", "-p", (B / os.environ.get("BENCH_PROMPT", "prompt.txt")).read_text(), "--model", "sonnet",
        "--setting-sources", "project,local", "--strict-mcp-config",
