@@ -74,6 +74,20 @@ def clean_workspace(repo: Path, slug: str) -> None:
     shutil.rmtree(target)
 
 
+def init_workspace(repo: Path, slug: str) -> Path:
+    """Create ``<repo>/.aiadev/implement/<slug>/``, git-ignored from the inside; idempotent."""
+    _check_slug(slug)
+    out_dir = _workspace_root(repo) / slug
+    if out_dir.is_symlink() or out_dir.resolve() != out_dir:
+        raise ReviewPackageError(f"refusing {out_dir}: workspace for {slug!r} must be a real directory inside the repo")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ignore = out_dir / ".gitignore"
+    if ignore.is_symlink():
+        raise ReviewPackageError(f"refusing {ignore}: must not be a symlink")
+    ignore.write_text("*\n")
+    return out_dir
+
+
 def write_review_package(repo: Path, slug: str, base: str, head: str) -> tuple[Path, int]:
     """Write the review package for ``base..head``; return ``(path, bytes)``."""
     _check_slug(slug)
@@ -88,12 +102,7 @@ def write_review_package(repo: Path, slug: str, base: str, head: str) -> tuple[P
     stat = _git_ok(repo, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--stat", base_sha, head_sha, "--")
     diff = _git_ok(repo, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "-U10", base_sha, head_sha, "--")
     content = f"# Commits\n\n{log}\n# Stat\n\n{stat}\n# Diff\n\n{diff}"
-    root = _workspace_root(repo)
-    out_dir = root / slug
-    if out_dir.is_symlink() or out_dir.resolve() != out_dir:
-        raise ReviewPackageError(f"refusing {out_dir}: workspace for {slug!r} must be a real directory inside the repo")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / ".gitignore").write_text("*\n")
+    out_dir = init_workspace(repo, slug)
     path = out_dir / f"review-{base_sha[:7]}..{head_sha[:7]}.diff"
     data = content.encode()
     path.write_bytes(data)

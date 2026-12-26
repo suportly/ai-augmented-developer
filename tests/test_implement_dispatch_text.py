@@ -165,10 +165,20 @@ def _dispatch_blocks() -> list[str]:
     return out
 
 
+TASK_CONTEXT = SKILL.parent / "references" / "task-context.md"
+
+
+def _task_context_prompt() -> str:
+    import re
+
+    (block,) = re.findall(r"```markdown\n(.*?)```", TASK_CONTEXT.read_text(encoding="utf-8"), re.S)
+    return block
+
+
 def test_every_dispatch_prompt_names_a_tier() -> None:
     blocks = _dispatch_blocks()
     assert len(blocks) == 2
-    for block in blocks:
+    for block in [*blocks, _task_context_prompt()]:
         assert "Level: <barato|intermediário|capaz>" in block
 
 
@@ -438,7 +448,7 @@ def test_credits_names_superpowers_commit_and_five_mechanisms() -> None:
 
 def test_changelog_unreleased_records_0040_changes() -> None:
     body = _unreleased()
-    for term in ("review-package", "tasks scan", "Batch", "522986d", "13907", "+1267", "11 of the existing specs"):
+    for term in ("review-package", "tasks scan", "Batch", "522986d", "13906", "+1266", "11 of the existing specs"):
         assert term in body
     assert "`aiadev tasks done` now commits only the status" in body
     assert "No cost reduction is claimed" in body
@@ -446,3 +456,34 @@ def test_changelog_unreleased_records_0040_changes() -> None:
     assert "`barato` maps to `haiku`" in body
     assert "only a\n  textual recommendation" in body or "textual recommendation" in body
     assert "2-3x more turns" in body
+
+
+# --- T025: analyze gaps (workspace before the first report, complete prompts) ---
+def test_skill_inits_workspace_before_first_task() -> None:
+    body = " ".join(_skill_text().split())
+    step0 = body[body.index("0. **First call**") : body.index("1. **Read the row**")]
+    assert (
+        "Then run `aiadev review-package --feature <slug> --init`: "
+        "it git-ignores reports before the first is written."
+    ) in step0
+
+
+def test_implementer_prompt_carries_task_id_and_slug() -> None:
+    lines = _dispatch_blocks()[0].splitlines()
+    assert lines[0] == "Task: <TID> <title from tasks.md>"
+    assert lines[1] == "Feature: <slug>"
+
+
+def test_task_context_prompt_carries_slug_and_level() -> None:
+    lines = _task_context_prompt().splitlines()
+    assert "Feature: <slug>" in lines
+    assert "Level: <barato|intermediário|capaz>" in lines
+
+
+def test_implementer_agent_commits_once_per_task_also_in_batch() -> None:
+    body = " ".join((ROOT / "agents" / "implementer.md").read_text(encoding="utf-8").split())
+    assert (
+        "Commit code and tests once per task (in a batch, one commit for each of its tasks), "
+        "subject starting `T<NNN> <title>`; never touch `tasks.md`."
+    ) in body
+    assert "one commit per task of the batch" in " ".join(_batching().split())

@@ -24,7 +24,7 @@ metadata:
 
 # Implement
 
-Turn an approved `plan.md` + `tasks.md` into code: one fresh subagent and one reviewer per task. Specs and plans come from the upstream skills.
+Turn an approved `plan.md` + `tasks.md` into code. Specs and plans come from the upstream skills.
 
 ## When to use
 
@@ -36,7 +36,7 @@ For each task in declared order: read row → skip-if-done → dispatch implemen
 
 The **orchestrator** (you), not the implementer, owns every step that reads or mutates `tasks.md`; the subagent's file list never includes it. No parallel implementers on tasks touching the same files.
 
-0. **First call**, in parallel: `aiadev preflight implement --feature <slug> --format json` and `Read` of `tasks.md`, `plan.md`, `spec.md`. Paths come from JSON `docs`, test command from `test_command`. `ok: false` aborts.
+0. **First call**, in parallel: `aiadev preflight implement --feature <slug> --format json` and `Read` of `tasks.md`, `plan.md`, `spec.md`. Paths come from JSON `docs`, test command from `test_command`. `ok: false` aborts. Then run `aiadev review-package --feature <slug> --init`: it git-ignores reports before the first is written.
    Before the first task run `aiadev tasks scan --feature <slug>`; judge its table (task text vs plan, producer × consumer, tests vs code). Block: fix in the artifacts before T001 (declare `Depends on` or adjust the task), or ask the user if it is scope. Warning: decide, one line in the task's Notes. No pairs: proceed.
 1. **Read the row** with the rules of `aiadev.tasks_status` (owner of the `**Status:**` grammar). Malformed status, a value outside `pending|in_progress|blocked|done`, or a `done`-prefix violation: halt non-zero, surface the error verbatim, no auto-repair.
 2. **Skip if `done`** (resume guard). `in_progress` counts as `pending` (crashed run): re-dispatch.
@@ -58,7 +58,8 @@ After the last clean review, hand off to `analyze` and then `requesting-code-rev
 ## Implementer prompt
 
 ```markdown
-Task: <task title from tasks.md>
+Task: <TID> <title from tasks.md>
+Feature: <slug>
 
 Spec context (relevant excerpt only):
 <minimum spec slice this task depends on>
@@ -72,11 +73,11 @@ Files to create or modify:
 Level: <barato|intermediário|capaz>
 ```
 
-The agent carries the test-first flow and the status list; the prompt carries only what changes per task.
+The agent carries the test-first flow and status list.
 
 ## Status handling
 
-- **DONE** — complete, tests passing: advance to review.
+- **DONE** — advance to review.
 - **DONE_WITH_CONCERNS** — blocks the spec? fix before review; else pass to the reviewer.
 - **NEEDS_CONTEXT** — provide exactly what was asked; never guess.
 - **BLOCKED** — find the root cause first (task order, design conflict: escalate, environment: `systematic-debugging`).
@@ -104,7 +105,7 @@ First line: APPROVED or CHANGES_REQUESTED, then file:line fixes.
 Level: <barato|intermediário|capaz>
 ```
 
-Correction loop: `references/fix-loop.md`; after 5 fix rounds on one task, escalate to the user. Commit messages carry the task id.
+Correction loop: `references/fix-loop.md`; after 5 fix rounds on one task, escalate to the user.
 
 ## Reviewer re-dispatch gate
 

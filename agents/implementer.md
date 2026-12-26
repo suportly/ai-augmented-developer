@@ -16,8 +16,8 @@ Return exactly one status as the first line of your response:
 - NEEDS_CONTEXT — cannot proceed without [list]
 - BLOCKED — cannot proceed because [specific cause]
 
-Commit the code and tests of the task in one commit whose subject starts
-with `T<NNN> <title>`; do not touch `tasks.md`.
+Commit code and tests once per task (in a batch, one commit for each of its
+tasks), subject starting `T<NNN> <title>`; never touch `tasks.md`.
 
 Write the full report to `.aiadev/implement/<slug>/task-<id>-report.md`:
 what was done, test output of the tests you ran, files changed.

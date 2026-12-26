@@ -297,3 +297,79 @@ def test_cli_outside_repo(tmp_path, monkeypatch) -> None:
 def test_cli_listed_in_help() -> None:
     res = CliRunner().invoke(main, ["--help"])
     assert "review-package" in res.output
+
+
+# --- T025: --init protects the workspace before the first report ------------
+
+
+def test_cli_init_creates_ignored_workspace(repo: Path, monkeypatch) -> None:
+    res = _run(repo, monkeypatch, "--feature", "demo", "--init")
+    assert res.exit_code == 0, res.output
+    target = repo.resolve() / ".aiadev" / "implement" / "demo"
+    assert res.output == f"{target}\n"
+    assert (target / ".gitignore").read_text() == "*\n"
+
+
+def test_cli_init_idempotent_keeps_reports(repo: Path, monkeypatch) -> None:
+    _run(repo, monkeypatch, "--feature", "demo", "--init")
+    report = repo / ".aiadev/implement/demo/task-T001-report.md"
+    report.write_text("r")
+    res = _run(repo, monkeypatch, "--feature", "demo", "--init")
+    assert res.exit_code == 0, res.output
+    assert report.read_text() == "r"
+
+
+def test_report_written_after_init_is_invisible_to_git(repo: Path, monkeypatch) -> None:
+    commit(repo, "a.txt", "one\n")
+    assert not (repo / ".gitignore").exists()
+    res = _run(repo, monkeypatch, "--feature", "demo", "--init")
+    assert res.exit_code == 0, res.output
+    (repo / ".aiadev/implement/demo/task-T001-report.md").write_text("report")
+    assert git(repo, "status", "--porcelain", "-uall") == ""
+    git(repo, "add", "-A")
+    assert git(repo, "diff", "--cached", "--name-only") == ""
+
+
+@pytest.mark.parametrize("slug", ["", "../x", "a/b", "a..b", ".hidden"])
+def test_cli_init_refuses_bad_slug(repo: Path, monkeypatch, slug: str) -> None:
+    res = _run(repo, monkeypatch, f"--feature={slug}", "--init")
+    assert res.exit_code == 1 and "invalid slug" in res.output
+    assert _no_output(repo)
+
+
+@pytest.mark.parametrize("link", [".aiadev", ".aiadev/implement", ".aiadev/implement/demo"])
+def test_cli_init_refuses_symlink_escape(
+    repo: Path, monkeypatch, tmp_path_factory: pytest.TempPathFactory, link: str
+) -> None:
+    outside = tmp_path_factory.mktemp("outside5")
+    (repo / link).parent.mkdir(parents=True, exist_ok=True)
+    (repo / link).symlink_to(outside, target_is_directory=True)
+    res = _run(repo, monkeypatch, "--feature", "demo", "--init")
+    assert res.exit_code == 1 and "refusing" in res.output
+    assert list(outside.iterdir()) == []
+
+
+def test_cli_init_refuses_gitignore_symlink(
+    repo: Path, monkeypatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    outside = tmp_path_factory.mktemp("outside6") / "victim"
+    outside.write_text("keep")
+    (repo / ".aiadev/implement/demo").mkdir(parents=True)
+    (repo / ".aiadev/implement/demo/.gitignore").symlink_to(outside)
+    res = _run(repo, monkeypatch, "--feature", "demo", "--init")
+    assert res.exit_code == 1 and "refusing" in res.output
+    assert outside.read_text() == "keep"
+
+
+def test_cli_init_refuses_clean(repo: Path, monkeypatch) -> None:
+    keep = _workspace(repo, "demo")
+    res = _run(repo, monkeypatch, "--feature", "demo", "--init", "--clean")
+    assert res.exit_code == 1 and "--init cannot be combined with --clean" in res.output
+    assert (keep / "x.diff").exists()
+
+
+def test_cli_init_refuses_base_head(two, monkeypatch) -> None:
+    repo, a, b = two
+    res = _run(repo, monkeypatch, "--feature", "demo", "--init", a, b)
+    assert res.exit_code == 1 and "--init takes no BASE/HEAD" in res.output
+    assert _no_output(repo)
