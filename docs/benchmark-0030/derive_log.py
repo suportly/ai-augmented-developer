@@ -33,7 +33,7 @@ for mp in sorted(glob.glob(f"{base}/{sid}/subagents/**/agent-*.meta.json", recur
         verdict = "APPROVED"
     else:
         verdict = "UNKNOWN"
-    tid = re.search(r"\b(T\d+)\b", m.get("description", ""))
+    tid = re.search(r"\b(T\d+|B\d+)\b", m.get("description", ""))  # "B1": batch named without task ids
     rows.append({"timestamp": ts, "reviewer": "code-reviewer", "verdict": verdict,
                  "has_why_no_issues_block": "WHY NO ISSUES" in last.upper(),
                  "task_id": tid.group(1) if tid else "branch-review", "description": m.get("description")})

@@ -190,7 +190,7 @@ Micro-feature de 7 tasks
 | Regra | Resultado | Situação |
 |---|---|---|
 | Mediana da razão de custo depois/antes < 1,0 | **1,1416** | reprova |
-| Aprovação de 1ª não cai mais de 5 pp | 100% (28/28) → 96,67% (29/30), −3,33 pp | passa |
+| Aprovação de 1ª não cai mais de 5 pp | 100% (30/30) → 96,67% (29/30), −3,33 pp | passa |
 | Mediana de turnos do orquestrador por task ≤ 1,0 | **1,2000** | reprova |
 
 | Par | 1º braço | Antes (eq.) | Depois (eq.) | Razão | Turnos/task | USD antes | USD depois | Razão USD |
@@ -216,11 +216,14 @@ conferido por `verify_0040.py`, incluindo 40 caracteres aceitos e 41 recusados.
 - n = 5, uma micro-feature com diffs muito pequenos, uma máquina. A razão varia
   de 0,89 a 1,34; o resultado não diz o que acontece com diffs grandes.
 - Aprovação de primeira vem do review-log derivado dos transcripts, como na 0030.
-- Os pares 1 e 2 rodaram em paralelo; 3, 4 e 5 também, cada um com cópia própria
-  do framework, porque `aiadev init` gravou a spec dentro da cópia do framework
-  e não no projeto (visto nos dois braços).
-- A micro-feature de 3 tasks da 0030 não foi repetida com a 0040.
+- Os pares 1 e 2 rodaram em paralelo e dividiram uma cópia do framework; os pares
+  3, 4 e 5 também rodaram em paralelo, cada um com cópia própria. A separação veio
+  porque `aiadev init` gravou a spec dentro da cópia do framework e não no projeto
+  (visto nos dois braços).
+- A micro-feature de 3 tasks da 0030 não foi repetida com a 0040: o critério #2
+  da spec, que pede as duas lado a lado, está atendido só em parte.
 
 Reproduzir o veredito: `python3 scripts/benchmark_pairs.py
-docs/benchmark-0030/pares-0040.json` (precisa dos transcripts locais). Dados por
+docs/benchmark-0030/pares-0040.json` (precisa dos transcripts
+locais em `benchmark-0030/transcripts/`, fora do git). Dados por
 execução em `benchmark-0030/runs-0040/`.
