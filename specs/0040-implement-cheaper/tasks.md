@@ -379,10 +379,37 @@
   - [ ] Commit: `docs(release): T023 CHANGELOG e CREDITS`.
 - **Notes:** `CREDITS.md` lista os cinco mecanismos adaptados do superpowers v7.1.0 (MIT, commit 522986d); `CHANGELOG.md` cita a origem e a mudança de custo/comportamento para quem já roda `implement` (Art. VII).
 
+### T025 — Fechar as lacunas do analyze: diretório protegido antes do relatório e prompts completos
+
+- **Status:** pending
+- **Depends on:** T023
+- **Files:**
+  - modify: `src/aiadev/review_package.py`
+  - modify: `src/aiadev/commands/review_package.py`
+  - modify: `skills/implement/SKILL.md`
+  - modify: `skills/implement/references/task-context.md`
+  - modify: `agents/implementer.md`
+  - modify: `docs/instruction-budget.json`
+  - modify: `CHANGELOG.md`
+  - test: `tests/test_review_package.py`
+  - test: `tests/test_implement_dispatch_text.py`
+- **Spec scenarios:** Story 1 scenario 3, Story 3 scenario 5, Story 5 scenario 3; Success criterion #6, Success criterion #9, Success criterion #12
+- **Acceptance:**
+  - [ ] Teste escrito e observado falhando pelo motivo declarado.
+  - [ ] `aiadev review-package --feature <slug> --init` cria `.aiadev/implement/<slug>/` com `.gitignore` (`*`), é idempotente, não exige BASE/HEAD, recusa slug inválido e link simbólico que saia do repositório, e recusa `--init` com `--clean`.
+  - [ ] Num repositório sem `.aiadev/` no `.gitignore`, um relatório gravado depois do `--init` e antes de qualquer pacote não aparece em `git status` nem entra com `git add -A`.
+  - [ ] O `implement` roda `--init` antes do primeiro despacho; o prompt do implementador traz o id da task e o slug da feature.
+  - [ ] O prompt alternativo de `task-context.md` nomeia o nível e traz o slug.
+  - [ ] `agents/implementer.md` pede um commit por task, inclusive em lote, sem contradizer `batching.md`.
+  - [ ] O total do pipeline continua dentro do teto de 13910.
+  - [ ] Nenhum outro teste existente regride.
+  - [ ] Commit: `fix(implement): T025 Fechar as lacunas do analyze`.
+- **Notes:** O `.gitignore` interno só nascia com o primeiro pacote, depois do relatório (Art. VI). Sem folga no orçamento: enxugar texto do `implement` sem remover regra; não subir `path:total`.
+
 ### T024 — Rodada paga do benchmark e resultado
 
 - **Status:** blocked
-- **Depends on:** T023, T020, T019
+- **Depends on:** T025, T023, T020, T019
 - **Files:**
   - modify: `docs/benchmark-0030.md`
   - test: `tests/test_benchmark_pairs.py`
