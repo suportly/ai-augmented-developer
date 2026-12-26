@@ -1,6 +1,7 @@
 """T020 — second fixed micro-feature of benchmark 0040 (spec 0040, SC #2, ADR-6)."""
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 
@@ -59,3 +60,24 @@ def test_prompt_declares_the_fixed_decomposition_and_avoids_savings_talk():
         assert t.id in prompt
     assert prompt.count("Batch: B1") == 3
     assert "token" not in prompt.lower()
+
+
+def test_recorded_result_matches_the_committed_run_files():
+    """T024: five complete pairs, and the first-pass numbers in the doc come from the run logs."""
+    pairs = json.loads((BENCH / "pares-0040.json").read_text(encoding="utf-8"))
+    assert len(pairs) >= 5
+    seen = {}
+    for arm in ("before", "after"):
+        assert all(p[arm]["tasks"] == 7 for p in pairs)
+        first = {}
+        for p in pairs:
+            for line in (BENCH / p[arm]["review_log"]).read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                first.setdefault((p["feature"], row["task_id"]), row["verdict"])
+        seen[arm] = (sum(v == "APPROVED" for v in first.values()), len(first))
+    doc = (BENCH.parent / "benchmark-0030.md").read_text(encoding="utf-8")
+    result = doc.split("## Resultado da spec 0040", 1)[1]
+    assert "### Veredito: FAIL" in result
+    assert seen == {"before": (28, 28), "after": (29, 30)}
+    for approved, reviews in seen.values():
+        assert f"({approved}/{reviews})" in result

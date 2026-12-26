@@ -31,7 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   requesting-code-review +323, tasks +120; `model-tiers.md` is read at every dispatch, and
   re-read by the branch review only in a fresh session, not counted there). This is a
   declared cost. Acceptance is the 0030 yardstick (cost per feature and turns per task), and its
-  paid round has NOT been run yet. No cost reduction is claimed.
+  paid round (5 pairs, 2026-12-26) **failed** it: median cost ratio 1.14 and median turns per task
+  ratio 1.20, both above 1.0. No cost reduction is claimed. See `docs/benchmark-0030.md`.
 - Every `implement` dispatch now names a model tier: `barato` maps to `haiku` (mechanical task with
   complete code in the plan), `intermediário` to `sonnet`, `capaz` to `opus` (branch review, its fix-wave
   re-review, and rounds 4-5 of the fix loop). Outside Claude Code (Antigravity, Codex, Gemini CLI,

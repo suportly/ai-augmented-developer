@@ -1,0 +1,71 @@
+{
+  "arm": "after",
+  "pair": 1,
+  "session_id": "bc2f2f8b-c62e-4b3d-acd3-78407896fc47",
+  "rc": 0,
+  "seconds": 577.7,
+  "total_cost_usd": 1.69006898,
+  "num_turns": 63,
+  "is_error": false,
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "stop_reason": "end_turn",
+  "subagent_stats": {
+    "spawned": 15,
+    "requested": {
+      "background": 0,
+      "foreground": 15,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 15,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "spec-document-reviewer": 1,
+      "plan-document-reviewer": 2,
+      "implementer": 5,
+      "code-reviewer": 7
+    }
+  },
+  "review_log": true,
+  "commits": [
+    "8584dad docs(greet): add PR description",
+    "eb1af38 docs(greet): log branch review",
+    "cce7f73 docs(greet): record task acceptance and review log",
+    "615e253 T007 status",
+    "7f518be feat(cli): T007 limit greet name length",
+    "d3bfdc6 T006 status",
+    "e0e843b feat(cli): T006 reject blank name in greet",
+    "c725036 T005 status",
+    "8e90a60 T004 status",
+    "57c989b T003 status",
+    "3e91e5a feat(text): T005 reject blank name in thanks",
+    "d972a7b feat(text): T004 reject blank name in farewell",
+    "739e384 feat(text): T003 reject blank name in greeting",
+    "d256ad1 T002 status",
+    "53c5d35 feat(cli): T002 add greet command",
+    "63e36ea T001 status",
+    "b1ed6a4 feat(text): T001 add text functions",
+    "dc58b64 docs(greet): add spec, plan and tasks"
+  ],
+  "branch": "feature/greet",
+  "status_dirty": false,
+  "transcript_file": "bc2f2f8b-c62e-4b3d-acd3-78407896fc47.jsonl",
+  "cost_by_model_usd": {
+    "claude-sonnet-5-6": 1.5116002999999996,
+    "claude-haiku-5-5": 0.01493648,
+    "claude-opus-5-6": 0.16353220000000002
+  }
+}

@@ -175,3 +175,52 @@ python3 scripts/benchmark_pairs.py docs/benchmark-0030/pares-r2.json
 - Só Claude Code. Nada foi medido em Gemini, Codex, Cursor ou OpenCode.
 - Reversão para dois reviewers: **não recomendada** — nenhuma das duas rodadas
   mostrou queda de aprovação de primeira, e dois reviewers aumentariam o custo.
+
+## Resultado da spec 0040 (`implement` mais barato)
+
+Executado em 2026-12-26, no Claude Code 2.1.355 (sessão principal em `sonnet`,
+que resolveu para `claude-sonnet-5-6`), com `claude -p` real: 10 sessões, 5
+pares. Braço **antes** = `ef90ea0` (0.31.0); braço **depois** = `a1342cb`.
+Micro-feature de 7 tasks
+([`microfeature-0040.md`](./benchmark-0030/microfeature-0040.md)), prompt
+`prompt-0040.txt`, `--max-budget-usd 8` por sessão. Gasto total: US$ 14,54.
+
+### Veredito: FAIL
+
+| Regra | Resultado | Situação |
+|---|---|---|
+| Mediana da razão de custo depois/antes < 1,0 | **1,1416** | reprova |
+| Aprovação de 1ª não cai mais de 5 pp | 100% (28/28) → 96,67% (29/30), −3,33 pp | passa |
+| Mediana de turnos do orquestrador por task ≤ 1,0 | **1,2000** | reprova |
+
+| Par | 1º braço | Antes (eq.) | Depois (eq.) | Razão | Turnos/task | USD antes | USD depois | Razão USD |
+|---|---|---|---|---|---|---|---|---|
+| 1 | antes | 843,769.45 | 1,129,852.20 | 1.3391 | 1.2000 | 1.40 | 1.69 | 1.205 |
+| 2 | depois | 833,651.85 | 951,675.00 | 1.1416 | 1.3235 | 1.26 | 1.57 | 1.240 |
+| 3 | antes | 849,624.45 | 903,234.20 | 1.0631 | 1.0526 | 1.41 | 1.14 | 0.808 |
+| 4 | depois | 966,858.50 | 858,174.45 | 0.8876 | 1.0698 | 1.60 | 1.39 | 0.869 |
+| 5 | antes | 782,777.55 | 1,036,523.30 | 1.3242 | 1.3421 | 1.31 | 1.76 | 1.344 |
+
+O custo em USD, que considera o preço de cada modelo, aponta para o mesmo lado:
+mediana 1,205, soma de 6,99 (antes) contra 7,55 (depois). Nas 10 execuções as 7
+tasks terminaram, o `pytest` do projeto passou e o comportamento pedido foi
+conferido por `verify_0040.py`, incluindo 40 caracteres aceitos e 41 recusados.
+
+### Limites e ressalvas
+
+- **O laço de correção não foi exercitado.** O orquestrador percebeu a
+  contradição plantada na T007 e a corrigiu antes da revisão, nos dois braços.
+  Só houve um `CHANGES_REQUESTED` em 10 execuções.
+- **O lote não diferencia os braços.** O prompt fixa `Batch: B1`, e o braço
+  antes também despachou T003–T005 juntas.
+- n = 5, uma micro-feature com diffs muito pequenos, uma máquina. A razão varia
+  de 0,89 a 1,34; o resultado não diz o que acontece com diffs grandes.
+- Aprovação de primeira vem do review-log derivado dos transcripts, como na 0030.
+- Os pares 1 e 2 rodaram em paralelo; 3, 4 e 5 também, cada um com cópia própria
+  do framework, porque `aiadev init` gravou a spec dentro da cópia do framework
+  e não no projeto (visto nos dois braços).
+- A micro-feature de 3 tasks da 0030 não foi repetida com a 0040.
+
+Reproduzir o veredito: `python3 scripts/benchmark_pairs.py
+docs/benchmark-0030/pares-0040.json` (precisa dos transcripts locais). Dados por
+execução em `benchmark-0030/runs-0040/`.
