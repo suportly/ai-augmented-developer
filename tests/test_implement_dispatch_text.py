@@ -458,7 +458,7 @@ def test_credits_names_superpowers_commit_and_five_mechanisms() -> None:
 
 def test_changelog_unreleased_records_0040_changes() -> None:
     body = _unreleased()
-    for term in ("review-package", "tasks scan", "Batch", "522986d", "13895", "+1255", "11 of the existing specs"):
+    for term in ("review-package", "tasks scan", "Batch", "522986d", "13892", "+1252", "11 of the existing specs"):
         assert term in body
     assert "`aiadev tasks done` now commits only the status" in body
     assert "No cost reduction is claimed" in body
@@ -687,3 +687,20 @@ def test_fix_rounds_and_wave_pass_base_and_reuse_the_returned_package() -> None:
     assert "package path it returns" in loop
     assert "`Base` = HEAD before the wave" in _rcr()
     assert "ONE package for the whole batch" in _flat(BATCHING)
+
+
+def test_gate_log_is_a_plain_append_to_the_feature_log() -> None:
+    gate = _gate()
+    assert "Append one JSON line to this feature's `specs/<branch>/.review-log.jsonl`" in gate
+    assert "regardless of verdict" in gate
+    assert "append_review_entry" not in gate
+
+
+def test_reviewer_prompt_forbids_pasted_diff_and_test_output() -> None:
+    assert "paths only (no diff or test output)" in _reviewer_prompt()
+
+
+def test_budget_reasons_match_the_current_tier_rules() -> None:
+    text = (ROOT / "docs" / "instruction-budget.json").read_text(encoding="utf-8")
+    assert "lido em todo despacho" not in text and "every dispatch" not in text
+    assert "0040 T026" in text

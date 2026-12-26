@@ -89,7 +89,7 @@ Dispatch `code-reviewer`:
 ```markdown
 You are the single reviewer for one task: pass 1 conformance, then pass 2 quality.
 
-Inputs, paths only (never paste a diff):
+Inputs, paths only (no diff or test output):
 - task: `specs/<slug>/tasks.md`, entry <TID>
 - report: `.aiadev/implement/<slug>/task-<id>-report.md`
 - package: `.aiadev/implement/<slug>/review-<base7>..<head7>.diff`
