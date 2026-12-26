@@ -244,6 +244,7 @@ def test_command_line_contains_the_adr14_flags(rec, tree, tmp_path, capsys):
     assert argv[argv.index("--threshold") + 1] == "0"
     # privacy: without it the report (prompts, verdicts) is published to claude.ai
     assert "--no-publish" in argv
+    assert "--scaffold" in argv  # cases start in an empty directory without it
     assert Path(call["cwd"]).resolve() == tree.resolve()
     # the cap is announced before anything runs
     out = capsys.readouterr().out
@@ -636,10 +637,7 @@ def test_fixture_sample_parses_with_the_scripts_parser(rec):
     data = json.loads(SAMPLE.read_text(encoding="utf-8"))
     parsed = rec.parse_agent_output(data)
     assert parsed.partial is False
-    # The sample is a real capture from 2026-12-12; cases added later (0040/T021)
-    # have no capture until the maintainer authorizes a recording.
-    not_yet_captured = {"review-reads-package-file"}
-    real_cases = {p.name for p in (ROOT / "evals").iterdir() if p.is_dir()} - not_yet_captured
+    real_cases = set(rec.evals_check.list_case_dirs(ROOT))  # skips evals/results/
     assert set(parsed.cases) == real_cases
     for runs in parsed.cases.values():
         assert len(runs) >= 5
@@ -659,7 +657,7 @@ def test_fixture_carries_every_documented_field_the_parser_reads(rec):
 
 def test_fixture_is_a_real_capture_without_local_paths():
     readme = (FIXTURE_DIR / "README.md").read_text(encoding="utf-8")
-    assert "2026-12-12" in readme and "T023" in readme
+    assert "2026-12-26" in readme and "T024" in readme
     assert "real" in readme.lower()
     raw = SAMPLE.read_text(encoding="utf-8")
     assert "/Users/" not in raw and "/home/" not in raw

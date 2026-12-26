@@ -61,7 +61,7 @@ Templates (`templates/*.md`) and presets (`presets/<name>/`) need:
 
 ### Behaviour evals
 
-`evals/` holds six behaviour cases (skills that must trigger, reviewers that
+`evals/` holds seven behaviour cases (skills that must trigger, reviewers that
 must catch a planted defect). `evals/coverage.yaml` binds each case to the
 files it exercises (`covers`) and to a minimum number of passing runs
 (`min_k`). `evals/record.json` is the recorded result, with a hash of those

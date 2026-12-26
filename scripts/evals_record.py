@@ -12,7 +12,7 @@ The command it builds (target first, as the documentation requires, because
 
     claude plugin eval . --runs <n> --ablation none --trust-plugin \\
         --allow-tools Read Glob Grep Skill Agent \\
-        --max-cost-usd <cap> --threshold 0 --no-publish --json <tmp>/result.json
+        --max-cost-usd <cap> --threshold 0 --no-publish --scaffold --json <tmp>/result.json
 
 - ``--runs`` below 5 is refused before anything runs (ADR-14).
 - ``--ablation none`` skips the no-plugin arm: half the cost of a recording.
@@ -26,6 +26,9 @@ The command it builds (target first, as the documentation requires, because
   file that does not load, a run that ended on an API error) instead of
   "some case scored below 1.0", which is normal at k < n.
 - ``--no-publish`` keeps the report (prompts, verdicts) off claude.ai.
+- ``--scaffold`` runs the ``scaffold_script`` of a case (our own Bash, outside
+  the agent's sandbox): every run starts in an empty directory, so a case that
+  reads a fixture file needs it.
 
 Nothing is written unless every precondition holds: the command exists and
 its ``plugin eval --help`` lists ``--runs`` and ``--max-cost-usd``, ``evals/``
@@ -222,6 +225,7 @@ def build_command(agent: str, runs: int, max_cost_usd: float, json_path: Path) -
         "--max-cost-usd", f"{max_cost_usd:g}",
         "--threshold", "0",
         "--no-publish",
+        "--scaffold",
         "--json", str(json_path),
     ]
 

@@ -1,13 +1,14 @@
 # Eval output sample
 
-`plugin-eval-output.sample.json` is the real `--json` result of the first
-recording of the behaviour evals (task T023 of spec 0038): `claude plugin eval`
-on Claude Code 2.1.346, 2026-12-12, six cases with five runs each,
-`--ablation none`. It replaced a sample that had been assembled by hand from
-the documentation (<https://code.claude.com/docs/en/plugin-evals.md>).
+`plugin-eval-output.sample.json` is the real `--json` result of the
+recording made for spec 0040 (task T024): `claude plugin eval` on Claude Code
+2.1.355, 2026-12-26, seven cases with five runs each, `--ablation none`,
+`--scaffold`, four runs at a time. It replaced the capture of 2026-12-12
+(spec 0038, T023, six cases). Format:
+<https://code.claude.com/docs/en/plugin-evals.md>.
 
 Two things were changed after the capture, and nothing else: the absolute path
-of the repository became `<repo>` and each temporary run directory became
+of the repository became `<repo>` and each temporary run directory (and its home) became
 `<tmp>`. The prompts and fixtures inside it are the fictional ones of the
 cases under `evals/`.
 

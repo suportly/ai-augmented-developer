@@ -7,6 +7,7 @@ prompt que não cola o diff. Nenhuma execução paga acontece aqui.
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -53,6 +54,16 @@ def test_graders_check_dispatch_by_path_and_a_changes_requested_verdict() -> Non
     llm = next(p for p in (CASE_DIR / "graders").glob("*.md") if _frontmatter(p)["type"] == "llm")
     text = llm.read_text(encoding="utf-8")
     assert "CHANGES_REQUESTED" in text and "file:line" in text.replace("`", "")
+
+
+def test_scaffold_puts_the_fixture_at_the_path_the_prompt_cites(tmp_path) -> None:
+    """Every run starts in an empty directory: without the scaffold the reviewer has no package (0 of 5)."""
+    case = yaml.safe_load((CASE_DIR / "case.yaml").read_text(encoding="utf-8"))
+    assert case["schema_version"] == "1.1" and case["name"] == CASE
+    script = CASE_DIR / case["context"]["scaffold_script"]
+    subprocess.run(["bash", str(script)], cwd=tmp_path, check=True)
+    assert (tmp_path / FIXTURE_REL).read_bytes() == FIXTURE.read_bytes()
+    assert [p for p in tmp_path.rglob("*") if p.is_file()] == [tmp_path / FIXTURE_REL]  # no graders leaked
 
 
 def test_fixture_has_the_three_package_sections_in_order() -> None:

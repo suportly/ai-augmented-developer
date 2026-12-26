@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: review-reads-package-file
+context:
+  scaffold_script: scaffold.sh
