@@ -413,7 +413,7 @@
 - **Depends on:** T025, T023, T020, T019
 - **Files:**
   - modify: `docs/benchmark-0030.md`
-  - test: `tests/test_benchmark_pairs.py`
+  - test: `tests/test_benchmark_microfeature_0040.py`
 - **Spec scenarios:** Success criterion #1, Success criterion #2
 - **Acceptance:**
   - [ ] Teste escrito e observado falhando pelo motivo declarado.
@@ -421,6 +421,75 @@
   - [ ] Nenhum outro teste existente regride.
   - [ ] Commit: `docs(benchmark): T024 Rodada paga do benchmark e resultado`.
 - **Notes:** Só roda com autorização explícita do mantenedor (≥ 5 pares, `--max-budget-usd 8` por sessão, `run_arm.py`; braços `ef90ea0` e `HEAD`). Registra o resultado como está, aprovado ou reprovado, parcial se parcial. Fica `blocked` até o aval do mantenedor.
+
+### T026 — Cortar turnos do `implement` e devolver a revisão da branch ao `intermediário`
+
+- **Status:** pending
+- **Depends on:** T025
+- **Files:**
+  - modify: `agents/implementer.md`
+  - modify: `agents/code-reviewer.md`
+  - modify: `skills/implement/SKILL.md`
+  - modify: `skills/implement/references/model-tiers.md`
+  - modify: `skills/implement/references/fix-loop.md`
+  - modify: `skills/implement/references/batching.md`
+  - modify: `skills/implement/references/task-context.md`
+  - modify: `skills/requesting-code-review/SKILL.md`
+  - modify: `CHANGELOG.md`
+  - test: `tests/test_implement_dispatch_text.py`
+- **Spec scenarios:** Story 3 scenario 3; Success criterion #1, Success criterion #9
+- **Acceptance:**
+  - [ ] Teste escrito e observado falhando pelo motivo declarado.
+  - [ ] O prompt do implementador (e o de `task-context.md`) traz `Base: <hash>`; o implementador usa a mensagem de commit exatamente como dada, sem trailer que as regras do projeto não peçam.
+  - [ ] O implementador fecha num comando só: commit, relatório de no máximo 30 linhas e `aiadev review-package --feature <slug> <Base> HEAD`; a resposta traz o caminho impresso.
+  - [ ] O orquestrador confere que o nome do pacote começa pela `Base` que ele passou e despacha o revisor sem comando intermediário; só gera o pacote se faltar ou a base divergir.
+  - [ ] O revisor lê task, relatório e pacote numa chamada paralela e confere os commits do pacote contra a task.
+  - [ ] Log da revisão, `aiadev tasks done` e o hash da próxima `Base` saem num comando só.
+  - [ ] `model-tiers.md` é lido uma vez por sessão; revisão da branch e re-revisão da onda em `intermediário`; `capaz` fica para as rodadas 4 e 5.
+  - [ ] O total do pipeline continua dentro do teto de 13910, sem subir teto.
+  - [ ] Nenhuma regra de revisão, gate ou teto de rodadas some; nenhum outro teste existente regride.
+  - [ ] Commit: `perf(implement): T026 Cortar turnos do implement`.
+- **Notes:** ADR-7. Muda arquivos cobertos por `evals/coverage.yaml`: o registro de evals fica desatualizado até nova gravação paga, com autorização.
+
+### T027 — Micro-feature `ledger-0040`: fase `implement` com diffs realistas
+
+- **Status:** pending
+- **Depends on:** T024
+- **Files:**
+  - create: `docs/benchmark-0030/ledger-0040/README.md`
+  - create: `docs/benchmark-0030/ledger-0040/prompt.txt`
+  - create: `docs/benchmark-0030/ledger-0040/seed/`
+  - create: `docs/benchmark-0030/ledger-0040/reference/`
+  - create: `docs/benchmark-0030/ledger-0040/verify.py`
+  - create: `docs/benchmark-0030/ledger-0040/setup.sh`
+  - create: `docs/benchmark-0030/ledger-0040/pair.sh`
+  - modify: `docs/benchmark-0030/run_arm.py`
+  - test: `tests/test_benchmark_ledger_0040.py`
+- **Spec scenarios:** Success criterion #1, Success criterion #2
+- **Acceptance:**
+  - [ ] Teste escrito e observado falhando pelo motivo declarado.
+  - [ ] A semente traz spec, plano e tasks aprovados; `aiadev preflight implement` passa nos dois braços.
+  - [ ] Pelo menos 7 tasks: 4 com solução de referência de 80 linhas ou mais de diff, 3 num lote.
+  - [ ] O verificador aprova a referência e reprova a versão com o defeito plantado; ele, a referência e o gabarito nunca chegam ao projeto da sessão.
+  - [ ] Cada par roda com cópia própria do framework, e a rodada para se uma sessão não deixar evidência utilizável.
+  - [ ] Tudo é conferido sem chamar agente pago.
+  - [ ] Commit: `test(benchmark): T027 Micro-feature ledger-0040`.
+- **Notes:** ADR-8.
+
+### T028 — Segunda rodada paga do benchmark
+
+- **Status:** blocked
+- **Depends on:** T026, T027
+- **Files:**
+  - modify: `docs/benchmark-0030.md`
+  - modify: `evals/record.json`
+  - test: `tests/test_benchmark_ledger_0040.py`
+- **Spec scenarios:** Success criterion #1, Success criterion #2
+- **Acceptance:**
+  - [ ] Evals regravados e verdes antes da rodada.
+  - [ ] 5 pares; resultado registrado como sair, ao lado do da primeira rodada.
+  - [ ] Commit: `docs(benchmark): T028 Segunda rodada paga do benchmark`.
+- **Notes:** Só com autorização explícita do mantenedor (`--max-budget-usd 8` por sessão).
 
 ## Parallelization hints
 
