@@ -435,6 +435,8 @@
   - modify: `skills/implement/references/batching.md`
   - modify: `skills/implement/references/task-context.md`
   - modify: `skills/requesting-code-review/SKILL.md`
+  - modify: `skills/requesting-code-review/references/review-gate.md`
+  - modify: `docs/instruction-budget.json`
   - modify: `CHANGELOG.md`
   - test: `tests/test_implement_dispatch_text.py`
 - **Spec scenarios:** Story 3 scenario 3; Success criterion #1, Success criterion #9
@@ -449,7 +451,7 @@
   - [ ] O total do pipeline continua dentro do teto de 13910, sem subir teto.
   - [ ] Nenhuma regra de revisão, gate ou teto de rodadas some; nenhum outro teste existente regride.
   - [ ] Commit: `perf(implement): T026 Cortar turnos do implement`.
-- **Notes:** ADR-7. Muda arquivos cobertos por `evals/coverage.yaml`: o registro de evals fica desatualizado até nova gravação paga, com autorização.
+- **Notes:** ADR-7. `docs/instruction-budget.json` só no texto de `reason`, sem subir teto. Muda arquivos cobertos por `evals/coverage.yaml`: o registro de evals fica desatualizado até nova gravação paga, com autorização.
 
 ### T027 — Micro-feature `ledger-0040`: fase `implement` com diffs realistas
 
