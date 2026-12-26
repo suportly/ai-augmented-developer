@@ -458,7 +458,7 @@ def test_credits_names_superpowers_commit_and_five_mechanisms() -> None:
 
 def test_changelog_unreleased_records_0040_changes() -> None:
     body = _unreleased()
-    for term in ("review-package", "tasks scan", "Batch", "522986d", "13907", "+1267", "11 of the existing specs"):
+    for term in ("review-package", "tasks scan", "Batch", "522986d", "13906", "+1266", "11 of the existing specs"):
         assert term in body
     assert "`aiadev tasks done` now commits only the status" in body
     assert "No cost reduction is claimed" in body
@@ -716,11 +716,11 @@ def _section(path: pathlib.Path, start: str, end: str) -> str:
 def test_reviewer_compares_head_with_the_package_in_both_modes() -> None:
     prompt = " ".join(_reviewer_prompt().split())
     assert "Read them and run `git rev-parse HEAD` in one parallel call" in prompt
-    assert "`HEAD` other than `<head7>` is a finding" in prompt
+    assert "With a package, `HEAD` other than `<head7>` is a finding" in prompt
     agent = _flat(REVIEWER)
     assert (
-        "Per task and re-review: run `git rev-parse HEAD` in that same call; `HEAD` other "
-        "than the package's `<head7>` is a finding."
+        "Per task and re-review: run `git rev-parse HEAD` in that same call; when there "
+        "is a package, `HEAD` other than its `<head7>` is a finding."
     ) in agent
 
 
@@ -765,3 +765,43 @@ def test_first_base_is_read_in_step_0_after_artifact_fixes() -> None:
     step0 = _section(SKILL, "0. **First call**", "1. **Read the row**")
     assert step0.index("Block: fix in the artifacts") < step0.index("With artifact fixes committed, run")
     assert step0.endswith("prints the first `Base`. Re-read it if you commit between tasks.")
+
+
+# --- T026: rules that could be deleted with no test failing ---
+def test_close_never_skips_hooks() -> None:
+    assert "Never `--no-verify`." in _section(SKILL, "7. **Close", "8. Not green")
+
+
+def test_gate_runs_after_each_reviewer_answer() -> None:
+    gate = _section(SKILL, "## Reviewer re-dispatch gate", "If the loop itself fails")
+    assert "After each reviewer answer, run the gate in" in gate
+
+
+def test_batch_close_command_starts_with_the_log_entry() -> None:
+    close = _section(BATCHING, "## Close", "- Fix rounds follow")
+    assert "in ONE command, as in step 7 of `SKILL.md`: the log entry, then `aiadev tasks done" in close
+
+
+def test_fix_round_without_a_commit_sends_findings_and_report_only() -> None:
+    rounds = _section(FIX_LOOP, "## Rounds", "## Rejection")
+    assert "No fix commit: send only the findings and the report." in rounds
+
+
+def test_late_rounds_keep_the_base_and_commit_rules() -> None:
+    late = _section(FIX_LOOP, "- Rounds 4-5:", "- After round 5")
+    assert "with the same `Base` and `Commit` rules" in late
+
+
+def test_foreign_commit_goes_to_the_user() -> None:
+    rounds = _section(FIX_LOOP, "## Rounds", "## Rejection")
+    assert "A commit that is not of the task: ask the user." in rounds
+
+
+def test_reviewer_lists_three_verifications_or_does_not_approve() -> None:
+    rule = _section(REVIEWER, "## Output rule for APPROVED", "## What NOT to Do")
+    assert "listing **at least 3** verifications you actually performed" in rule
+    assert "If you cannot list 3, re-read, or report `CHANGES_REQUESTED`" in rule
+
+
+def test_implementer_reports_a_refused_empty_range() -> None:
+    assert "Empty range refused: say so." in _flat(AGENT)

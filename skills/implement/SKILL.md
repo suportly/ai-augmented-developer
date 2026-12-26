@@ -32,7 +32,7 @@ Needs a clean `spec.md`, a `plan.md` with a ticked Constitution Check and a `tas
 
 ## The loop
 
-Run the steps for each task in declared order.
+Take the tasks in declared order.
 
 The **orchestrator** (you), not the implementer, owns `tasks.md`; the subagent's file list never includes it. No parallel implementers on tasks touching the same files.
 
@@ -42,7 +42,7 @@ The **orchestrator** (you), not the implementer, owns `tasks.md`; the subagent's
 1. **Read the row** with the rules of `aiadev.tasks_status`. Malformed status, a value outside `pending|in_progress|blocked|done`, or a `done`-prefix violation: halt non-zero, surface the error verbatim, no auto-repair.
 2. **Skip if `done`**. `in_progress` counts as `pending`: re-dispatch.
 3. **Task context.** When `task_context: true` in `preset.yaml` or `--task-context`, follow `references/task-context.md`.
-4. **Dispatch the `implementer` agent** with the prompt below, `description` `implement: <TID> <title>` (reviewer: `review: <TID> <title>`). Hand-craft the context, no history.
+4. **Dispatch the `implementer` agent** with the prompt below, `description` `implement: <TID> <title>` (reviewer: `review: <TID> <title>`). Hand-craft context, no history.
    Every dispatch names a level `barato|intermediário|capaz` from `references/model-tiers.md` (read once per session); Claude Code: pass its model as `model` of `Agent`.
 5. **Act on the return status** (below).
 6. **Prose tier: no reviewer.** If every file of the task is prose markdown under `docs/` or root docs (README, CHANGELOG, CONTRIBUTING), run `npx markdownlint-cli2 <files>` (plus `python3 scripts/validate_skills.py` if it exists), append the result to the `--commit` text of step 7 (without the `echo`) and do not dispatch a reviewer. Not prose: `docs/instruction-budget.json`, `docs/pipeline-path.yaml`, anything under `skills/`, `agents/`, `rules/`, `templates/`, `commands/`, `src/`, `tests/`.
@@ -96,7 +96,7 @@ Inputs, paths only (no diff or test output):
 - package: `.aiadev/implement/<slug>/review-<base7>..<head7>.diff`
 - constraints tying the task: <spec scenarios, preset rules>
 Read them and run `git rev-parse HEAD` in one parallel call; cite `file:line`.
-`HEAD` other than `<head7>` is a finding.
+With a package, `HEAD` other than `<head7>` is a finding.
 If pass 1 has findings: STOP. Return CHANGES_REQUESTED with only those, skip quality.
 
 Level: <barato|intermediário|capaz>

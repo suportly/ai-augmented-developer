@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `preflight implement` now BLOCKS two tasks that `modify` the same file without a `Depends on` between
   them. Effect on old specs: 11 of the existing specs in this repository would now have blocks;
   `AIADEV_PREFLIGHT=warn` downgrades the block to a warning.
-- The always-loaded pipeline text grows from 12640 to 13907 tokens (+1267: implement +855,
+- The always-loaded pipeline text grows from 12640 to 13906 tokens (+1266: implement +854,
   requesting-code-review +292, tasks +120; `model-tiers.md` is read once per session, and
   re-read by the branch review only in a fresh session, not counted there). This is a
   declared cost. Acceptance is the 0030 yardstick (cost per feature and turns per task), and its
