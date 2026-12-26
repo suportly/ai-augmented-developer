@@ -20,6 +20,7 @@ _HEADING = re.compile(r"^###\s+(T\d+)\s*[—–-]\s*(.*?)\s*$")
 _FIELD = re.compile(r"^- \*\*([^*]+?):\*\*\s*(.*?)\s*$")
 _FILE_ITEM = re.compile(r"^\s*-\s+(create|modify|test):\s*`?([^`\s]+)`?\s*$")
 _ID = re.compile(r"T\d+")
+_RANGE_SEP = re.compile(r"\s*(?:[—–-]|\.\.\.?)\s*")
 _MARK = re.compile(r"B\d+")
 _COMMENT = re.compile(r"<!--.*?-->")
 _TOP_HEADING = re.compile(r"^#{1,2}\s")
@@ -44,6 +45,7 @@ def parse_tasks(text: str) -> list[TaskNode]:
     tasks: list[TaskNode] = []
     current: TaskNode | None = None
     in_files = False
+    raw_deps: dict[int, str] = {}  # index in ``tasks``; expanded once all ids are known
     for n, line in enumerate(text.splitlines(), start=1):
         m = _HEADING.match(line)
         if m:
@@ -63,7 +65,7 @@ def parse_tasks(text: str) -> list[TaskNode]:
             value = _COMMENT.sub("", f.group(2)).strip()
             in_files = name == "files"
             if name == "depends on":
-                current.depends_on = [] if value in _DASHES else _ID.findall(value)
+                raw_deps[len(tasks) - 1] = "" if value in _DASHES else value
             elif name == "batch":
                 if value not in _DASHES:
                     current.batch_raw = value
@@ -78,7 +80,32 @@ def parse_tasks(text: str) -> list[TaskNode]:
                 current.unreadable.append((n, line.strip().lstrip("- ").strip()))
             else:
                 in_files = False
+    known = [t.id for t in tasks]
+    for i, value in raw_deps.items():
+        tasks[i].depends_on = _dependency_ids(value, known)
     return tasks
+
+
+def _dependency_ids(value: str, known: list[str]) -> list[str]:
+    """Ids of a ``Depends on`` value, expanding ranges such as ``T001–T003``.
+
+    Both endpoints are always kept (so an unknown one is still reported); the ids
+    between them are added when they exist. A reversed range keeps its order.
+    """
+    out: list[str] = []
+    prev: re.Match[str] | None = None
+    for m in _ID.finditer(value):
+        if prev and _RANGE_SEP.fullmatch(value, prev.end(), m.start()):
+            a, b = int(prev.group()[1:]), int(m.group()[1:])
+            inner = sorted(
+                (k for k in known if min(a, b) < int(k[1:]) < max(a, b)),
+                key=lambda k: int(k[1:]),
+                reverse=a > b,
+            )
+            out.extend(inner)
+        out.append(m.group())
+        prev = m
+    return list(dict.fromkeys(out))
 
 
 def read_tasks(path: str | Path) -> list[TaskNode]:

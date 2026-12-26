@@ -27,13 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `preflight implement` now BLOCKS two tasks that `modify` the same file without a `Depends on` between
   them. Effect on old specs: 11 of the existing specs in this repository would now have blocks;
   `AIADEV_PREFLIGHT=warn` downgrades the block to a warning.
-- The always-loaded pipeline text grows from 12640 to 13906 tokens (+1266: implement +819,
-  requesting-code-review +327, tasks +120; `model-tiers.md` is read at every dispatch). This is a
+- The always-loaded pipeline text grows from 12640 to 13882 tokens (+1242: implement +802,
+  requesting-code-review +320, tasks +120; `model-tiers.md` is read at every dispatch). This is a
   declared cost. Acceptance is the 0030 yardstick (cost per feature and turns per task), and its
   paid round has NOT been run yet. No cost reduction is claimed.
 - Every `implement` dispatch now names a model tier: `barato` maps to `haiku` (mechanical task with
-  complete code in the plan), `intermediário` to `sonnet`, `capaz` to `opus` (branch review and rounds
-  4-5 of the fix loop). Outside Claude Code (Antigravity, Codex, Gemini CLI, OpenCode) the tier is only a
+  complete code in the plan), `intermediário` to `sonnet`, `capaz` to `opus` (branch review, its fix-wave
+  re-review, and rounds 4-5 of the fix loop). Outside Claude Code (Antigravity, Codex, Gemini CLI,
+  OpenCode) the tier is only a
   textual recommendation and the installed agent does not change level. Known risk: the cheap model
   spends 2-3x more turns on multi-step work (a superpowers measurement, not ours); the table goes back
   to `sonnet` with one line if the benchmark shows a higher cost.

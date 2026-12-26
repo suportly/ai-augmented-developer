@@ -5,8 +5,6 @@ description: Use before opening a PR. Dispatches a reviewer subagent.
 
 # Requesting Code Review
 
-Review the branch once all tasks are complete and tests pass, before opening any PR.
-
 **Announce at start:** "Using requesting-code-review skill. Dispatching the reviewer."
 
 ## Review Preparation Checklist
@@ -30,6 +28,8 @@ they touch, citing each edge as `path:symbol` with its confidence label per `rul
 
 This is the only review of the branch. Use the `code-reviewer` agent, `description` `review: branch <slug>`. No
 side document: the prompt carries paths and base ref; the reviewer reads the diff.
+Resolve every `Level` through `skills/implement/references/model-tiers.md`; Claude
+Code: pass that model as `model` of `Agent`.
 
 **Never pass session history**; send a focused prompt:
 
@@ -54,7 +54,7 @@ Return: APPROVED or CHANGES_REQUESTED with specific issues and suggested fixes.
 
 ## Recording the review verdict
 
-Write `.aiadev/review.yaml` at the repo root with the verdict, for `finishing-a-branch`. Schema:
+Write `.aiadev/review.yaml` at the repo root with the verdict. Schema:
 
 ```yaml
 status: approved          # or: changes_requested
@@ -67,12 +67,12 @@ reason: <one line>        # required only when status: changes_requested
 ## Handling Review Feedback
 
 ### APPROVED
-Any minor triaged `required` makes the verdict CHANGES_REQUESTED; `--clean` runs only after the final APPROVED with ZERO `required`. Write `.aiadev/review.yaml` with `status: approved` and a UTC `timestamp:`, run `aiadev review-package --feature <slug> --clean` (removes package, reports and `minors.md`), then `finishing-a-branch`.
+Any minor triaged `required` makes the verdict CHANGES_REQUESTED; `--clean` runs only after the final APPROVED with ZERO `required`. Write `.aiadev/review.yaml` (`status: approved`), run `aiadev review-package --feature <slug> --clean` (removes package, reports and `minors.md`), then `finishing-a-branch`.
 
 ### CHANGES_REQUESTED
-Write `.aiadev/review.yaml` with `status: changes_requested`, a `timestamp:`, and a one-line `reason:`. Fix in ONE wave:
-1. Send ONE implementer the whole list: the required findings plus the minors triaged `required`. Tests updated, full suite re-run.
-2. Dispatch ONE re-review of only the wave diff (`aiadev review-package` of the wave; code-reviewer re-review mode). There is no second wave: if it still rejects, escalate to the user. If the wave re-review is APPROVED, write `.aiadev/review.yaml` with `status: approved`.
+Write `.aiadev/review.yaml` (`changes_requested`, with `reason:`). Fix in ONE wave:
+1. Send ONE implementer (`Level: intermediário`) the whole list: the required findings plus the minors triaged `required`. Tests updated, full suite re-run.
+2. Dispatch ONE re-review (`Level: capaz`) of only the wave diff (`aiadev review-package` of the wave; code-reviewer re-review mode). There is no second wave: if it still rejects, escalate to the user. If the wave re-review is APPROVED, follow the whole APPROVED path.
 
 ### Escalate to User When
 Reviewer and implementer disagree on architecture, the fix needs a significant design change, or the per-task loop passes 5 rounds.

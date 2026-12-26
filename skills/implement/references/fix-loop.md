@@ -15,6 +15,16 @@ each round (a compacted session forgets it).
   what was already tried. If the previous implementer was already `capaz`, stay at `capaz`.
 - After round 5: escalate to the user with the open findings. There is no round 6.
 
+## Rejection that stopped at pass 1
+
+That reviewer skipped quality, and a re-review sees only the fix diff. Once
+those findings are resolved, and before `aiadev tasks done`, the reviewer must
+run pass 2 over the WHOLE task package (task base..current HEAD; batch: the
+whole batch package). Build it with `aiadev review-package` and ask the
+`code-reviewer` for pass 2. Its findings open further rounds under the same
+5-round cap; its Non-blocking ones go to `minors.md`. The re-dispatch gate
+applies to it, on the task diff. If unsure whether pass 2 ran, run it.
+
 ## Minor findings
 
 A finding the reviewer lists as Non-blocking does not open a round. Append it to

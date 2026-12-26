@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import pathlib
 
+import pytest
+
 AGENT = pathlib.Path(__file__).resolve().parent.parent / "agents" / "implementer.md"
 
 
@@ -180,6 +182,11 @@ def test_every_dispatch_prompt_names_a_tier() -> None:
     assert len(blocks) == 2
     for block in [*blocks, _task_context_prompt()]:
         assert "Level: <barato|intermediário|capaz>" in block
+    # branch review and both dispatches of the single fix wave
+    rcr = _rcr()
+    assert "Level: capaz Minors:" in rcr
+    assert "Send ONE implementer (`Level: intermediário`) the whole list" in rcr
+    assert "Dispatch ONE re-review (`Level: capaz`) of only the wave diff" in rcr
 
 
 def test_skill_points_to_model_tiers_and_names_levels() -> None:
@@ -448,7 +455,7 @@ def test_credits_names_superpowers_commit_and_five_mechanisms() -> None:
 
 def test_changelog_unreleased_records_0040_changes() -> None:
     body = _unreleased()
-    for term in ("review-package", "tasks scan", "Batch", "522986d", "13906", "+1266", "11 of the existing specs"):
+    for term in ("review-package", "tasks scan", "Batch", "522986d", "13882", "+1242", "11 of the existing specs"):
         assert term in body
     assert "`aiadev tasks done` now commits only the status" in body
     assert "No cost reduction is claimed" in body
@@ -480,10 +487,111 @@ def test_task_context_prompt_carries_slug_and_level() -> None:
     assert "Level: <barato|intermediário|capaz>" in lines
 
 
-def test_implementer_agent_commits_once_per_task_also_in_batch() -> None:
-    body = " ".join((ROOT / "agents" / "implementer.md").read_text(encoding="utf-8").split())
+def test_implementer_commits_per_task_and_per_fix_round_without_amend() -> None:
+    body = " ".join(_body().split())
     assert (
-        "Commit code and tests once per task (in a batch, one commit for each of its tasks), "
-        "subject starting `T<NNN> <title>`; never touch `tasks.md`."
+        "one commit per task (in a batch, one for each), subject starting `T<NNN> <title>`, "
+        "plus one NEW commit per fix round; never amend, never touch `tasks.md`."
     ) in body
-    assert "one commit per task of the batch" in " ".join(_batching().split())
+    assert "one commit per task of the batch" in _flat(BATCHING)
+
+
+# --- branch review fix wave ---
+def _flat(path: pathlib.Path) -> str:
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def test_pass_1_rejection_still_gets_pass_2_over_the_whole_task() -> None:
+    body = _fix_loop()
+    assert (
+        "Once those findings are resolved, and before `aiadev tasks done`, the reviewer "
+        "must run pass 2 over the WHOLE task package (task base..current HEAD; batch: "
+        "the whole batch package)."
+    ) in body
+    assert (
+        "Its findings open further rounds under the same 5-round cap; its Non-blocking "
+        "ones go to `minors.md`."
+    ) in body
+    assert "If unsure whether pass 2 ran, run it." in body
+    assert "pass 2 over the whole batch package" in _flat(BATCHING)
+    assert "do not redo the full passes unless asked." in _flat(REVIEWER)
+
+
+def test_preflight_conflict_and_batch_failures_are_reachable() -> None:
+    body = _flat(SKILL)
+    assert (
+        "`ok: false` aborts (`AIADEV_PREFLIGHT=warn` downgrades), except file-conflict "
+        "and batch issues: resolve those as a Block below and re-run preflight until `ok`."
+    ) in body
+    assert (
+        "Block: fix in the artifacts before T001 (declare `Depends on` or adjust the "
+        "task), or ask the user if it is scope."
+    ) in body
+    assert "Pre-flight non-zero exit aborts" not in body
+
+
+def test_package_base_survives_a_resume() -> None:
+    body = _flat(SKILL)
+    assert (
+        "base = HEAD before the task's FIRST dispatch; on resume, the parent of the "
+        "first hash of `git log --reverse --format=%h --grep='^<TID> ' "
+        "$(git merge-base HEAD main)..HEAD`"
+    ) in body
+    assert "head = HEAD after the implementer returns, reviewed even with no new commit" in body
+    assert "base = HEAD before dispatch" not in body
+    batching = _flat(BATCHING)
+    assert "base = HEAD before the batch's first dispatch" in batching
+    assert "one `--grep` per task id" in batching
+    assert "base = HEAD before the fix round" in _fix_loop()
+
+
+def test_resumed_range_contains_the_original_code(tmp_path: pathlib.Path) -> None:
+    import os
+    import re
+    import subprocess
+
+    from aiadev.review_package import ReviewPackageError, write_review_package
+
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.com",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.com",
+    }
+
+    def sh(cmd: str) -> str:
+        return subprocess.run(
+            cmd, shell=True, cwd=tmp_path, env=env, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    def commit(name: str, subject: str) -> None:
+        (tmp_path / name).write_text(f"content of {name}\n")
+        sh(f"git add {name} && git commit -q -m '{subject}'")
+
+    sh("git init -q -b main")
+    commit("old.py", "T001 same id in an older feature")
+    sh("git checkout -q -b feature/x")
+    commit("original.py", "T001 add code")
+    commit("extra.py", "T001 partial follow-up")
+    redispatch_head = sh("git rev-parse HEAD")
+    with pytest.raises(ReviewPackageError, match="empty"):
+        write_review_package(tmp_path, "x", redispatch_head, "HEAD")
+
+    (cmd,) = re.findall(r"`(git log --reverse [^`]+)`", _flat(SKILL))
+    first = sh(cmd.replace("<TID>", "T001")).splitlines()[0]
+    path, _ = write_review_package(tmp_path, "x", f"{first}^", "HEAD")
+    package = path.read_text(encoding="utf-8")
+    assert "+content of original.py" in package and "+content of extra.py" in package
+    assert "old.py" not in package
+
+
+def test_branch_review_resolves_level_to_a_model() -> None:
+    body = _rcr()
+    assert (
+        "Resolve every `Level` through `skills/implement/references/model-tiers.md`; "
+        "Claude Code: pass that model as `model` of `Agent`."
+    ) in body
+    assert "If the wave re-review is APPROVED, follow the whole APPROVED path." in body
+    tiers = _flat(TIERS)
+    assert "Revisão da branch e re-revisão da onda (`code-reviewer`): `capaz`." in tiers

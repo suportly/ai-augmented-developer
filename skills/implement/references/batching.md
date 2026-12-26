@@ -13,7 +13,8 @@ is dispatched and reviewed alone, as in `SKILL.md`.
 
 ## Review
 
-- The package covers BASE..HEAD of the whole batch (base = HEAD before dispatch).
+- The package covers BASE..HEAD of the whole batch (base = HEAD before the batch's first dispatch; on resume,
+  as in `SKILL.md`, with one `--grep` per task id).
 - The batch is ONE task-scoped review: the same two passes
   (conformance before quality, stop if pass 1 has findings) and `### Why no issues` on APPROVED, with
   non-trivial measured on the diff BASE..HEAD of the batch.
@@ -23,7 +24,8 @@ is dispatched and reviewed alone, as in `SKILL.md`.
   composite `task_id`. The verdict closes nothing: no `tasks done` for any task of the batch,
   the faltante and the already-fine ones alike, so NOT closed until the re-review of the fix
   approves. The fix follows `fix-loop.md` with the batch as one unit
-  (same implementer in rounds 1-3; the re-review gets only the fix diff).
+  (same implementer in rounds 1-3; the re-review gets only the fix diff;
+  a rejection that stopped at pass 1 still gets pass 2 over the whole batch package).
 
 ## Close
 

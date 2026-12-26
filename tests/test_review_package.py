@@ -373,3 +373,11 @@ def test_cli_init_refuses_base_head(two, monkeypatch) -> None:
     res = _run(repo, monkeypatch, "--feature", "demo", "--init", a, b)
     assert res.exit_code == 1 and "--init takes no BASE/HEAD" in res.output
     assert _no_output(repo)
+
+
+def test_cli_clean_refuses_base_head(two, monkeypatch) -> None:
+    repo, a, b = two
+    keep = _workspace(repo, "demo")
+    res = _run(repo, monkeypatch, "--feature", "demo", "--clean", a, b)
+    assert res.exit_code == 1 and "--clean takes no BASE/HEAD" in res.output
+    assert (keep / "x.diff").exists()

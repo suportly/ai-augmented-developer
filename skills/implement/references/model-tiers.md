@@ -1,7 +1,5 @@
 # Model tiers (read at every dispatch)
 
-Single map from tier to Claude Code model; one line per tier.
-
 | Tier | Claude Code model |
 |---|---|
 | `barato` | `haiku` |
@@ -13,7 +11,7 @@ Single map from tier to Claude Code model; one line per tier.
 - Task mecânica com código completo no plano e 1–2 arquivos: `barato`.
 - Task com integração entre arquivos ou julgamento de design: `intermediário`.
   Esse nível é também o piso do revisor por task: nunca abaixo dele.
-- Revisão da branch (`code-reviewer`): `capaz`.
+- Revisão da branch e re-revisão da onda (`code-reviewer`): `capaz`.
 - Rodada 4 ou 5 do laço de correção: sobe um nível acima do implementador
   anterior; se já estiver em `capaz`, permanece em `capaz`.
 

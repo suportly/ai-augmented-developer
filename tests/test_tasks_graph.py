@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from aiadev.tasks_graph import parse_tasks, read_tasks, unknown_dependencies
 
 SAMPLE = """\
@@ -305,3 +307,48 @@ def test_tasks_skill_states_batch_marking_rule():
     assert "Batch" in text and "B1" in text
     assert "create:" in text
     assert "behavior test" in text
+
+
+# --- ranges in `Depends on` ---
+def _range_deps(value: str, ids=("T001", "T002", "T003", "T007", "T008")):
+    text = "".join(f"### {i} — X\n" for i in ids)
+    text += f"### T009 — Y\n- **Depends on:** {value}\n"
+    return parse_tasks(text)[-1].depends_on
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["T001–T003", "T001 — T003", "T001-T003", "T001 - T003", "T001..T003", "T001 .. T003"],
+)
+def test_depends_on_range_is_expanded(value):
+    assert _range_deps(value) == ["T001", "T002", "T003"]
+
+
+def test_depends_on_range_mixed_with_list():
+    assert _range_deps("T001–T003, T007") == ["T001", "T002", "T003", "T007"]
+
+
+def test_depends_on_list_is_not_a_range():
+    assert _range_deps("T001, T003") == ["T001", "T003"]
+    assert _range_deps("T001 e T003") == ["T001", "T003"]
+
+
+def test_depends_on_range_keeps_unknown_endpoints_and_skips_missing_ids():
+    assert _range_deps("T003–T007") == ["T003", "T007"]
+    assert _range_deps("T007–T020") == ["T007", "T008", "T009", "T020"]
+    text = "### T001 — X\n- **Depends on:** T050–T051\n"
+    assert unknown_dependencies(parse_tasks(text)) == [("T001", "T050"), ("T001", "T051")]
+
+
+def test_depends_on_reversed_range_does_not_crash():
+    assert _range_deps("T003–T001") == ["T003", "T002", "T001"]
+
+
+def test_depends_on_range_orders_the_tasks_in_between():
+    (p,) = _pairs(
+        _t("T001", files=[("modify", "a.py")]),
+        _t("T002", files=[("modify", "x.py")]),
+        _t("T003", files=[("modify", "b.py")]),
+        _t("T004", deps="T001–T003", files=[("modify", "x.py")]),
+    )
+    assert p.severity == "ok"

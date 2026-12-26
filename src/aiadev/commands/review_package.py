@@ -54,6 +54,8 @@ def review_package_command(feature: str, clean: bool, init: bool, base: str | No
         _fail("--init cannot be combined with --clean")
     if init and (base is not None or head is not None):
         _fail("--init takes no BASE/HEAD")
+    if clean and (base is not None or head is not None):
+        _fail("--clean takes no BASE/HEAD")
     try:
         if init:
             click.echo(str(init_workspace(repo, feature)))
