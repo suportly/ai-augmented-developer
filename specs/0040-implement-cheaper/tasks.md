@@ -455,7 +455,7 @@
 
 ### T027 — Micro-feature `ledger-0040`: fase `implement` com diffs realistas
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T024
 - **Files:**
   - create: `docs/benchmark-0030/ledger-0040/README.md`
