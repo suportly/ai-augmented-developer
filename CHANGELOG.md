@@ -27,15 +27,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `preflight implement` now BLOCKS two tasks that `modify` the same file without a `Depends on` between
   them. Effect on old specs: 11 of the existing specs in this repository would now have blocks;
   `AIADEV_PREFLIGHT=warn` downgrades the block to a warning.
-- The always-loaded pipeline text grows from 12640 to 13900 tokens (+1260: implement +817,
-  requesting-code-review +323, tasks +120; `model-tiers.md` is read at every dispatch, and
+- The always-loaded pipeline text grows from 12640 to 13895 tokens (+1255: implement +837,
+  requesting-code-review +298, tasks +120; `model-tiers.md` is read once per session, and
   re-read by the branch review only in a fresh session, not counted there). This is a
   declared cost. Acceptance is the 0030 yardstick (cost per feature and turns per task), and its
   paid round (5 pairs, 2026-12-26) **failed** it: median cost ratio 1.14 and median turns per task
   ratio 1.20, both above 1.0. No cost reduction is claimed. See `docs/benchmark-0030.md`.
+- After that failed round, `implement` was changed to spend fewer turns; the effect is **not measured
+  yet**. The orchestrator passes `Base` and the commit message; the implementer commits, writes a report
+  of at most 30 lines and runs `aiadev review-package` in one command, and returns the package path. The
+  orchestrator checks only the base in the package name (and builds the package if it is missing or has
+  another base); the reviewer reads its inputs in one parallel call and checks that the commits belong to
+  the task. The review log, `aiadev tasks done` and the next `Base` go in one command. The implementer
+  adds no commit trailer unless the project's rules ask for it.
 - Every `implement` dispatch now names a model tier: `barato` maps to `haiku` (mechanical task with
-  complete code in the plan), `intermediário` to `sonnet`, `capaz` to `opus` (branch review, its fix-wave
-  re-review, and rounds 4-5 of the fix loop). Outside Claude Code (Antigravity, Codex, Gemini CLI,
+  complete code in the plan), `intermediário` to `sonnet` (also the branch review and its
+  fix-wave re-review), `capaz` to `opus` (only rounds 4-5 of the fix loop). Outside Claude Code (Antigravity, Codex, Gemini CLI,
   OpenCode) the tier is only a
   textual recommendation and the installed agent does not change level. Known risk: the cheap model
   spends 2-3x more turns on multi-step work (a superpowers measurement, not ours); the table goes back

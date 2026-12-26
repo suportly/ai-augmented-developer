@@ -1,4 +1,4 @@
-# Model tiers (read at every dispatch)
+# Model tiers (read once per session)
 
 | Tier | Claude Code model |
 |---|---|
@@ -10,17 +10,16 @@
 
 - Task mecânica com código completo no plano e 1–2 arquivos: `barato`.
 - Task com integração entre arquivos ou julgamento de design: `intermediário`.
-  Esse nível é também o piso do revisor por task: nunca abaixo dele.
-- Revisão da branch e re-revisão da onda (`code-reviewer`): `capaz`.
+  Esse nível é também o piso do revisor por task.
+- Revisão da branch e re-revisão da onda (`code-reviewer`): `intermediário`.
 - Rodada 4 ou 5 do laço de correção: sobe um nível acima do implementador
-  anterior; se já estiver em `capaz`, permanece em `capaz`.
+  anterior; se já estiver em `capaz`, permanece em `capaz`. `capaz` só entra aqui.
 
 ## Resolving the tier
 
-- Claude Code: the orchestrator passes the model resolved from the table as the
-  `model` of the `Agent` call.
-- Antigravity, Codex, Gemini CLI and OpenCode do not resolve a tier: the tier
-  is only a recomendação written in the dispatch text.
+- Claude Code: pass the table's model as the `model` of the `Agent` call.
+- Antigravity, Codex, Gemini CLI and OpenCode: the tier is only a
+  recomendação in the dispatch text.
 
 ## Note
 

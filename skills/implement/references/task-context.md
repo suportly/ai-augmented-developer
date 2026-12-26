@@ -31,6 +31,8 @@ context by path instead of the inline Spec / Plan / Files blocks):
 ```markdown
 You are implementing Task <TID> of an approved plan.
 Feature: <slug>
+Base: <hash of HEAD before the first dispatch>
+Commit: <exact message from the task's commit line>
 
 Your full per-task context file lives at:
 specs/<branch>/task-context/<TID>-<slug>.md

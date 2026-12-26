@@ -17,7 +17,7 @@ If `references/stack.md` exists beside this file, read it for stack-specific gui
 
 ## Impacted subsystems (optional — graph provider)
 
-When a knowledge-graph provider is configured (spec 0017), append an **Impacted subsystems** section
+When a knowledge-graph provider is configured, append an **Impacted subsystems** section
 to the reviewer prompt: query its `impact` operation for the changed files and list the subsystems
 they touch, citing each edge as `path:symbol` with its confidence label per `rules/graph-facts.md`.
 **Graceful degradation:** provider absent or unavailable → omit the section, never an error.
@@ -36,7 +36,7 @@ You are a code reviewer for <stack from the project's CLAUDE.md>.
 
 Spec: specs/<feature>/spec.md   Plan: specs/<feature>/plan.md
 Base ref: <git merge-base HEAD main>
-Level: capaz
+Level: intermediário
 Minors: .aiadev/implement/<slug>/minors.md (if it exists)
 Read the diff yourself: git diff <base ref>...HEAD
 
@@ -52,7 +52,7 @@ Return: APPROVED or CHANGES_REQUESTED with specific issues and suggested fixes.
 
 ## Recording the review verdict
 
-Write `.aiadev/review.yaml` at the repo root with the verdict. Schema:
+Write `.aiadev/review.yaml` at the repo root:
 
 ```yaml
 status: approved          # or: changes_requested
@@ -69,14 +69,14 @@ Any minor triaged `required` makes the verdict CHANGES_REQUESTED; `--clean` runs
 
 ### CHANGES_REQUESTED
 Write `.aiadev/review.yaml` (`changes_requested`, with `reason:`). Fix in ONE wave:
-1. Send ONE implementer (`Level: intermediário`) the whole list: the required findings plus the minors triaged `required`. Tests updated, full suite re-run.
-2. Dispatch ONE re-review (`Level: capaz`) of only the wave diff (`aiadev review-package` of the wave; code-reviewer re-review mode). There is no second wave: if it still rejects, escalate to the user. If the wave re-review is APPROVED, follow the whole APPROVED path.
+1. Send ONE implementer (`Level: intermediário`) the whole list, with `Base` = HEAD before the wave: the required findings plus the minors triaged `required`. Tests updated, full suite re-run.
+2. Dispatch ONE re-review (`Level: intermediário`) of only the wave diff (the package it returns, checked as in `implement`; re-review mode). There is no second wave: if it still rejects, escalate to the user. If the wave re-review is APPROVED, follow the whole APPROVED path.
 
 ### Escalate to User When
 Reviewer and implementer disagree on architecture, the fix needs a significant design change, or the per-task loop passes 5 rounds.
 
 ## Reviewer re-dispatch gate
 
-Run the gate in `references/review-gate.md` once per review pass (branch-scoped), then go to "Recording the review verdict".
+Run the gate in `references/review-gate.md` once per review pass (branch-scoped), then record the verdict.
 
 

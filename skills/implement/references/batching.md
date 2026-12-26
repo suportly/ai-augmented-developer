@@ -9,7 +9,9 @@ is dispatched and reviewed alone, as in `SKILL.md`.
   file and change per task of the batch.
 - Level: `barato` if the code is complete in the plan and each task touches 1-2
   files; otherwise `intermediário`.
-- The implementer makes one commit per task of the batch, each with its task id.
+- The implementer makes one commit per task of the batch, each with its task id, then
+  one report (`task-<first id>-report.md`) and ONE package for the whole batch, from the
+  `Base` you passed, all in one command.
 
 ## Review
 
@@ -29,8 +31,9 @@ is dispatched and reviewed alone, as in `SKILL.md`.
 
 ## Close
 
-- Approved: run `aiadev tasks done <TID> --feature <slug> --commit "<TID> status"`
-  for EACH task of the batch, in order (one status commit per task).
+- Approved: in ONE command, as in step 7 of `SKILL.md`: the log entry, then
+  `aiadev tasks done <TID> --feature <slug> --commit "<TID> status"` for EACH task of
+  the batch, in order (one status commit per task), then `git rev-parse HEAD`.
 - `.review-log.jsonl` gets ONE entry, `task_id` = the ids joined by `+`
   (e.g. `T004+T005+T006`).
 - Fix rounds follow `fix-loop.md` for the batch as a unit.

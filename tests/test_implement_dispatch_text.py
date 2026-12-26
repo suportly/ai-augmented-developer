@@ -137,8 +137,10 @@ def test_rule_integration_task_is_intermediate_and_reviewer_floor() -> None:
     assert "piso do revisor por task" in rule
 
 
-def test_rule_branch_review_is_capable() -> None:
-    assert "revisão da branch" in _rule()
+def test_rule_branch_review_is_intermediate_and_capaz_is_for_late_rounds() -> None:
+    tiers = " ".join(TIERS.read_text(encoding="utf-8").split())
+    assert "Revisão da branch e re-revisão da onda (`code-reviewer`): `intermediário`." in tiers
+    assert "`capaz` só entra aqui" in tiers
 
 
 def test_rule_late_fix_rounds_escalate() -> None:
@@ -184,9 +186,9 @@ def test_every_dispatch_prompt_names_a_tier() -> None:
         assert "Level: <barato|intermediário|capaz>" in block
     # branch review and both dispatches of the single fix wave
     rcr = _rcr()
-    assert "Level: capaz Minors:" in rcr
+    assert "Level: intermediário Minors:" in rcr
     assert "Send ONE implementer (`Level: intermediário`) the whole list" in rcr
-    assert "Dispatch ONE re-review (`Level: capaz`) of only the wave diff" in rcr
+    assert "Dispatch ONE re-review (`Level: intermediário`) of only the wave diff" in rcr
 
 
 def test_skill_points_to_model_tiers_and_names_levels() -> None:
@@ -317,8 +319,9 @@ def test_branch_reviewer_receives_minors_and_triages() -> None:
     assert "ZERO `required`" in body
 
 
-def test_branch_review_uses_capaz_level() -> None:
-    assert "Level: capaz" in _rcr()
+def test_branch_review_uses_intermediario_level() -> None:
+    assert "Level: intermediário" in _rcr()
+    assert "capaz" not in _rcr()
 
 
 def test_single_fix_wave_one_implementer_one_rereview() -> None:
@@ -455,11 +458,12 @@ def test_credits_names_superpowers_commit_and_five_mechanisms() -> None:
 
 def test_changelog_unreleased_records_0040_changes() -> None:
     body = _unreleased()
-    for term in ("review-package", "tasks scan", "Batch", "522986d", "13900", "+1260", "11 of the existing specs"):
+    for term in ("review-package", "tasks scan", "Batch", "522986d", "13895", "+1255", "11 of the existing specs"):
         assert term in body
     assert "`aiadev tasks done` now commits only the status" in body
     assert "No cost reduction is claimed" in body
     assert "paid round" in body
+    assert "not measured yet" in " ".join(body.replace("*", "").split())
     assert "`barato` maps to `haiku`" in body
     assert "only a\n  textual recommendation" in body or "textual recommendation" in body
     assert "2-3x more turns" in body
@@ -490,9 +494,9 @@ def test_task_context_prompt_carries_slug_and_level() -> None:
 def test_implementer_commits_per_task_and_per_fix_round_without_amend() -> None:
     body = " ".join(_body().split())
     assert (
-        "one commit per task (in a batch, one for each), subject with the task id in the "
-        "format of its commit line (else `T<NNN> <title>`), plus one NEW commit per fix "
-        "round; never amend, never touch `tasks.md`."
+        "one commit per task (in a batch, one for each) with the `Commit` message exactly "
+        "as given (else `T<NNN> <title>`), plus one NEW commit per fix round; never amend, "
+        "never touch `tasks.md`."
     ) in body
     assert "one commit per task of the batch" in _flat(BATCHING)
 
@@ -601,7 +605,7 @@ def test_branch_review_resolves_level_to_a_model() -> None:
     ) in body
     assert "If the wave re-review is APPROVED, follow the whole APPROVED path." in body
     tiers = _flat(TIERS)
-    assert "Revisão da branch e re-revisão da onda (`code-reviewer`): `capaz`." in tiers
+    assert "Revisão da branch e re-revisão da onda (`code-reviewer`): `intermediário`." in tiers
 
 
 def test_conditional_tier_read_is_declared_in_path_and_changelog() -> None:
@@ -616,3 +620,70 @@ def test_conditional_tier_read_is_declared_in_path_and_changelog() -> None:
     assert "re-read by the branch review only in a fresh session, not counted there" in " ".join(
         _unreleased().split()
     )
+
+
+# --- T026: fewer turns (ADR-7) ---
+def test_implementer_prompts_carry_base_and_commit_message() -> None:
+    for prompt in (_dispatch_blocks()[0], _task_context_prompt()):
+        lines = prompt.splitlines()
+        assert any(ln.startswith("Base: <hash") for ln in lines)
+        assert any(ln.startswith("Commit: <") for ln in lines)
+
+
+def test_implementer_adds_no_trailer_the_project_does_not_ask_for() -> None:
+    assert "no trailer (`Co-Authored-By`) unless the project's rules ask for it" in _flat(AGENT)
+
+
+def test_implementer_closes_in_one_command_and_returns_the_package_path() -> None:
+    body = _flat(AGENT)
+    close = body[body.index("in ONE command") :]
+    order = [
+        close.index("commit"),
+        close.index("report"),
+        close.index("aiadev review-package --feature <slug> <Base> HEAD"),
+    ]
+    assert order == sorted(order)
+    assert "at most 30 lines" in body
+    assert "never pick another" in body
+    assert "package path" in body[body.index("at most 15 lines") :]
+
+
+def test_orchestrator_checks_only_the_package_prefix_then_dispatches() -> None:
+    body = _flat(SKILL)
+    assert "starts with `review-<Base7>..`" in body
+    assert "no command in between" in body
+    assert "Missing or another base: build it" in body
+    assert "empty range is refused" in body
+
+
+def test_reviewer_reads_in_one_parallel_call_and_checks_the_commits() -> None:
+    assert "in one parallel call" in " ".join(_reviewer_prompt().split())
+    agent = _flat(REVIEWER)
+    assert "in one parallel call" in agent
+    assert "a commit in the package that is not of the task is a finding" in agent
+
+
+def test_close_logs_flips_and_prints_the_next_base_in_one_command() -> None:
+    line = next(ln for ln in _skill_text().splitlines() if "aiadev tasks done <TID>" in ln)
+    assert (
+        line.index(">> specs/<slug>/.review-log.jsonl")
+        < line.index("&& aiadev tasks done")
+        < line.index("&& git rev-parse HEAD")
+    )
+    batch = _flat(BATCHING)
+    assert "in ONE command" in batch[batch.index("## Close") :]
+
+
+def test_model_tiers_is_read_once_per_session() -> None:
+    assert TIERS.read_text(encoding="utf-8").startswith("# Model tiers (read once per session)")
+    assert "read once per session" in _flat(SKILL)
+    for path in (SKILL, TIERS, ROOT / "CHANGELOG.md"):
+        assert "read at every dispatch" not in _flat(path)
+
+
+def test_fix_rounds_and_wave_pass_base_and_reuse_the_returned_package() -> None:
+    loop = _fix_loop()
+    assert "`Base` = HEAD before the round" in loop
+    assert "package path it returns" in loop
+    assert "`Base` = HEAD before the wave" in _rcr()
+    assert "ONE package for the whole batch" in _flat(BATCHING)
