@@ -23,4 +23,4 @@
 
 ## Note
 
-The cheapest model spends 2–3x more turns on multi-step work (superpowers), so `barato` applies only to a task with complete code in the plan; if the benchmark shows a higher cost, return it to `sonnet` in the table.
+The cheapest model spends 2–3x more turns on multi-step work (superpowers): if the benchmark shows a higher cost, return `barato` to `sonnet` in the table.

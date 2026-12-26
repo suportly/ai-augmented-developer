@@ -47,7 +47,7 @@ of the spec scenarios and edge cases, unnecessary complexity.
 
 Triage each minor in Minors as `required` or `defer`.
 
-Return: APPROVED or CHANGES_REQUESTED with specific issues and suggested fixes.
+Return: APPROVED or CHANGES_REQUESTED with fixes.
 ```
 
 ## Recording the review verdict
@@ -65,12 +65,12 @@ reason: <one line>        # required only when status: changes_requested
 ## Handling Review Feedback
 
 ### APPROVED
-Any minor triaged `required` makes the verdict CHANGES_REQUESTED; `--clean` runs only after the final APPROVED with ZERO `required`. Write `.aiadev/review.yaml` (`status: approved`), run `aiadev review-package --feature <slug> --clean` (removes package, reports and `minors.md`), then `finishing-a-branch`.
+Any minor triaged `required` makes the verdict CHANGES_REQUESTED; `--clean` runs only after the final APPROVED with ZERO `required`. Write `.aiadev/review.yaml` (`status: approved`), run `aiadev review-package --feature <slug> --clean`, then `finishing-a-branch`.
 
 ### CHANGES_REQUESTED
 Write `.aiadev/review.yaml` (`changes_requested`, with `reason:`). Fix in ONE wave:
-1. Send ONE implementer (`Level: intermediário`) the whole list, with `Base` = HEAD before the wave: the required findings plus the minors triaged `required`. Tests updated, full suite re-run.
-2. Dispatch ONE re-review (`Level: intermediário`) of only the wave diff (the package it returns, checked as in `implement`; re-review mode). There is no second wave: if it still rejects, escalate to the user. If the wave re-review is APPROVED, follow the whole APPROVED path.
+1. Send ONE implementer (`Level: intermediário`) the whole list, with `Base` = HEAD before the wave and `Commit` = `fix: <slug> branch review`: the required findings plus the minors triaged `required`. Tests updated, full suite re-run.
+2. Dispatch ONE re-review (`Level: intermediário`) of only the wave diff (the package it returns, `Base` and `<head7>` checked as in `implement`; re-review mode). There is no second wave: if it still rejects, escalate to the user. If the wave re-review is APPROVED, follow the whole APPROVED path.
 
 ### Escalate to User When
 Reviewer and implementer disagree on architecture, the fix needs a significant design change, or the per-task loop passes 5 rounds.

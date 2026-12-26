@@ -458,7 +458,7 @@ def test_credits_names_superpowers_commit_and_five_mechanisms() -> None:
 
 def test_changelog_unreleased_records_0040_changes() -> None:
     body = _unreleased()
-    for term in ("review-package", "tasks scan", "Batch", "522986d", "13892", "+1252", "11 of the existing specs"):
+    for term in ("review-package", "tasks scan", "Batch", "522986d", "13907", "+1267", "11 of the existing specs"):
         assert term in body
     assert "`aiadev tasks done` now commits only the status" in body
     assert "No cost reduction is claimed" in body
@@ -474,8 +474,8 @@ def test_skill_inits_workspace_before_first_task() -> None:
     body = " ".join(_skill_text().split())
     step0 = body[body.index("0. **First call**") : body.index("1. **Read the row**")]
     assert (
-        "Then run `aiadev review-package --feature <slug> --init`: "
-        "it git-ignores reports before the first is written."
+        "run `aiadev review-package --feature <slug> --init && git rev-parse HEAD`: "
+        "it git-ignores reports before the first is written and prints the first `Base`."
     ) in step0
 
 
@@ -652,7 +652,7 @@ def test_orchestrator_checks_only_the_package_prefix_then_dispatches() -> None:
     body = _flat(SKILL)
     assert "starts with `review-<Base7>..`" in body
     assert "no command in between" in body
-    assert "Missing or another base: build it" in body
+    assert "Missing or another name: build it" in body
     assert "empty range is refused" in body
 
 
@@ -704,3 +704,64 @@ def test_budget_reasons_match_the_current_tier_rules() -> None:
     text = (ROOT / "docs" / "instruction-budget.json").read_text(encoding="utf-8")
     assert "lido em todo despacho" not in text and "every dispatch" not in text
     assert "0040 T026" in text
+
+
+# --- T026 round 1: no unreviewed commit, one log line per answer ---
+def _section(path: pathlib.Path, start: str, end: str) -> str:
+    text = path.read_text(encoding="utf-8")
+    at = text.index(start)
+    return " ".join(text[at : text.index(end, at + len(start))].split())
+
+
+def test_reviewer_compares_head_with_the_package_in_both_modes() -> None:
+    prompt = " ".join(_reviewer_prompt().split())
+    assert "Read them and run `git rev-parse HEAD` in one parallel call" in prompt
+    assert "`HEAD` other than `<head7>` is a finding" in prompt
+    agent = _flat(REVIEWER)
+    assert (
+        "Per task and re-review: run `git rev-parse HEAD` in that same call; `HEAD` other "
+        "than the package's `<head7>` is a finding."
+    ) in agent
+
+
+def test_orchestrator_checks_head7_against_the_reply_in_task_fix_round_and_wave() -> None:
+    step6 = _section(SKILL, "6. **Prose tier", "7. **Close")
+    assert "starts with `review-<Base7>..` and its `<head7>` is the last commit hash of the reply" in step6
+    rounds = _section(FIX_LOOP, "## Rounds", "## Rejection")
+    assert "its `<head7>` is the last commit hash of the reply" in rounds
+    assert "A `HEAD` finding" in rounds and "counts as a round" in rounds
+    wave = _section(RCR, "### CHANGES_REQUESTED", "### Escalate")
+    assert "`Base` and `<head7>` checked as in `implement`" in wave
+
+
+def test_each_answer_is_logged_once() -> None:
+    log = _section(GATE, "2. **Log.**", "3. **Non-trivial")
+    assert "right after each answer (chained to the next command, if any)" in log
+    assert "only the `APPROVED` that closes a task waits for step 7 of `implement`" in log
+    step7 = _section(SKILL, "7. **Close", "8. Not green")
+    assert "log entry of the closing `APPROVED` (the gate logs other answers)" in step7
+    assert "retry without the `echo`" in step7
+    close = _section(BATCHING, "## Close", "- Fix rounds follow")
+    assert "ONE entry per answer" in close
+    assert "retry without the log entry" in close
+    assert "right after the answer" in _section(BATCHING, "- `faltando` (or", "## Close")
+
+
+def test_prose_tier_appends_the_lint_result_and_logs_no_review() -> None:
+    step6 = _section(SKILL, "6. **Prose tier", "Otherwise, after `DONE`")
+    assert "append the result to the `--commit` text of step 7 (without the `echo`)" in step6
+
+
+def test_commit_message_is_defined_for_batch_fix_round_and_wave() -> None:
+    dispatch = _section(BATCHING, "## Dispatch", "## Review")
+    assert "one `Commit:` line per task" in dispatch
+    rounds = _section(FIX_LOOP, "## Rounds", "## Rejection")
+    assert "`Commit` = the task id (batch: ids joined by `+`) + a short description of the fix" in rounds
+    wave = _section(RCR, "### CHANGES_REQUESTED", "### Escalate")
+    assert "`Commit` = `fix: <slug> branch review`" in wave
+
+
+def test_first_base_is_read_in_step_0_after_artifact_fixes() -> None:
+    step0 = _section(SKILL, "0. **First call**", "1. **Read the row**")
+    assert step0.index("Block: fix in the artifacts") < step0.index("With artifact fixes committed, run")
+    assert step0.endswith("prints the first `Base`. Re-read it if you commit between tasks.")

@@ -27,8 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `preflight implement` now BLOCKS two tasks that `modify` the same file without a `Depends on` between
   them. Effect on old specs: 11 of the existing specs in this repository would now have blocks;
   `AIADEV_PREFLIGHT=warn` downgrades the block to a warning.
-- The always-loaded pipeline text grows from 12640 to 13892 tokens (+1252: implement +838,
-  requesting-code-review +294, tasks +120; `model-tiers.md` is read once per session, and
+- The always-loaded pipeline text grows from 12640 to 13907 tokens (+1267: implement +855,
+  requesting-code-review +292, tasks +120; `model-tiers.md` is read once per session, and
   re-read by the branch review only in a fresh session, not counted there). This is a
   declared cost. Acceptance is the 0030 yardstick (cost per feature and turns per task), and its
   paid round (5 pairs, 2026-12-26) **failed** it: median cost ratio 1.14 and median turns per task
@@ -36,9 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After that failed round, `implement` was changed to spend fewer turns; the effect is **not measured
   yet**. The orchestrator passes `Base` and the commit message; the implementer commits, writes a report
   of at most 30 lines and runs `aiadev review-package` in one command, and returns the package path. The
-  orchestrator checks only the base in the package name (and builds the package if it is missing or has
-  another base); the reviewer reads its inputs in one parallel call and checks that the commits belong to
-  the task. The review log, `aiadev tasks done` and the next `Base` go in one command. The implementer
+  orchestrator checks only the package name (base and last commit) and builds the package if it is missing
+  or named otherwise; the reviewer reads its inputs in one parallel call and checks that the commits belong
+  to the task and that `HEAD` is still the package's last commit.
+  Each review answer is logged once; the closing approval's log entry, `aiadev tasks done` and the next `Base` go in
+  one command. The implementer
   adds no commit trailer unless the project's rules ask for it.
 - Every `implement` dispatch now names a model tier: `barato` maps to `haiku` (mechanical task with
   complete code in the plan), `intermediário` to `sonnet` (also the branch review and its

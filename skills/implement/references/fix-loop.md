@@ -6,17 +6,21 @@ each round (a compacted session forgets it).
 ## Rounds
 
 - Rounds 1-3: resume the same implementer (context intact) with the open findings and
-  `Base` = HEAD before the round (the `<head7>` of the last package). It commits the
-  fix and closes in one command, as in the first dispatch.
+  `Base` = HEAD before the round (the `<head7>` of the last package) and
+  `Commit` = the task id (batch: ids joined by `+`) + a short description of the fix, in
+  the style of the task's message. It commits the fix and closes in one command, as in the first dispatch.
 - Re-review: dispatch with the package path it returns if the name starts with that
-  `Base`; else build it: `aiadev review-package --feature <slug> <base> <head>` with
+  `Base` and its `<head7>` is the last commit hash of the reply; else build it: `aiadev review-package --feature <slug> <base> <head>` with
   base = HEAD before the fix round and head = the fix commit. No fix commit: send
   only the findings and the report. The reviewer
   receives only the diff of the fix commit, not the whole task, plus the open
   findings and the report path.
 - Rounds 4-5: dispatch a new implementer, one tier above the previous one
-  (table in `model-tiers.md`), with the same `Base` rule, the open findings and the
+  (table in `model-tiers.md`), with the same `Base` and `Commit` rules, the open findings and the
   report path of what was already tried. If the previous implementer was already `capaz`, stay at `capaz`.
+- A `HEAD` finding (commits after the package): rebuild the package from the same base to
+  HEAD and dispatch the reviewer again; it counts as a round. A commit that is not of
+  the task: ask the user.
 - After round 5: escalate to the user with the open findings. There is no round 6.
 
 ## Rejection that stopped at pass 1
