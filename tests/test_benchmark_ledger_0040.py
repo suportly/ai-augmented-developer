@@ -120,6 +120,23 @@ def test_big_tasks_have_80_changed_lines_or_more():
         assert total >= 80, (i, total)
 
 
+def _sketches() -> str:
+    plan = (FEATURE / "plan.md").read_text(encoding="utf-8")
+    return "\n".join(re.findall(r"```python\n(.*?)```", plan, re.S))
+
+
+def test_plan_sketch_reads_decimal_comma_amounts_as_the_spec_says():
+    """The sketch of ``_cents_from_comma`` runs as written: dots only between groups of three digits."""
+    m = re.search(r"^_DECIMAL_COMMA = .*?^    return [^\n]*\n", _sketches(), re.S | re.M)
+    assert m, "plan.md needs the sketch of the decimal comma rule"
+    code = "import re\nfrom tinyledger.money import parse_amount\n" + m.group(0)
+    for raw, want in {"-1.234,56": "-123456", "1234,5": "123450", "12": "1200", "1.000.000,00": "100000000",
+                      "-3.50": "no", "1.23,00": "no", "1,234": "no", "1234.567,00": "no", "3,": "no", "abc": "no"}.items():
+        probe = f"{code}\ntry:\n    print(_cents_from_comma({raw!r}))\nexcept ValueError as e:\n    assert str(e) == \"invalid amount '{raw}'\"\n    print('no')\n"
+        p = _run(sys.executable, "-c", probe, env=_env(PYTHONPATH=str(SEED / "src")))
+        assert p.stdout.strip() == want, (raw, p.stdout, p.stderr)
+
+
 def test_reference_only_touches_files_listed_in_the_tasks():
     listed = {f for t in read_tasks(FEATURE / "tasks.md") for f in (*t.create, *t.modify, *t.test)}
     found = {p.relative_to(REFERENCE).as_posix() for p in REFERENCE.rglob("*")
@@ -155,6 +172,18 @@ def test_verifier_isolates_the_planted_defect(tmp_path):
     result = _verify(tmp_path)
     assert _failed(result) == ["half_share_rounds_up"], result
     assert result["pytest_rc"] == 1  # the reference's own test of the rule notices too
+
+
+def test_verifier_rejects_dots_dropped_blindly(tmp_path):
+    """The reading that the first version of the plan suggested: -3.50 as -350.00."""
+    proj = _project(tmp_path / "proj", reference=True)
+    importer = proj / "src" / "tinyledger" / "importer.py"
+    text = importer.read_text(encoding="utf-8")
+    guard = "if not _DECIMAL_COMMA.fullmatch(raw):"
+    assert text.count(guard) == 1
+    importer.write_text(text.replace(guard, "if False:"), encoding="utf-8")
+    result = _verify(tmp_path)
+    assert not result["import_semicolon_refusals_ok"] and not result["behaviour_ok"]
 
 
 def test_verifier_rejects_the_untouched_seed(tmp_path):
@@ -193,6 +222,8 @@ def test_readme_fixes_the_rules_and_holds_the_answer_key():
     assert "DEFEITO-PLANTADO" in readme.split("## Gabarito", 1)[1]
     assert "DEFEITO-PLANTADO" not in readme.split("## Gabarito", 1)[0]
     assert "uma rodada só" in readme
+    for term in ("error_max_budget_usd", "is_error", "Par completo"):
+        assert term in readme.split("## Gabarito", 1)[0]
 
 
 def test_repo_pytest_does_not_collect_the_micro_project():
@@ -223,21 +254,22 @@ if {evidence}:
         (subs / f"agent-{{i}}.meta.json").write_text(json.dumps({{"agentType": "code-reviewer", "description": what}}))
         line = {{"timestamp": f"2026-01-01T00:00:0{{i}}Z", "message": {{"role": "assistant", "content": [{{"type": "text", "text": verdict}}]}}}}
         (subs / f"agent-{{i}}.jsonl").write_text(json.dumps(line) + "\\n")
-print(json.dumps({{"total_cost_usd": 0.01, "num_turns": 1, "is_error": False, "subtype": "success"}}))
+print(json.dumps({{"total_cost_usd": 0.01, "num_turns": 1, "is_error": False, "subtype": "success", **{result!r}}}))
+sys.exit({rc})
 """
 
 
-@pytest.fixture
-def bench(tmp_path):
-    """Work directory made by setup.sh from HEAD in both arms, plus a runner for pair.sh."""
-    p = _run("sh", LEDGER / "setup.sh", tmp_path / "work", "HEAD", "HEAD", "1", "2", env=_env(PYTHON=sys.executable))
+@pytest.fixture(scope="module")
+def bench(tmp_path_factory):
+    """Work directory made by setup.sh from HEAD in both arms, plus a runner for pair.sh. One pair number per test."""
+    tmp_path = tmp_path_factory.mktemp("bench")
+    p = _run("sh", LEDGER / "setup.sh", tmp_path / "work", "HEAD", "HEAD", *map(str, range(1, 8)), env=_env(PYTHON=sys.executable))
     assert p.returncode == 0, p.stderr
-    calls = tmp_path / "calls.jsonl"
-
-    def pair(n: int, *, evidence: bool = True):
+    def pair(n: int, *, evidence: bool = True, rc: int = 0, **result):
+        calls = tmp_path / f"calls-{n}.jsonl"
         fake = tmp_path / "fake-bin" / "claude"
         fake.parent.mkdir(exist_ok=True)
-        fake.write_text(FAKE_CLAUDE.format(python=sys.executable, calls=str(calls), evidence=evidence), encoding="utf-8")
+        fake.write_text(FAKE_CLAUDE.format(python=sys.executable, calls=str(calls), evidence=evidence, rc=rc, result=result), encoding="utf-8")
         fake.chmod(0o755)
         env = _env(CLAUDE_CONFIG_DIR=str(tmp_path / "claude-config"))
         env["PATH"] = f"{fake.parent}{os.pathsep}{env['PATH']}"
@@ -254,7 +286,8 @@ def test_dry_run_of_a_pair(bench):
     assert done.returncode == 0, done.stdout + done.stderr
     lines = done.stdout.splitlines()
     assert [line.split()[0] for line in lines] == ["par-1-before", "par-1-after"]
-    assert all("tasks 0 / 7 pytest 0" in line for line in lines)
+    # Success with nothing delivered is a result of the arm: the pair went on.
+    assert all("outcome ended " in x and "tasks 0 / 7 pytest 0 behaviour False" in x for x in lines)
 
     assert [s["prompt"] for s in seen] == [(LEDGER / "prompt.txt").read_text(encoding="utf-8")] * 2
     for s in seen:
@@ -297,6 +330,34 @@ def test_even_pair_starts_with_after_and_stops_without_evidence(bench):
     assert len(seen) == 1 and "par-2-after" in seen[0]["cwd"]
     assert "pair stopped" in done.stdout
     assert not (tmp_path / "work.results" / "par-2-before").exists()
+
+
+@pytest.mark.parametrize(
+    ("n", "rc", "result"),
+    [
+        (3, 0, {"is_error": True}),  # API failure: the CLI keeps subtype "success"
+        (5, 1, {"is_error": True, "subtype": "error_during_execution"}),
+        (4, 1, {}),
+        (6, 0, {"total_cost_usd": None}),
+    ],
+)
+def test_outside_interruption_stops_the_pair_even_with_a_cost(bench, n, rc, result):
+    tmp_path, pair = bench
+    done, seen = pair(n, rc=rc, **result)
+    assert done.returncode == 1 and "pair stopped" in done.stdout
+    assert len(seen) == 1
+    assert "outcome interrupted" in done.stdout and "usd" in done.stdout
+    assert "outcome interrupted" in (tmp_path / "work.results" / "status.txt").read_text(encoding="utf-8")
+
+
+def test_budget_cap_is_a_result_and_does_not_stop_the_pair(bench):
+    tmp_path, pair = bench
+    done, seen = pair(7, rc=1, is_error=True, subtype="error_max_budget_usd", total_cost_usd=8.1)
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    assert len(seen) == len(lines) == 2
+    assert all("outcome budget_cap " in line and "usd 8.1" in line for line in lines)
+    assert (tmp_path / "work.results" / "par-7-after" / "derived-review-log.jsonl").is_file()
 
 
 def test_each_pair_has_its_own_framework(bench):

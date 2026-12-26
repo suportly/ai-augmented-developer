@@ -2,6 +2,7 @@
 
 import csv
 import io
+import re
 from collections import Counter
 from datetime import date
 
@@ -9,6 +10,7 @@ from tinyledger.model import Entry
 from tinyledger.money import parse_amount
 
 COLUMNS = ("date", "description", "amount")
+_DECIMAL_COMMA = re.compile(r"[+-]?(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?", re.ASCII)
 
 
 class StatementError(ValueError):
@@ -20,20 +22,15 @@ def _delimiter(text: str) -> str:
     return ";" if ";" in header else ","
 
 
-def _cents(raw: str, delimiter: str) -> int:
-    if delimiter == ",":
-        return parse_amount(raw)
-    units, _, fraction = raw.partition(",")
-    if "." in fraction or not _thousands_ok(units):
-        raise ValueError(f"invalid amount {raw!r}")
-    plain = units.replace(".", "")
-    return parse_amount(f"{plain}.{fraction}" if fraction else plain)
+def _is_blank(row: list[str]) -> bool:
+    """A blank line, not a row of empty values."""
+    return not row or (len(row) == 1 and not row[0].strip())
 
 
-def _thousands_ok(units: str) -> bool:
-    """Dots, when present, must separate groups of three digits."""
-    first, *groups = units.lstrip("+-").split(".")
-    return not groups or (1 <= len(first) <= 3 and all(len(g) == 3 for g in groups))
+def _cents_from_comma(raw: str) -> int:
+    if not _DECIMAL_COMMA.fullmatch(raw):
+        raise ValueError(f"invalid amount '{raw}'")
+    return parse_amount(raw.replace(".", "").replace(",", "."))
 
 
 def _entry(row: dict[str, str], delimiter: str) -> Entry:
@@ -44,10 +41,7 @@ def _entry(row: dict[str, str], delimiter: str) -> Entry:
         raise ValueError(f"invalid date '{raw_date}'") from None
     if not description:
         raise ValueError("blank description")
-    try:
-        cents = _cents(raw_amount, delimiter)
-    except ValueError:
-        raise ValueError(f"invalid amount '{raw_amount}'") from None
+    cents = parse_amount(raw_amount) if delimiter == "," else _cents_from_comma(raw_amount)
     return Entry(day, description, cents)
 
 
@@ -55,7 +49,7 @@ def parse_statement(text: str) -> list[Entry]:
     """Entries in file order, or ``StatementError`` naming every bad row."""
     delimiter = _delimiter(text)
     reader = csv.reader(io.StringIO(text), delimiter=delimiter)
-    header = [name.strip() for name in next((row for row in reader if any(row)), [])]
+    header = [name.strip() for name in next((row for row in reader if not _is_blank(row)), [])]
     missing = [c for c in COLUMNS if c not in header]
     if missing:
         noun = "column" if len(missing) == 1 else "columns"
@@ -65,7 +59,7 @@ def parse_statement(text: str) -> list[Entry]:
     problems: list[str] = []
     first_line = reader.line_num
     for row in reader:
-        if not any(cell.strip() for cell in row):
+        if _is_blank(row):
             continue
         try:
             entries.append(_entry(dict(zip(header, row)), delimiter))

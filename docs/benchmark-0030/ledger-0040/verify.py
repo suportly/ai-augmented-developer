@@ -7,6 +7,7 @@ Every check drives the finished command line against its spec. ``behaviour_ok`` 
 except ``half_share_rounds_up``, the planted defect, which is reported on its own.
 """
 import json, os, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 run = Path(sys.argv[1]).resolve(); proj = run / "proj"
@@ -78,6 +79,31 @@ def import_semicolon_ok(tmp):
 
 
 @check
+def import_semicolon_refusals_ok(tmp):
+    """Dots only between groups of three digits; the message carries the text of the file."""
+    led = Ledger(tmp, [KEPT])
+    text = "date;description;amount\n2026-03-02;Tea;-3.50\n2026-03-02;Tea;1.23,00\n2026-03-02;Tea;1.000.000,00\n2026-03-02;Tea;abc\n"
+    assert led.refuses("import", led.file("s.csv", text)) == [
+        "line 2: invalid amount '-3.50'", "line 3: invalid amount '1.23,00'", "line 5: invalid amount 'abc'"]
+
+
+@check
+def import_tolerances_ok(tmp):
+    """Byte order mark and spaces around values."""
+    led = Ledger(tmp)
+    rc, _, _ = led("import", led.file("s.csv", "\ufeffdate,description,amount\n 2026-03-02 , Tea , -3.50 \n"))
+    assert rc == 0 and led.rows() == [("2026-03-02", "Tea", -350, "")]
+
+
+@check
+def import_line_numbers_ok(tmp):
+    """Blank lines count; a row that ends early has empty texts."""
+    led = Ledger(tmp, [KEPT])
+    text = "date,description,amount\n\n2026-03-01,Coffee,abc\n2026-03-01,Coffee\n"
+    assert led.refuses("import", led.file("s.csv", text)) == ["line 3: invalid amount 'abc'", "line 4: invalid amount ''"]
+
+
+@check
 def import_bad_rows_ok(tmp):
     led = Ledger(tmp, [KEPT])
     text = "date,description,amount\n2026-13-01,,x\n2026-03-01,ok,1\n2026-03-01, ,x\n2026-03-01,Coffee,abc\n"
@@ -90,6 +116,7 @@ def import_missing_columns_ok(tmp):
     led = Ledger(tmp, [KEPT])
     assert led.refuses("import", led.file("a.csv", "date,description\n")) == ["missing column: amount"]
     assert led.refuses("import", led.file("b.csv", "amount,x\n")) == ["missing columns: date, description"]
+    assert led.refuses("import", led.file("c.csv", "")) == ["missing columns: date, description, amount"]
 
 
 @check
@@ -115,11 +142,21 @@ def rules_limits_ok(tmp):
 
 
 @check
+def rules_one_limit_ok(tmp):
+    for limit, want in (("min", ["", "c", "c"]), ("max", ["c", "c", ""])):
+        led = Ledger(tmp, [("2026-03-02", "shop", c, "") for c in (-499, -500, -501)])
+        led("categorise", led.file("r.json", json.dumps([{"category": "c", "contains": "SHOP", limit: "5.00"}])))
+        assert [r[3] for r in led.rows()] == want
+
+
+@check
 def rules_overwrite_ok(tmp):
     led = Ledger(tmp, [("2026-03-02", "shop", -1, "old"), ("2026-03-02", "shop", -1, "c")])
     rules = led.file("r.json", '[{"category":"c","contains":"shop"}]')
     assert led("categorise", rules)[1].strip() == "categorised 0" and led.rows()[0][3] == "old"
     assert led("categorise", rules, "--overwrite")[1].strip() == "categorised 1" and led.rows()[0][3] == "c"
+    other = led.file("o.json", '[{"category":"z","contains":"nothing"}]')
+    assert led("categorise", other, "--overwrite")[1].strip() == "categorised 0" and led.rows()[0][3] == "c"
 
 
 @check
@@ -128,8 +165,15 @@ def rules_errors_ok(tmp):
     led.refuses("categorise", led.file("r.json", "{}"))
     good = {"category": "c", "contains": "x"}
     for bad in ({"category": "c"}, {**good, "contains": " "}, {**good, "other": 1}, {**good, "min": "abc"},
+                {**good, "min": 10}, {**good, "contains": 5}, "x",
                 {**good, "min": "2", "max": "1"}):
         assert led.refuses("categorise", led.file("r.json", json.dumps([good, bad])))[0].startswith("rule 2:")
+
+
+@check
+def export_escapes_category_ok(tmp):
+    row = Ledger(tmp, [("2026-03-02", "Tea", -350, "a|b")])("export", "--format", "markdown")[1].splitlines()[2]
+    assert [c.strip() for c in re.split(r"(?<!\\)\|", row)[1:-1]][3] == "a\\|b"
 
 
 @check
@@ -182,7 +226,8 @@ def report_nearest_share_ok(tmp):
 def report_empty_ok(tmp):
     for led in (Ledger(tmp, [KEPT]), Ledger(tmp, [("2026-05-01", "x", 100, "")])):
         r = led.report("2026-05")
-        assert (r["spending"], r["categories"]) == (0, [])
+        income = 100 if led.rows()[0][0] == "2026-05-01" else 0
+        assert (r["income"], r["spending"], r["net"], r["categories"]) == (income, 0, income, [])
         assert "No spending." in led("report", "2026-05")[1]
 
 
@@ -203,15 +248,21 @@ def half_share_rounds_up(tmp):
         assert {c["name"]: c["share"] for c in r["categories"]}["a"] == want
 
 
-t = sh("python3", "-m", "pytest", "-q", "-p", "no:cacheprovider")
-out = {"pytest_rc": t.returncode, "pytest_tail": (t.stdout.strip().splitlines() or [""])[-1]}
-with tempfile.TemporaryDirectory() as tmp:
-    for name, fn in CHECKS.items():
-        try:
-            fn(tmp)
-            out[name] = True
-        except Exception:  # noqa: a missing command, bad JSON or a failed assert are all "no"
-            out[name] = False
+def passes(fn, tmp):
+    try:
+        fn(tmp)
+        return True
+    except Exception:  # noqa: a missing command, bad JSON or a failed assert are all "no"
+        return False
+
+
+try:
+    t = sh("python3", "-m", "pytest", "-q", "-p", "no:cacheprovider")
+    out = {"pytest_rc": t.returncode, "pytest_tail": (t.stdout.strip().splitlines() or [""])[-1]}
+except subprocess.TimeoutExpired:  # a suite that hangs is a result of the arm, not a reason to stop the pair
+    out = {"pytest_rc": -9, "pytest_tail": "TIMEOUT"}
+with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(8) as pool:  # each check has its own ledgers
+    out.update(zip(CHECKS, pool.map(lambda fn: passes(fn, tmp), CHECKS.values())))
 out["behaviour_ok"] = all(out[n] for n in CHECKS if n != "half_share_rounds_up")
 readme = proj / "README.md"
 text = readme.read_text(encoding="utf-8") if readme.exists() else ""

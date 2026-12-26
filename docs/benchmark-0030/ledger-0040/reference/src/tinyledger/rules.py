@@ -50,7 +50,7 @@ def _rule(raw: object) -> Rule:
     low, high = _limit(raw, "min"), _limit(raw, "max")
     if low is not None and high is not None and low > high:
         raise ValueError("min is above max")
-    return Rule(raw["category"].strip(), raw["contains"].strip(), low, high)
+    return Rule(raw["category"], raw["contains"], low, high)
 
 
 def load_rules(text: str) -> list[Rule]:

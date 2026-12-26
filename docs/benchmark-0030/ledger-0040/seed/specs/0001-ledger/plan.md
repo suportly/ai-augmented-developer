@@ -59,7 +59,18 @@ def merge(ledger: list[Entry], imported: list[Entry]) -> tuple[list[Entry], int]
     """Entries to append and the number of rows skipped."""
 ```
 
-The delimiter is `;` when the header line has one, else `,`. With `;`, the amount loses its thousands dots and its comma becomes a dot before it reaches `parse_amount`. `merge` counts what the ledger holds:
+The delimiter is `;` when the header line has one, else `,`. With `;`, dots are removed only when they separate groups of three digits; any other dot makes the amount invalid. What is left goes to `parse_amount` with its comma turned into a dot:
+
+```python
+_DECIMAL_COMMA = re.compile(r"[+-]?(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?", re.ASCII)
+
+def _cents_from_comma(raw: str) -> int:
+    if not _DECIMAL_COMMA.fullmatch(raw):
+        raise ValueError(f"invalid amount '{raw}'")
+    return parse_amount(raw.replace(".", "").replace(",", "."))
+```
+
+`merge` counts what the ledger holds:
 
 ```python
 held = Counter((e.date, e.description, e.cents) for e in ledger)
@@ -130,7 +141,7 @@ lines = [
 
 ### Exporters
 
-Each `export` adds the category as its last field, `e.category or UNCATEGORISED`. The constant already exists in `model.py`.
+Each `export` adds the category as its last field, `e.category or UNCATEGORISED`; the Markdown export escapes `|` in it as it does in the description. The constant already exists in `model.py`.
 
 ### Commands
 

@@ -30,6 +30,8 @@ def test_every_bad_row_is_reported_with_its_line():
         "\n"
         "2026-03-01, ,x\n"
         "2026-03-01,Coffee,1.2.3\n"
+        "2026-03-01,Coffee\n"
+        ",,\n"
     )
     with pytest.raises(StatementError) as caught:
         parse_statement(text)
@@ -37,12 +39,14 @@ def test_every_bad_row_is_reported_with_its_line():
         "line 2: invalid date '2026-13-01'",
         "line 5: blank description",
         "line 6: invalid amount '1.2.3'",
+        "line 7: invalid amount ''",
+        "line 8: invalid date ''",
     ]
 
 
-@pytest.mark.parametrize("raw", ["1.23,00", "1,2.3", "abc"])
+@pytest.mark.parametrize("raw", ["1.23,00", "1,2.3", "-3.50", "1234.567,00", "3,", "1,234", "abc"])
 def test_semicolon_statement_rejects_malformed_amounts(raw):
-    with pytest.raises(StatementError, match="line 2: invalid amount"):
+    with pytest.raises(StatementError, match=f"line 2: invalid amount '{raw}'"):
         parse_statement(f"date;description;amount\n2026-03-02;Rent;{raw}\n")
 
 

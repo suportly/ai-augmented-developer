@@ -41,10 +41,25 @@ As quatro valem juntas e quem decide é `scripts/benchmark_pairs.py`. O custo em
 USD de cada sessão é relatado ao lado e **não decide**.
 
 É **uma rodada só**: o resultado é registrado como sair, ao lado do da primeira.
-Não se trocam semente, prompt ou regras depois do primeiro par. Um par
-interrompido por falta de evidência (sessão sem transcript ou sem custo) é
-refeito inteiro, com outro número de mesma paridade, e a interrupção é
-registrada; um par completo nunca é refeito.
+Não se trocam semente, prompt ou regras depois do primeiro par.
+
+### O que conta como evidência (fixado antes da rodada)
+
+`pair.sh` classifica cada sessão pelo resultado JSON do CLI (`subtype`,
+`is_error`, `total_cost_usd`), pelo código de saída e pelo transcript:
+
+| `outcome` | Quando | O que acontece |
+|---|---|---|
+| `interrupted` | motivo externo: código de saída diferente de 0, `is_error`, tempo esgotado, sem transcript ou sem custo, **exceto** o teto de US$ 8 | não é evidência; o par para na hora e é refeito inteiro, com outro número de mesma paridade; a interrupção e o custo dela são registrados |
+| `budget_cap` | `subtype` igual a `error_max_budget_usd` (o teto de US$ 8) | é resultado do braço; o par segue e o teto é anotado, porque o custo verdadeiro seria maior |
+| `ended` | a sessão terminou por conta própria, mesmo com task por fazer ou comportamento errado | é resultado do braço; o par segue |
+
+**Par completo** é aquele em que os dois braços terminaram sem interrupção
+externa. Um par completo nunca é refeito e é relatado como saiu.
+
+O `is_error` vem verdadeiro com `subtype: success` quando uma falha da API
+encerra a sessão; por isso o custo sozinho não prova nada. Para refazer o par 1,
+por exemplo, prepare outro diretório de trabalho com o par 7.
 
 ## Protocolo
 
@@ -74,8 +89,8 @@ Rodar é **pago** e exige autorização explícita do mantenedor (T028):
 docs/benchmark-0030/ledger-0040/pair.sh /private/tmp/ledger-r2/par-1 1
 ```
 
-`pair.sh` imprime uma linha por braço e para o par se a sessão não deixar
-transcript ou custo. Em `/private/tmp/ledger-r2.results/par-<n>-<braço>/` ficam
+`pair.sh` imprime uma linha por braço, com o `outcome`, e a guarda em
+`/private/tmp/ledger-r2.results/status.txt`. Em `/private/tmp/ledger-r2.results/par-<n>-<braço>/` ficam
 `meta.json`, `verify.json`, `derived-review-log.jsonl` e o projeto. O arquivo de
 pares segue o formato de [`pares-0040.json`](../pares-0040.json), com `tasks`
 igual ao `tasks_done` do `verify.json`, e o veredito sai de:
