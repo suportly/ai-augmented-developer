@@ -381,7 +381,7 @@
 
 ### T025 — Fechar as lacunas do analyze: diretório protegido antes do relatório e prompts completos
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T023
 - **Files:**
   - modify: `src/aiadev/review_package.py`
