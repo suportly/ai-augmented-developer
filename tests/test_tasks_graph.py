@@ -95,10 +95,10 @@ def test_unknown_dependencies():
 def test_real_tasks_md_of_spec_0040():
     path = Path(__file__).resolve().parents[1] / "specs/0040-implement-cheaper/tasks.md"
     tasks = read_tasks(path)
-    assert len(tasks) == 24
+    assert len(tasks) == 25
     by_id = {t.id: t for t in tasks}
     assert by_id["T001"].depends_on == []
-    assert by_id["T024"].depends_on == ["T023", "T020", "T019"]
+    assert by_id["T024"].depends_on == ["T025", "T023", "T020", "T019"]
     assert by_id["T001"].create == ["src/aiadev/review_package.py"]
     assert all(not t.unreadable for t in tasks)
     assert unknown_dependencies(tasks) == []

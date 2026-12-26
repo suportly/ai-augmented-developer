@@ -393,6 +393,7 @@
   - modify: `CHANGELOG.md`
   - test: `tests/test_review_package.py`
   - test: `tests/test_implement_dispatch_text.py`
+  - test: `tests/test_tasks_graph.py`
 - **Spec scenarios:** Story 1 scenario 3, Story 3 scenario 5, Story 5 scenario 3; Success criterion #6, Success criterion #9, Success criterion #12
 - **Acceptance:**
   - [ ] Teste escrito e observado falhando pelo motivo declarado.
