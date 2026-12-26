@@ -10,7 +10,11 @@ proj = run / "proj"
 run.mkdir(parents=True, exist_ok=True)
 subprocess.run([str(B / "mkproj.sh"), arm, str(proj)], check=True)
 sid = str(uuid.uuid4())
-env = dict(os.environ)
+# The parent agent session exports its own CLAUDE*/ORCA* state (effort, messaging, child flags): drop it
+# so both arms start clean; keep only the profile, where login and transcripts live.
+config_dir = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+env = {k: v for k, v in os.environ.items()
+       if k == "CLAUDE_CONFIG_DIR" or not k.startswith(("CLAUDE", "ORCA_", "AI_AGENT"))}
 env["PATH"] = f"{B}/bin-{arm}:{env['PATH']}"
 cmd = ["claude", "-p", (B / os.environ.get("BENCH_PROMPT", "prompt.txt")).read_text(), "--model", "sonnet",
        "--setting-sources", "project,local", "--strict-mcp-config",
@@ -37,7 +41,7 @@ logs = glob.glob(str(proj / "specs" / "*" / ".review-log.jsonl"))
 if logs:
     shutil.copy(logs[0], run / "review-log.jsonl")
 meta["review_log"] = bool(logs)
-transcripts = glob.glob(os.path.expanduser(f"~/.claude/projects/*/{sid}.jsonl"))
+transcripts = glob.glob(f"{glob.escape(config_dir)}/projects/*/{sid}.jsonl")
 meta["transcript"] = transcripts[0] if transcripts else None
 git = lambda *a: subprocess.run(["git", *a], cwd=proj, capture_output=True, text=True).stdout.strip()
 meta["commits"] = git("log", "--oneline", "main..HEAD").splitlines() if git("rev-parse", "--verify", "main") else []
