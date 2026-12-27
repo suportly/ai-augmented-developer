@@ -24,7 +24,7 @@ metadata:
 
 # Plan
 
-Write the implementation plan from a clean `spec.md`: **how** it will be realized, not task-level code (that is `tasks`).
+Write the plan: **how** it will be realized.
 
 ## Preconditions
 
@@ -47,10 +47,11 @@ Write the implementation plan from a clean `spec.md`: **how** it will be realize
 - The Constitution Check is non-optional: blank rows block `tasks`.
 - No code in the plan; pseudo-code only for an ADR.
 - If `references/stack.md` exists beside this file, read it for stack-specific guidance.
+- `Uncovered inputs` section: up to five likely inputs no scenario covers, with expected behaviour; none, no section.
 
 ## Graph provider blast-radius (optional)
 
-When a knowledge-graph provider is configured (spec 0017), add an **Affected surfaces / blast-radius** section: query its `impact` operation for the changed paths and list subsystems touched, citing each edge as `path:symbol` with its confidence label per `rules/graph-facts.md`. **Graceful degradation:** provider absent or unavailable → omit it, never an error.
+When a knowledge-graph provider is configured, add an **Affected surfaces / blast-radius** section: query its `impact` operation for the changed paths and list subsystems touched, citing each edge as `path:symbol` with its confidence label per `rules/graph-facts.md`. **Graceful degradation:** provider absent or unavailable → omit it, never an error.
 
 ## Hand-off
 

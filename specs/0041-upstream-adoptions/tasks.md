@@ -395,7 +395,7 @@
 
 ### T022 — Entradas não cobertas no plano
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T021
 - **Files:**
   - modify: `skills/plan/SKILL.md`

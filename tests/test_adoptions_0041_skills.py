@@ -482,3 +482,22 @@ def test_story5_s1_implementer_prompt_copies_the_interfaces_line() -> None:
     prompt = _step("## Implementer prompt", "## Status handling")
     block = prompt[prompt.index("```markdown") : prompt.rindex("```")]
     assert "Interfaces: <task's `Interfaces` line, verbatim, or —>" in block
+
+
+PLAN_SKILL = ROOT / "skills/plan/SKILL.md"
+
+
+def test_story5_s4_plan_lists_up_to_five_uncovered_inputs() -> None:
+    rules = _section(PLAN_SKILL, "## Rules")
+    assert (
+        "- `Uncovered inputs` section: up to five likely inputs no scenario covers, "
+        "with expected behaviour; none, no section."
+    ) in rules
+
+
+def test_story5_s4_each_uncovered_input_is_tested_or_clarified() -> None:
+    rules = _section(TASKS_SKILL, "## Rules")
+    assert (
+        "- Each `Uncovered inputs` entry becomes a test in a task, "
+        "or goes back to `clarify` if it needs a scope decision."
+    ) in rules
