@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
-from aiadev import preflight
+from aiadev import preflight, tasks_graph
 from aiadev.cli import main
 
 SLUG = "0099-demo"
@@ -148,3 +149,25 @@ def test_second_path_of_a_files_line_blocks(tmp_path):
     )
     (i,) = _check(tmp_path, f)
     assert i.would_abort and "src/x.py" in i.message
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "",  # old tasks.md without the field (Story 5 scenario 5)
+        "- **Interfaces:** —\n",  # no interface with other tasks (scenario 3)
+        "- **Interfaces:** consumes `src/x.py` `load(p)` from T001; produces `src/y.py`, T099\n",
+    ],
+    ids=["absent", "dash", "filled"],
+)
+def test_interfaces_field_gives_no_issue_and_is_not_read(tmp_path, line):
+    def block(tid, deps, path):
+        return _t(tid, deps=deps, files=[("modify", path)]).rstrip("\n") + f"\n{line}\n"
+
+    f = _feature(tmp_path, block("T001", "—", "a.py"), block("T002", "—", "b.py"))
+    assert _check(tmp_path, f) == []
+    tasks = tasks_graph.read_tasks(f / "tasks.md")
+    assert [(t.depends_on, t.create, t.modify, t.test, t.unreadable) for t in tasks] == [
+        ([], [], ["a.py"], [], []),
+        ([], [], ["b.py"], [], []),
+    ]

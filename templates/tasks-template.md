@@ -3,7 +3,7 @@
 **Branch:** `{{BRANCH}}`
 **Plan:** [plan.md](./plan.md)
 **Generated:** {{DATE}}
-**Language:** {{DOC_LANGUAGE}} <!-- mirrors spec.md; write task descriptions in this language. -->
+**Language:** {{DOC_LANGUAGE}} <!-- mirrors spec.md; write task text in this language. -->
 
 ---
 
@@ -17,11 +17,12 @@
 ### T001 — {{SHORT_TITLE}}
 
 - **Status:** pending
-- **Depends on:** — <!-- list task ids or dash for none -->
+- **Depends on:** — <!-- ids or dash -->
 - **Files:**
   - create: `path/to/new.ext`
   - modify: `path/to/existing.ext`
   - test: `path/to/test.ext`
+- **Interfaces:** — <!-- consumes/produces: exact names, signatures; dash if none -->
 - **Spec scenarios:** Story 1 scenario 1, scenario 2 <!-- `Story N scenario M, scenario K`; `;` splits stories; `Story N` = whole story; infra: `Success criterion #N`; bare dash = error -->
 - **Acceptance:**
   - [ ] Failing test written and observed failing for the stated reason.

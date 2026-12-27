@@ -62,6 +62,8 @@ Spec context (relevant excerpt only):
 Plan context:
 <full task entry from plan.md, with acceptance criteria>
 
+Interfaces: <task's `Interfaces` line, verbatim, or —>
+
 Files to create or modify:
 <exact file list, no wildcards>
 ```

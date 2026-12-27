@@ -374,7 +374,7 @@
 
 ### T021 — Campo Interfaces nas tasks
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T020
 - **Files:**
   - modify: `templates/tasks-template.md`

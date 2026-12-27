@@ -20,8 +20,6 @@ metadata:
 
 # Tasks
 
-Convert a plan into the ordered list of atomic units that `implement` will execute.
-
 ## Preconditions
 
 - Run `aiadev preflight tasks --feature <slug>`; abort on non-zero exit unless `AIADEV_PREFLIGHT=warn`.
@@ -36,6 +34,7 @@ Convert a plan into the ordered list of atomic units that `implement` will execu
    - Short title that fits in a commit message.
    - `Status: pending`; `Depends on:` task ids or `—`.
    - `Files:` create / modify / test lists. Exact paths.
+   - `Interfaces:` each consumed item is in the repo or an earlier task produces it; else fix or flag before hand-off.
    - `Spec scenarios:` canonical notation from the template.
    - `Acceptance:` the checklist every task ends with (test failed, then passed, no regression, commit).
 4. **Size rule.** A task should be doable in 2-15 minutes. If bigger, split. If smaller, fold.

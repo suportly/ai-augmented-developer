@@ -94,8 +94,8 @@
     "path:total": {
       "origin": 21717,
       "baseline": 12715,
-      "teto": 12891,
-      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; 0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor); 0041 (cl-3): o implement confere o escopo com aiadev tasks check antes da revisao (T016); 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017); 0041 (cl-3): o fechamento commita os registros de revisao e leva os achados adiados ao PR (T018); 0041 (cl-3): a limpeza confere o worktree e nao remove nada com arquivo pendente; o detalhe fica em references/pending-files.md, fora do caminho (T019); 0041: a secao do provider de grafo vai para references/graph-provider.md, lida so com provider configurado (T019); 0041: corta a repeticao entre registrar o veredito e tratar o retorno da revisao (ADR-11, T019); 0041 (cl-3): o revisor trata como bloqueante a falha silenciosa e o teste que nao pode falhar e nomeia a mudanca que quebraria cada teste (T020)"
+      "teto": 12929,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; 0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor); 0041 (cl-3): o implement confere o escopo com aiadev tasks check antes da revisao (T016); 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017); 0041 (cl-3): o fechamento commita os registros de revisao e leva os achados adiados ao PR (T018); 0041 (cl-3): a limpeza confere o worktree e nao remove nada com arquivo pendente; o detalhe fica em references/pending-files.md, fora do caminho (T019); 0041: a secao do provider de grafo vai para references/graph-provider.md, lida so com provider configurado (T019); 0041: corta a repeticao entre registrar o veredito e tratar o retorno da revisao (ADR-11, T019); 0041 (cl-3): o revisor trata como bloqueante a falha silenciosa e o teste que nao pode falhar e nomeia a mudanca que quebraria cada teste (T020); 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021)"
     },
     "path:skills/specify/SKILL.md": {
       "baseline": 1180,
@@ -139,18 +139,18 @@
     },
     "path:skills/tasks/SKILL.md": {
       "baseline": 573,
-      "teto": 573,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 582,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021)"
     },
     "path:templates/tasks-template.md": {
       "baseline": 419,
-      "teto": 419,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 434,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021)"
     },
     "path:skills/implement/SKILL.md": {
       "baseline": 1500,
-      "teto": 1404,
-      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013; 0041 (cl-3): o implement confere o escopo com aiadev tasks check antes da revisao (T016); 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017)"
+      "teto": 1418,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013; 0041 (cl-3): o implement confere o escopo com aiadev tasks check antes da revisao (T016); 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017); 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021)"
     },
     "path:skills/test-driven-development/SKILL.md": {
       "baseline": 358,
@@ -202,8 +202,8 @@
     },
     "skill:implement": {
       "baseline": 1500,
-      "teto": 1404,
-      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013; 0041 (cl-3): o implement confere o escopo com aiadev tasks check antes da revisao (T016); 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017)"
+      "teto": 1418,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013; 0041 (cl-3): o implement confere o escopo com aiadev tasks check antes da revisao (T016); 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017); 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021)"
     },
     "skill:plan": {
       "baseline": 772,
@@ -236,8 +236,8 @@
     },
     "skill:tasks": {
       "baseline": 573,
-      "teto": 573,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 582,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021)"
     },
     "skill:test-driven-development": {
       "baseline": 358,

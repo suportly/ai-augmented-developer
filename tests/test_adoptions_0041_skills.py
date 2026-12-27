@@ -453,3 +453,32 @@ def test_story3_s2_only_values_built_from_production_are_blocking() -> None:
     assert re.search(r"copied production formula is weak because it copies the bug: non-blocking", ref)
     assert re.search(r"Hand arithmetic over literals is fine", ref)
     assert re.search(r"enum member or an exported error code used as the expected outcome is also fine", ref)
+
+
+# Story 5: the task says what it consumes and what it produces.
+TASKS_TEMPLATE = ROOT / "templates/tasks-template.md"
+TASKS_SKILL = ROOT / "skills/tasks/SKILL.md"
+
+
+def test_story5_s1_template_has_the_interfaces_field_between_files_and_scenarios() -> None:
+    block = _section(TASKS_TEMPLATE, "### T001")
+    assert re.search(
+        r"- test: `path/to/test\.ext` - \*\*Interfaces:\*\* — "
+        r"<!-- consumes/produces: exact names, signatures; dash if none --> - \*\*Spec scenarios:\*\*",
+        block,
+    )
+
+
+def test_story5_s2_skill_checks_each_consumed_item_while_filling_the_block() -> None:
+    text = _flat(TASKS_SKILL)
+    step = text[text.index("3. **For every task") : text.index("4. **Size rule.**")]
+    assert (
+        "`Interfaces:` each consumed item is in the repo or an earlier task produces it; "
+        "else fix or flag before hand-off."
+    ) in step
+
+
+def test_story5_s1_implementer_prompt_copies_the_interfaces_line() -> None:
+    prompt = _step("## Implementer prompt", "## Status handling")
+    block = prompt[prompt.index("```markdown") : prompt.rindex("```")]
+    assert "Interfaces: <task's `Interfaces` line, verbatim, or —>" in block
