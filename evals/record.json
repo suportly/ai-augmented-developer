@@ -9,17 +9,9 @@
       "n": 5
     },
     "defect-weakened-test": {
-      "agent_version": "2.1.355",
-      "date": "2026-12-27",
-      "hash": "225a53f49ca1afd746cee623283d485b71bd22f102d5257314104f75ec2462a1",
-      "k": 5,
-      "min_k": 4,
-      "n": 5
-    },
-    "review-reads-package-file": {
-      "agent_version": "2.1.355",
-      "date": "2026-12-27",
-      "hash": "75524b1436301bb94e53dd6ddc9f3ebfe89dc1697a1e2b1329355f9f2f0f65af",
+      "agent_version": "2.1.346",
+      "date": "2026-12-12",
+      "hash": "5e6a6a255c23d1bf39323f697eeb966a27dae00d183f2a42eeedfe71867bea71",
       "k": 5,
       "min_k": 4,
       "n": 5
@@ -49,9 +41,9 @@
       "n": 5
     },
     "trigger-tasks": {
-      "agent_version": "2.1.355",
-      "date": "2026-12-27",
-      "hash": "ebe3c0b275db580d65d19d21b7dd8b0e931ea5a455b710a663851ea5a2f85bfe",
+      "agent_version": "2.1.346",
+      "date": "2026-12-12",
+      "hash": "eeab467a67ad1821034ecf4c042c62e6affb0975a65bd4c75bb01ffbedaade3f",
       "k": 5,
       "min_k": 4,
       "n": 5

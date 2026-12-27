@@ -50,3 +50,13 @@ def test_old_batch_field_is_ignored_by_the_reader(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     assert preflight.check("implement", feature, env={}, current_branch=lambda: "", repo_root=tmp_path) == []
+
+
+def test_changelog_ships_only_what_stays() -> None:
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    body = text[text.index("## [Unreleased]") : text.index("\n## [0.31.0]")]
+    shipped, withdrawn = body.split("### Not shipped")
+    assert "preflight implement" in shipped and "Co-Authored-By" in shipped and "12657" in shipped
+    assert not WITHDRAWN.search(shipped)
+    assert "**failed**" in withdrawn and "1.14" in withdrawn and "1.05" in withdrawn
+    assert "522986d" in (ROOT / "CREDITS.md").read_text(encoding="utf-8")

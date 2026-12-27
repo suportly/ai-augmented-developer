@@ -657,7 +657,7 @@ def test_fixture_carries_every_documented_field_the_parser_reads(rec):
 
 def test_fixture_is_a_real_capture_without_local_paths():
     readme = (FIXTURE_DIR / "README.md").read_text(encoding="utf-8")
-    assert "2026-12-26" in readme and "T024" in readme
+    assert "2026-12-12" in readme and "T023" in readme
     assert "real" in readme.lower()
     raw = SAMPLE.read_text(encoding="utf-8")
     assert "/Users/" not in raw and "/home/" not in raw

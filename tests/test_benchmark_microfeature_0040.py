@@ -5,7 +5,7 @@ import json
 import pathlib
 import re
 
-from aiadev.tasks_graph import batch_violations, parse_tasks, shared_file_pairs
+from aiadev.tasks_graph import parse_tasks, shared_file_pairs
 
 BENCH = pathlib.Path(__file__).resolve().parents[1] / "docs" / "benchmark-0030"
 MICRO = BENCH / "microfeature-0040.md"
@@ -29,16 +29,8 @@ def test_at_least_six_tasks():
 
 
 def test_exactly_three_tasks_share_batch_b1():
-    marks = [t.batch for t in _expected_tasks() if t.batch]
-    assert marks == ["B1", "B1", "B1"]
-
-
-def test_batch_tasks_follow_the_batch_rules():
-    tasks = _expected_tasks()
-    assert batch_violations(tasks) == []
-    for t in tasks:
-        if t.batch:
-            assert not t.create and t.modify
+    """Frozen as measured; the reader ignores the withdrawn field."""
+    assert MICRO.read_text(encoding="utf-8").count("- **Batch:** B1") == 3
 
 
 def test_no_blocking_shared_file_pair():

@@ -547,6 +547,7 @@
   - test: `tests/test_preflight_conflicts.py`
   - test: `tests/test_benchmark_ledger_0040.py`
   - test: `tests/test_implement_flow_0040.py`
+  - test: `tests/test_benchmark_microfeature_0040.py`
 - **Spec scenarios:** Story 4 scenario 1, scenario 2, scenario 3, scenario 4, scenario 5; Story 6 scenario 3, scenario 4
 - **Acceptance:**
   - [x] Teste novo observado falhando antes da retirada.
@@ -556,7 +557,7 @@
 
 ### T031 — Documentação, CHANGELOG, CREDITS e eval retirado
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T030
 - **Files:**
   - modify: `CHANGELOG.md`
@@ -564,11 +565,14 @@
   - modify: `docs/benchmark-0030.md`
   - modify: `evals/coverage.yaml`
   - modify: `evals/record.json`
+  - modify: `CONTRIBUTING.md`
   - test: `tests/test_implement_flow_0040.py`
+  - test: `tests/test_evals_record.py`
+  - test: `tests/fixtures/evals/`
 - **Spec scenarios:** Story 6 scenario 1, scenario 5; Success criterion #14
 - **Acceptance:**
-  - [ ] CHANGELOG diz só o que a versão entrega e que as duas rodadas reprovaram.
-  - [ ] Commit: `docs(changelog): T031 Documentação, CHANGELOG, CREDITS e eval retirado`.
+  - [x] CHANGELOG diz só o que a versão entrega e que as duas rodadas reprovaram.
+  - [x] Commit: `docs(changelog): T031 Documentação, CHANGELOG, CREDITS e eval retirado`.
 - **Notes:** Apaga `evals/review-reads-package-file/` e o teste dele; tira a entrada dele do registro. O `--scaffold` fica.
 
 ### T032 — Regravar os evals depois da retirada

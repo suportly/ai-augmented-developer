@@ -9,47 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Spec **0040 — implement-cheaper**, adapted from five mechanisms of
+- `aiadev preflight implement` now compares the files each task declares (spec **0040**). It BLOCKS two
+  tasks that `modify` the same file without a `Depends on` between them, direct or transitive, and only
+  warns about other shared files, unreadable `Files` lines and unknown dependencies. 11 of the existing
+  specs in this repository would now be blocked if `implement` ran on them again; `AIADEV_PREFLIGHT=warn`
+  downgrades the block to a warning. The idea is adapted from
   [obra/superpowers](https://github.com/obra/superpowers) v7.1.0 (MIT, commit `522986d`; see `CREDITS.md`).
-  New commands `aiadev review-package` (review package written to a file; `--init` creates the
-  git-ignored workspace before the first implementer report) and `aiadev tasks scan`
-  (conflict scan over the tasks). `tasks.md` gains the `Batch` field, and `preflight implement` gains
-  batch and conflict rules. New references `references/fix-loop.md`, `references/batching.md` and
-  `references/model-tiers.md` under `skills/implement/`. The benchmark gets a second micro-feature, and
-  `benchmark_pairs.py` a third rule (turns per task). The eval `review-reads-package-file` is added
-  and all seven evals are recorded (5/5 each, 2026-12-27).
+- Benchmark: `benchmark_pairs.py` gets a third rule (orchestrator turns per task), and two larger
+  micro-features join `docs/benchmark-0030/`. `derive_log.py` now keeps every verdict of a resumed
+  reviewer; before, a first rejection could disappear.
+- `scripts/evals_record.py` passes `--scaffold`, so an eval case can bring its own files.
 
 ### Changed
 
-- The implementer now commits the code and tests, and `aiadev tasks done` now commits only the status
-  flip (before, one atomic commit held code, tests and status).
-- The per-task reviewer receives only paths (task, report, package), never a pasted diff.
-- `preflight implement` now BLOCKS two tasks that `modify` the same file without a `Depends on` between
-  them. Effect on old specs: 11 of the existing specs in this repository would now have blocks;
-  `AIADEV_PREFLIGHT=warn` downgrades the block to a warning.
-- The always-loaded pipeline text grows from 12640 to 13906 tokens (+1266: implement +854,
-  requesting-code-review +292, tasks +120; `model-tiers.md` is read once per session, and
-  re-read by the branch review only in a fresh session, not counted there). This is a
-  declared cost. Acceptance is the 0030 yardstick (cost per feature and turns per task), and its
-  paid round (5 pairs, 2026-12-26) **failed** it: median cost ratio 1.14 and median turns per task
-  ratio 1.20, both above 1.0. No cost reduction is claimed. See `docs/benchmark-0030.md`.
-- After that failed round, `implement` was changed to spend fewer turns; a second paid
-  round (5 pairs, 2026-12-27, larger diffs) **failed too**: median cost ratio 1.05, turns per task ratio
-  1.15, first-pass approval 87.5% -> 63.3%. The orchestrator passes `Base` and the commit message; the implementer commits, writes a report
-  of at most 30 lines and runs `aiadev review-package` in one command, and returns the package path. The
-  orchestrator checks only the package name (base and last commit) and builds the package if it is missing
-  or named otherwise; the reviewer reads its inputs in one parallel call and checks that the commits belong
-  to the task and that `HEAD` is still the package's last commit.
-  Each review answer is logged once; the closing approval's log entry, `aiadev tasks done` and the next `Base` go in
-  one command. The implementer
-  adds no commit trailer unless the project's rules ask for it.
-- Every `implement` dispatch now names a model tier: `barato` maps to `haiku` (mechanical task with
-  complete code in the plan), `intermediário` to `sonnet` (also the branch review and its
-  fix-wave re-review), `capaz` to `opus` (only rounds 4-5 of the fix loop). Outside Claude Code (Antigravity, Codex, Gemini CLI,
-  OpenCode) the tier is only a
-  textual recommendation and the installed agent does not change level. Known risk: the cheap model
-  spends 2-3x more turns on multi-step work (a superpowers measurement, not ours); the table goes back
-  to `sonnet` with one line if the benchmark shows a higher cost.
+- `implement` no longer adds a `Co-Authored-By` trailer to commits unless the project's rules ask for it.
+  The always-loaded pipeline text grows from 12640 to 12657 tokens for this sentence.
+
+### Not shipped
+
+- Spec 0040 set out to make `implement` cheaper with file-based review packages, a round-based fix loop,
+  model tiers and task batches. Two paid rounds of 5 pairs **failed** the acceptance rules (median cost
+  ratio 1.14, then 1.05; turns per task 1.20, then 1.15; first-pass approval down in both), so none of it
+  ships and the `implement` flow stays as in 0.31.0. The rounds measured the set, not each mechanism.
+  See `docs/benchmark-0030.md`.
 
 ## [0.31.0] - 2026-12-12
 
