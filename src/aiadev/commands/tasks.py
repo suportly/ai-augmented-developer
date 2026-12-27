@@ -3,8 +3,9 @@
 Spec: ``specs/0030-lean-pipeline`` (T027, Story 2 scenario 2).
 
 ``tasks done`` flips a task to ``done``, stages the files plus ``tasks.md``
-and commits with exactly the message given. If staging or committing fails
-(typically a pre-commit hook) the status line is reverted and the paths this
+and commits with exactly the message given. The feature's ``.review-log.jsonl``
+and ``.review-findings.jsonl`` go in the same commit when they exist and git
+does not ignore them. If staging or committing fails (typically a pre-commit hook) the status line is reverted and the paths this
 command staged are unstaged again; nothing else in the tree is touched.
 
 Choice: a task that is already ``done`` is not an error. ``mark_done`` is
@@ -12,9 +13,9 @@ idempotent, so the command still stages and commits whatever is staged; if
 there is nothing to commit, git fails and the command exits 1 (the status
 stays ``done`` because it was ``done`` before).
 
-Index safety: the command refuses (exit 1, nothing changed) if any of FILES
-or ``tasks.md`` already has staged changes, so rollback never needs an index
-snapshot. The commit uses ``--only -- <paths>``, so unrelated staged files
+Index safety: the command refuses (exit 1, nothing changed) if any path it
+would commit (FILES, ``tasks.md``, review files) already has staged changes, so
+rollback never needs an index snapshot. The commit uses ``--only -- <paths>``, so unrelated staged files
 stay staged and out of the commit. FILES resolve against the cwd; pathspecs
 are literal (no globbing or magic).
 """
@@ -27,6 +28,7 @@ from pathlib import Path
 
 import click
 
+from ..review_findings import FINDINGS_FILE
 from ..session_context import context_lines
 from ..tasks_status import TasksMdError, mark_done, parse, restore_status
 
@@ -37,6 +39,8 @@ class _GitError(Exception):
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "GIT_LITERAL_PATHSPECS": "1"}
+    if args[0] == "check-ignore":  # rejects literal pathspec mode; takes plain paths
+        del env["GIT_LITERAL_PATHSPECS"]
     return subprocess.run(
         ["git", *args], cwd=repo, capture_output=True, text=True, check=False, env=env
     )
@@ -74,6 +78,23 @@ def _resolve_files(repo: Path, cwd: Path, files: tuple[str, ...]) -> list[str]:
     return out
 
 
+def _review_trail(repo: Path, feature_dir: Path) -> list[str]:
+    """Review files of the feature that exist and that git does not ignore."""
+    out: list[str] = []
+    for name in (".review-log.jsonl", FINDINGS_FILE):
+        path = feature_dir / name
+        if not path.is_file():
+            continue
+        rel = path.relative_to(repo).as_posix()
+        proc = _git(repo, "check-ignore", "-q", "--", rel)
+        if proc.returncode not in (0, 1):
+            detail = proc.stderr.strip() or f"exit {proc.returncode}"
+            _fail(f"git check-ignore failed: {detail}")
+        if proc.returncode == 1:
+            out.append(rel)
+    return out
+
+
 @click.group("tasks", help="Task bookkeeping for specs/<slug>/tasks.md.")
 def tasks_command() -> None:
     """Group; subcommands do the work."""
@@ -85,7 +106,7 @@ def tasks_command() -> None:
 @click.option("--commit", "message", required=True, help="Commit message (used verbatim).")
 @click.argument("files", nargs=-1)
 def done_command(task_id: str, feature: str, message: str, files: tuple[str, ...]) -> None:
-    """Mark TASK_ID done, stage FILES + tasks.md and commit."""
+    """Mark TASK_ID done, stage FILES + tasks.md + review files and commit."""
     if not feature or "/" in feature or "\\" in feature or ".." in feature:
         raise click.UsageError(f"invalid --feature slug: {feature!r}")
 
@@ -110,7 +131,8 @@ def done_command(task_id: str, feature: str, message: str, files: tuple[str, ...
         _fail(f"task {task_id} not found in {tasks_rel}")
     original_status = row.status
 
-    to_add = list(dict.fromkeys([*rel_files, tasks_rel]))
+    trail = _review_trail(repo, tasks_md.parent)
+    to_add = list(dict.fromkeys([*rel_files, tasks_rel, *trail]))
     for p in to_add:
         if _git(repo, "diff", "--cached", "--quiet", "--", p).returncode != 0:
             _fail(f"{p} already has staged changes; unstage it first (nothing was changed)")

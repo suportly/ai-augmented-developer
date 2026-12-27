@@ -286,3 +286,82 @@ def test_context_uses_repo_root_from_subdir(
     res = _run("T001", "--feature", SLUG, "--commit", "m", "m.py")
     assert res.exit_code == 0, res.output
     assert "context: 200k tokens" in res.output
+
+
+# --- spec 0041 T006: review trail goes into the task commit -----------------
+
+TRAIL = [f"specs/{SLUG}/.review-log.jsonl", f"specs/{SLUG}/.review-findings.jsonl"]
+
+
+def _write_trail(repo: Path) -> None:
+    for rel in TRAIL:
+        (repo / rel).write_text("{}\n")
+
+
+def _committed(repo: Path) -> list[str]:
+    return _git(repo, "show", "--name-only", "--format=").split()
+
+
+@pytest.mark.parametrize("explicit", [[], TRAIL[:1]])
+def test_commit_includes_review_trail(repo: Path, explicit: list[str]) -> None:
+    _write_trail(repo)
+    res = _run("T001", "--feature", SLUG, "--commit", "m", *explicit)
+    assert res.exit_code == 0, res.output
+    assert sorted(_committed(repo)) == sorted([*TRAIL, f"specs/{SLUG}/tasks.md"])
+
+
+def test_ignored_review_trail_stays_out(repo: Path) -> None:
+    (repo / ".gitignore").write_text(".review-*.jsonl\n")
+    _write_trail(repo)
+    res = _run("T001", "--feature", SLUG, "--commit", "m")
+    assert res.exit_code == 0, res.output
+    assert _committed(repo) == [f"specs/{SLUG}/tasks.md"]
+
+
+def test_tracked_review_log_matching_ignore_is_committed(repo: Path) -> None:
+    _write_trail(repo)
+    _git(repo, "add", "-f", TRAIL[0])
+    _git(repo, "commit", "-qm", "trail")
+    (repo / ".gitignore").write_text(".review-*.jsonl\n")
+    (repo / TRAIL[0]).write_text("{}\n{}\n")
+    res = _run("T001", "--feature", SLUG, "--commit", "m")
+    assert res.exit_code == 0, res.output
+    assert TRAIL[0] in _committed(repo) and TRAIL[1] not in _committed(repo)
+
+
+def test_refuses_when_review_trail_already_staged(repo: Path) -> None:
+    _write_trail(repo)
+    _git(repo, "add", TRAIL[1])
+    res = _run("T001", "--feature", SLUG, "--commit", "m")
+    assert res.exit_code == 1 and "already has staged" in res.output
+    assert _status(repo) == "pending"
+    assert _git(repo, "diff", "--cached", "--name-only").split() == [TRAIL[1]]
+
+
+def test_failing_hook_unstages_review_trail(repo: Path) -> None:
+    _write_trail(repo)
+    _failing_hook(repo)
+    res = _run("T001", "--feature", SLUG, "--commit", "m")
+    assert res.exit_code == 1
+    assert "unstaging failed" not in res.output
+    assert _git(repo, "diff", "--cached", "--name-only").strip() == ""
+    assert all((repo / rel).read_text() == "{}\n" for rel in TRAIL)
+
+
+def test_check_ignore_error_aborts_before_any_change(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aiadev.commands import tasks
+
+    real = tasks._git
+
+    def fake(root: Path, *args: str):
+        if args[0] == "check-ignore":
+            return subprocess.CompletedProcess(args, 128, "", "fatal: boom")
+        return real(root, *args)
+
+    monkeypatch.setattr(tasks, "_git", fake)
+    _write_trail(repo)
+    res = _run("T001", "--feature", SLUG, "--commit", "m")
+    assert res.exit_code == 1 and "boom" in res.output
+    assert _status(repo) == "pending"

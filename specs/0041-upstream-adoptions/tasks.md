@@ -101,7 +101,7 @@
 
 ### T006 — tasks done leva o log e o registro no commit
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T002
 - **Files:**
   - modify: `src/aiadev/commands/tasks.py`
