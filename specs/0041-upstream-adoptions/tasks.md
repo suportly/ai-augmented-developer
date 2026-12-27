@@ -117,7 +117,7 @@
 
 ### T007 — Preflight do fechamento lista os achados
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T003
 - **Files:**
   - modify: `src/aiadev/preflight.py`

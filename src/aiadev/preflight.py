@@ -171,6 +171,7 @@ def check(
                     "run /aia:requesting-code-review first"
                 )
             )
+        issues.extend(_findings_issues(feature_dir))
 
     if skill == "requesting-code-review":
         violation = _last_review_violates_zero_findings_halt(feature_dir)
@@ -331,6 +332,36 @@ def _conflict_issues(tasks_path: Path) -> list[PreflightIssue]:
             )
         )
     return out
+
+
+def _findings_issues(feature_dir: Path) -> list[PreflightIssue]:
+    """Review findings the PR body must carry (spec 0041, ADR-6); never raises."""
+    from .review_findings import FindingsError, read_findings
+
+    try:
+        findings = read_findings(feature_dir)
+    except (OSError, FindingsError) as exc:
+        return [PreflightIssue(f"pre-flight: cannot read review findings — {exc}")]
+    opened: list[str] = []
+    contested: list[str] = []
+    discarded = 0
+    for f in findings:
+        where = f.file if f.line is None else f"{f.file}:{f.line}"
+        if f.kind == "contested":
+            if f.by == "person":
+                contested.append(
+                    f"contested finding {f.id} {f.state} by the person — {where} — {f.text}"
+                )
+        elif f.state == "open":
+            opened.append(f"open deferred finding {f.id} — {where} — {f.text}")
+        elif f.state == "discarded":
+            discarded += 1
+    noun = "finding" if discarded == 1 else "findings"
+    count = [f"{discarded} deferred {noun} discarded"] if discarded else []
+    return [
+        PreflightIssue(f"pre-flight: {message}", would_abort=False)
+        for message in opened + count + contested
+    ]
 
 
 def _coverage_issues(

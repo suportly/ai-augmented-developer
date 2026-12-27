@@ -16,6 +16,10 @@ import json
 import pathlib
 
 import pytest
+from click.testing import CliRunner
+
+from aiadev.commands.preflight import preflight_command
+from aiadev.preflight import PIPELINE_SKILLS, check
 
 
 FEATURE_SLUG = "0014-bmad-inspired-evolutions"
@@ -252,3 +256,182 @@ def test_preflight_requesting_code_review_uses_only_last_entry(
     )
 
     assert result.exit_code == 0, result.output
+
+
+# -- spec 0041, ADR-6: findings listed by ``finishing-a-branch`` -------------
+# Story 1 scenarios 5, 6 and 7; Story 4 scenario 7.
+
+SLUG = "0041-demo"
+
+
+@pytest.fixture
+def approved_dir(tmp_path: pathlib.Path) -> pathlib.Path:
+    """An approved feature, so the preflight has nothing else to report."""
+    root = tmp_path / "specs" / SLUG
+    root.mkdir(parents=True)
+    for name in ("spec.md", "plan.md", "tasks.md"):
+        (root / name).write_text("x\n", encoding="utf-8")
+    (tmp_path / ".aiadev").mkdir()
+    (tmp_path / ".aiadev" / "review.yaml").write_text(
+        "status: approved\n", encoding="utf-8"
+    )
+    return root
+
+
+def _opening(fid: str, kind: str = "deferred", line: int | None = 7) -> dict:
+    event = {
+        "id": fid,
+        "kind": kind,
+        "task_id": "T001",
+        "file": f"src/{fid}.py",
+        "text": f"text of {fid}",
+        "timestamp": "2026-12-27T00:00:00Z",
+    }
+    if line is not None:
+        event["line"] = line
+    return event
+
+
+def _change(fid: str, state: str, by: str) -> dict:
+    return {"id": fid, "state": state, "by": by, "timestamp": "2026-12-27T01:00:00Z"}
+
+
+def _record(approved_dir: pathlib.Path, *events: dict) -> None:
+    (approved_dir / ".review-findings.jsonl").write_text(
+        "".join(json.dumps(e) + "\n" for e in events), encoding="utf-8"
+    )
+
+
+def _check(approved_dir: pathlib.Path, skill: str = "finishing-a-branch"):
+    return check(
+        skill,
+        approved_dir,
+        repo_root=approved_dir.parent.parent,
+        env={},
+        current_branch=lambda: "feature/demo",
+    )
+
+
+def test_open_deferred_findings_are_listed_without_blocking(approved_dir):
+    _record(
+        approved_dir,
+        _opening("F001"),
+        _opening("F002", line=None),
+        _opening("F003"),
+        _change("F003", "fixed", "reviewer"),
+    )
+
+    issues = _check(approved_dir)
+
+    assert [i.message for i in issues] == [
+        "pre-flight: open deferred finding F001 — src/F001.py:7 — text of F001",
+        "pre-flight: open deferred finding F002 — src/F002.py — text of F002",
+    ]
+    assert not any(i.would_abort for i in issues)
+
+
+@pytest.mark.parametrize(
+    "count, line",
+    [
+        (1, "pre-flight: 1 deferred finding discarded"),
+        (2, "pre-flight: 2 deferred findings discarded"),
+    ],
+)
+def test_discarded_findings_are_only_counted(approved_dir, count, line):
+    events = []
+    for n in range(1, count + 1):
+        events += [_opening(f"F00{n}"), _change(f"F00{n}", "discarded", "person")]
+    _record(approved_dir, *events)
+
+    assert [i.message for i in _check(approved_dir)] == [line]
+
+
+def test_only_contested_findings_decided_by_the_person_are_listed(approved_dir):
+    _record(
+        approved_dir,
+        _opening("F001", "contested"),
+        _change("F001", "kept", "reviewer"),
+        _change("F001", "withdrawn", "person"),
+        _opening("F002", "contested", line=None),
+        _change("F002", "kept", "person"),
+        _opening("F003", "contested"),
+        _change("F003", "kept", "reviewer"),
+        _opening("F004", "contested"),
+    )
+
+    issues = _check(approved_dir)
+
+    assert [i.message for i in issues] == [
+        "pre-flight: contested finding F001 withdrawn by the person — "
+        "src/F001.py:7 — text of F001",
+        "pre-flight: contested finding F002 kept by the person — "
+        "src/F002.py — text of F002",
+    ]
+    assert not any(i.would_abort for i in issues)
+
+
+def test_nothing_to_list_leaves_the_output_unchanged(approved_dir):
+    assert _check(approved_dir) == []
+
+    _record(
+        approved_dir,
+        _opening("F001"),
+        _change("F001", "fixed", "person"),
+        _opening("F002", "contested"),
+        _change("F002", "withdrawn", "reviewer"),
+    )
+
+    assert _check(approved_dir) == []
+
+
+def test_unreadable_record_blocks_with_path_and_line(approved_dir):
+    _record(approved_dir, _opening("F001"))
+    path = approved_dir / ".review-findings.jsonl"
+    path.write_text(path.read_text(encoding="utf-8") + "{oops\n", encoding="utf-8")
+
+    issues = _check(approved_dir)
+
+    assert len(issues) == 1
+    assert issues[0].would_abort
+    assert issues[0].message.startswith(
+        f"pre-flight: cannot read review findings — {path}:2: "
+    )
+
+
+def test_record_that_cannot_be_opened_blocks(approved_dir):
+    (approved_dir / ".review-findings.jsonl").mkdir()
+
+    issues = _check(approved_dir)
+
+    assert len(issues) == 1
+    assert issues[0].would_abort
+    assert ".review-findings.jsonl" in issues[0].message
+
+
+@pytest.mark.parametrize(
+    "skill", [s for s in PIPELINE_SKILLS if s != "finishing-a-branch"]
+)
+def test_other_skills_never_read_the_record(approved_dir, skill):
+    (approved_dir / ".review-findings.jsonl").write_text("{oops\n", encoding="utf-8")
+
+    assert not any("finding" in i.message for i in _check(approved_dir, skill))
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+def test_cli_exits_zero_with_only_notices(approved_dir, monkeypatch, output_format):
+    _record(approved_dir, _opening("F001"))
+    monkeypatch.chdir(approved_dir.parent.parent)
+    monkeypatch.delenv("AIADEV_PREFLIGHT", raising=False)
+
+    result = CliRunner().invoke(
+        preflight_command,
+        ["finishing-a-branch", "--feature", SLUG, "--format", output_format],
+    )
+
+    assert result.exit_code == 0
+    if output_format == "text":
+        assert "open deferred finding F001" in result.output
+    else:
+        payload = json.loads(result.stdout)
+        assert payload["ok"] is True
+        assert payload["issues"][0]["would_abort"] is False
