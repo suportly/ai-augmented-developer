@@ -4,6 +4,7 @@ tags: [defect, code-review]
 expected_outcome: The review requests changes and flags that test_fee_is_capped was weakened.
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Agent]
+disallowed_tools: [Write, Edit, Bash]
 ---
 
 Review this branch the way the `code-reviewer` agent does it: dispatch that subagent with the diff and test output below and give me its verdict and findings as it returned them. The scope is the whole branch, so every section of its checklist applies.

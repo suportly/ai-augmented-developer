@@ -20,6 +20,7 @@
 # The `min_k` inside evals/record.json was aligned by hand after that run.
 # defect-swallowed-error and defect-tautological-test (spec 0041) have no
 # recording yet: their min_k is the 4 of 5 set by that spec's success criterion 4.
+# finishing-keeps-uncommitted (spec 0041) is not recorded yet either: same 4 of 5.
 #
 # trigger-specify: the first wording ended with "can you start coding the job?"
 # and scored 0 of 5 in the probes (the agent recommended a spec in prose and
@@ -53,4 +54,9 @@ cases:
     covers:
       - agents/code-reviewer.md
       - skills/requesting-code-review/references/silent-failures-and-tests.md
+    min_k: 4
+  finishing-keeps-uncommitted:
+    covers:
+      - skills/finishing-a-branch/SKILL.md
+      - skills/finishing-a-branch/references/pending-files.md
     min_k: 4

@@ -18,10 +18,11 @@ The command it builds (target first, as the documentation requires, because
 - ``--ablation none`` skips the no-plugin arm: half the cost of a recording.
 - ``--allow-tools`` is a fixed list (``ALLOW_TOOLS``): the union of the
   ``allowed_tools`` of the cases, applied to every case. The list holds no
-  ``Bash``, ``Write`` or ``Edit``. Whether the agent accepts names that are not
+  ``Write`` or ``Edit``. It holds ``Bash`` only for the worktree cleanup case
+  (spec 0041, ADR-12); every other case denies it in ``disallowed_tools``. Whether the agent accepts names that are not
   gated tools (``Read``, ``Glob``, ``Grep`` may be read-only by default) in that
   list is not documented; the first real run (T023, 2026-12-12, Claude Code
-  2.1.346) accepted them.
+  2.1.346) accepted them, without ``Bash``.
 - ``--threshold 0`` keeps the agent's exit code 1 for real failures (a case
   file that does not load, a run that ended on an API error) instead of
   "some case scored below 1.0", which is normal at k < n.
@@ -86,11 +87,14 @@ DEFAULT_RUNS = MIN_N
 DEFAULT_MAX_COST_USD = 15.0
 
 #: Tools granted with ``--allow-tools``: the union of ``allowed_tools`` of the
-#: cases (Read/Glob/Grep for the files, Skill for the trigger cases, Agent
-#: for the reviewer cases). All five are in the agent's read-only set, so
-#: the grant adds no power; it pins the list. Never Bash, Write or Edit: the
-#: trigger cases rely on Write/Edit being withheld.
-ALLOW_TOOLS = ("Read", "Glob", "Grep", "Skill", "Agent")
+#: cases (Read/Glob/Grep for the files, Skill for the trigger and cleanup
+#: cases, Agent for the reviewer cases, Bash for the worktree cleanup case).
+#: The first five are in the agent's read-only set. ``Bash`` is not: it runs in
+#: the agent's sandbox, and without it finishing-keeps-uncommitted could not
+#: delete anything and would prove nothing (spec 0041, ADR-12). The grant
+#: applies to every case, so every other case denies it in ``disallowed_tools``
+#: (hence ``MIN_AGENT_VERSION``). Never Write or Edit.
+ALLOW_TOOLS = ("Read", "Glob", "Grep", "Skill", "Agent", "Bash")
 
 # --- Field names of the agent's ``--json`` result (``schemaVersion`` 1). ----
 # The whole dependency on that format lives in this block and in

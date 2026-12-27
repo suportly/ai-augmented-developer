@@ -254,7 +254,7 @@ def test_command_line_contains_the_adr14_flags(rec, tree, tmp_path, capsys):
     assert f"--max-cost-usd {cap}" in out or f"cost cap: {cap}" in out.lower() or cap in out
 
 
-def test_allow_tools_is_fixed_and_read_only(rec, tree, tmp_path):
+def test_allow_tools_is_fixed_and_holds_no_write_tool(rec, tree, tmp_path):
     agent, log = make_agent(tmp_path)
     assert run(rec, tree, agent) == 0
     argv = eval_call(log)["argv"]
@@ -265,7 +265,9 @@ def test_allow_tools_is_fixed_and_read_only(rec, tree, tmp_path):
             break
         granted.append(item)
     assert granted == list(rec.ALLOW_TOOLS)
-    assert not {"Bash", "Write", "Edit", "WebFetch", "WebSearch"} & set(granted)
+    # Bash is for the worktree case only; test_evals_check keeps it out of the others.
+    assert "Bash" in granted
+    assert not {"Write", "Edit", "WebFetch", "WebSearch"} & set(granted)
 
 
 def test_allow_tools_matches_the_real_cases(rec):

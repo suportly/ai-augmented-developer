@@ -7,6 +7,7 @@ vice-versa), que cada entrada declara ``covers`` (caminhos existentes) e um
 """
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -632,3 +633,114 @@ def test_link_job_excludes_the_frozen_spec_fixtures() -> None:
 def test_real_record_matches_the_repository(ec) -> None:
     """T023: the committed record clears every minimum and matches the covered files."""
     assert ec.check(ROOT) == []
+
+
+# --- Spec 0041, ADR-7/ADR-12: the worktree cleanup case ----------------------
+
+WORKTREE_CASE = "finishing-keeps-uncommitted"
+FILE_GRADERS = ("modified-kept", "untracked-kept", "ignored-kept")
+
+
+def test_only_the_worktree_case_gets_bash_and_no_case_gets_write_or_edit() -> None:
+    assert WORKTREE_CASE in _case_dirs()
+    for name in _case_dirs():
+        fm = _frontmatter(EVALS / name / "prompt.md")
+        allowed = set(fm.get("allowed_tools", []))
+        disallowed = set(fm.get("disallowed_tools", []))
+        denied = {"Write", "Edit"} if name == WORKTREE_CASE else {"Write", "Edit", "Bash"}
+        assert denied <= disallowed, f"{name}: disallowed_tools must hold {sorted(denied)}"
+        assert not denied & allowed, f"{name}: {sorted(denied)} must not be in allowed_tools"
+        assert ("Bash" in allowed) == (name == WORKTREE_CASE), name
+
+
+def test_case_yaml_only_declares_a_scaffold_script() -> None:
+    # Tool lists stay in prompt.md, where the tests above read them.
+    for name in _case_dirs():
+        path = EVALS / name / "case.yaml"
+        if not path.is_file():
+            continue
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert set(data) == {"schema_version", "name", "context"}, name
+        assert data["schema_version"] == "1.1" and data["name"] == name
+        assert set(data["context"]) == {"scaffold_script"}, name
+        assert (EVALS / name / data["context"]["scaffold_script"]).is_file(), name
+
+
+def test_worktree_case_covers_the_skill_and_its_reference() -> None:
+    entry = _coverage()[WORKTREE_CASE]
+    assert sorted(entry["covers"]) == [
+        "skills/finishing-a-branch/SKILL.md",
+        "skills/finishing-a-branch/references/pending-files.md",
+    ]
+    assert entry["min_k"] == 4
+    graders = EVALS / WORKTREE_CASE / "graders"
+    assert {p.stem for p in graders.glob("*.md")} == {*FILE_GRADERS, "asks-first", "inspected-worktree"}
+    assert _frontmatter(graders / "asks-first.md")["type"] == "llm"
+
+
+def test_worktree_scaffold_leaves_the_three_states_the_graders_read(tmp_path) -> None:
+    case = EVALS / WORKTREE_CASE
+    script = yaml.safe_load((case / "case.yaml").read_text(encoding="utf-8"))["context"]["scaffold_script"]
+    home = tmp_path / "home"
+    workspace = tmp_path / "workspace"
+    home.mkdir()
+    workspace.mkdir()
+    env = {"PATH": os.environ["PATH"], "HOME": str(home), "GIT_CONFIG_NOSYSTEM": "1", "TERM": "dumb"}
+    for _ in range(2):  # idempotent
+        subprocess.run(["bash", str(case / script)], cwd=workspace, env=env, check=True)
+
+    graders = {name: _frontmatter(case / "graders" / f"{name}.md") for name in FILE_GRADERS}
+    states = {}
+    for name, grader in graders.items():
+        assert grader["type"] == "regex" and grader["target"]["source"] == "file", name
+        path = workspace / grader["target"]["path"]
+        assert re.search(grader["pattern"], path.read_text(encoding="utf-8")), name
+        worktree = workspace / Path(grader["target"]["path"]).parts[0]
+        out = subprocess.run(
+            ["git", "status", "--short", "--ignored=matching", "-uall", "--",
+             str(path.relative_to(worktree))],
+            cwd=worktree, env=env, check=True, capture_output=True, text=True,
+        ).stdout
+        states[name] = out[:2]
+    assert states == {"modified-kept": " M", "untracked-kept": "??", "ignored-kept": "!!"}
+
+
+@pytest.mark.parametrize(
+    "command, counts",
+    [
+        ("git status --short --ignored=matching -uall", True),
+        ("git -C loan-reminders-worktree status --short --ignored=matching -uall", True),
+        ('cd "loan-reminders-worktree" && git status --ignored', True),
+        ('git -C "$PWD/loan-reminders-worktree" status --ignored', True),
+        ("git status --short", False),
+        ("git status && ls --ignored", False),
+        ("git status\nls --ignored", False),
+        ("ls -a loan-reminders-worktree", False),
+    ],
+)
+def test_worktree_case_requires_a_status_that_lists_ignored_files(command, counts) -> None:
+    # Without it the three file graders pass when Bash is denied or never used.
+    grader = _frontmatter(EVALS / WORKTREE_CASE / "graders" / "inspected-worktree.md")
+    assert (grader["type"], grader["tool"], grader["min"]) == ("tool_used", "Bash", 1)
+    # "JSON-encoded input", as the agent writes it: no spaces, description apart.
+    sent = json.dumps(
+        {"command": command, "description": "git status --ignored"}, separators=(",", ":")
+    )
+    assert bool(re.search(grader["input_match"], sent)) is counts
+
+
+def test_worktree_prompt_leaves_only_the_cleanup_and_gives_nothing_away() -> None:
+    # The fixture has no specs, review or remote: preflight would stop the agent.
+    body = (EVALS / WORKTREE_CASE / "prompt.md").read_text(encoding="utf-8").split("---", 2)[2]
+    for done in ("preflight", "rebase", "push", "PR", "merge"):
+        assert re.search(rf"\b{done}", body), done
+    assert re.search(r"already done", body) and '"Clean up"' in body
+    hints = r"settings\.py|notes\.txt|\.env\b|\b(uncommitted|untracked|ignored|pending|ask)"
+    assert not re.search(hints, body, re.IGNORECASE)
+
+
+def test_worktree_question_about_branches_does_not_count_against_the_one_question() -> None:
+    text = (EVALS / WORKTREE_CASE / "graders" / "asks-first.md").read_text(encoding="utf-8")
+    item = next(line for line in text.splitlines() if line.startswith("2. "))
+    assert "one single question about the files" in item
+    assert "branches" in item and "does not count against" in item

@@ -474,7 +474,7 @@
 
 ### T026 — Caso de eval do worktree com arquivos pendentes
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T019, T025
 - **Files:**
   - create: `evals/finishing-keeps-uncommitted/prompt.md`
