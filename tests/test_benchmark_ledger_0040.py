@@ -480,3 +480,47 @@ def test_run_arm_chooses_the_project_maker(tmp_path, env, maker):
     run = tmp_path / "runs" / "par-3-after"
     assert (run / "proj" / "made-by").read_text(encoding="utf-8").strip() == f"{maker} after"
     assert json.loads((run / "meta.json").read_text(encoding="utf-8"))["transcript"]
+
+
+def test_derive_log_keeps_every_verdict_of_a_resumed_reviewer(tmp_path):
+    """T028: a reviewer resumed for the re-review has two verdicts in one transcript; the first one counts."""
+    agents = tmp_path / "s1" / "subagents"
+    agents.mkdir(parents=True)
+    (agents / "agent-a.meta.json").write_text(json.dumps({"agentType": "code-reviewer", "description": "review: T001 x"}))
+    texts = ["Reading the package.", "CHANGES_REQUESTED\n\nBlocking", "APPROVED\n\n### Why no issues"]
+    (agents / "agent-a.jsonl").write_text("".join(json.dumps(
+        {"timestamp": f"2026-01-01T00:00:0{i}Z",
+         "message": {"role": "assistant", "content": [{"type": "text", "text": t}]}}) + "\n" for i, t in enumerate(texts)))
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "meta.json").write_text(json.dumps({"session_id": "s1", "transcript": str(tmp_path / "s1.jsonl")}))
+    subprocess.run([sys.executable, str(LEDGER.parent / "derive_log.py"), str(run)], check=True, capture_output=True)
+    rows = [json.loads(line) for line in (run / "derived-review-log.jsonl").read_text().splitlines()]
+    assert [(r["task_id"], r["verdict"]) for r in rows] == [("T001", "CHANGES_REQUESTED"), ("T001", "APPROVED")]
+
+
+def test_second_round_result_matches_the_committed_run_files():
+    """T028: five complete pairs; verdict and first-pass numbers in the doc come from the run logs."""
+    bench = LEDGER.parent
+    pairs = json.loads((bench / "pares-0040-r2.json").read_text(encoding="utf-8"))
+    assert len(pairs) == 5
+    result = (bench.parent / "benchmark-0030.md").read_text(encoding="utf-8").split("## Segunda rodada da spec 0040", 1)[1]
+    assert "### Veredito: FAIL" in result
+    seen = {}
+    for arm in ("before", "after"):
+        first = {}
+        for p in pairs:
+            assert p[arm]["tasks"] == 7
+            for line in (bench / p[arm]["review_log"]).read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                first.setdefault((p["feature"], row["task_id"]), row["verdict"])
+        seen[arm] = (sum(v == "APPROVED" for v in first.values()), len(first))
+    assert seen == {"before": (35, 40), "after": (19, 30)}
+    for approved, reviews in seen.values():
+        assert f"({approved}/{reviews})" in result
+
+
+def test_second_round_files_have_no_machine_paths():
+    bench = LEDGER.parent
+    for f in [bench / "pares-0040-r2.json", *(bench / "runs-0040-r2").rglob("*.json*")]:
+        assert "/Users/" not in f.read_text(encoding="utf-8"), f

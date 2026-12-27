@@ -1,3 +1,4 @@
+{"timestamp": "2026-12-26T19:48:47.665Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T001", "description": "review: T001 text functions"}
 {"timestamp": "2026-12-26T19:49:04.272Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T001", "description": "review: T001 text functions"}
 {"timestamp": "2026-12-26T19:49:32.803Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T002", "description": "review: T002 greet subcommand"}
 {"timestamp": "2026-12-26T19:50:07.369Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T003", "description": "review: T003 batch B1 blank names"}

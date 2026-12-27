@@ -1,0 +1,87 @@
+[
+  {
+    "feature": "par-1",
+    "before": {
+      "sessions": [
+        "transcripts/83c7cc71-cd90-420e-a857-eb4218ff3256.jsonl"
+      ],
+      "review_log": "runs-0040-r2/par-1-before/derived-review-log.jsonl",
+      "tasks": 7
+    },
+    "after": {
+      "sessions": [
+        "transcripts/c322b450-8a9d-4e4f-add1-47c317e56bcc.jsonl"
+      ],
+      "review_log": "runs-0040-r2/par-1-after/derived-review-log.jsonl",
+      "tasks": 7
+    }
+  },
+  {
+    "feature": "par-2",
+    "before": {
+      "sessions": [
+        "transcripts/bcc4693c-240f-4791-b76b-2c57793ebebe.jsonl"
+      ],
+      "review_log": "runs-0040-r2/par-2-before/derived-review-log.jsonl",
+      "tasks": 7
+    },
+    "after": {
+      "sessions": [
+        "transcripts/1965b7d4-21c7-4500-ae4f-955d651a4cb9.jsonl"
+      ],
+      "review_log": "runs-0040-r2/par-2-after/derived-review-log.jsonl",
+      "tasks": 7
+    }
+  },
+  {
+    "feature": "par-3",
+    "before": {
+      "sessions": [
+        "transcripts/f1f7c78b-81fe-4eab-9220-79bb96805591.jsonl"
+      ],
+      "review_log": "runs-0040-r2/par-3-before/derived-review-log.jsonl",
+      "tasks": 7
+    },
+    "after": {
+      "sessions": [
+        "transcripts/0e3cf634-8473-4532-915d-88373dc6a020.jsonl"
+      ],
+      "review_log": "runs-0040-r2/par-3-after/derived-review-log.jsonl",
+      "tasks": 7
+    }
+  },
+  {
+    "feature": "par-4",
+    "before": {
+      "sessions": [
+        "transcripts/a89910f9-bcd0-4651-a886-2776662a433f.jsonl"
+      ],
+      "review_log": "runs-0040-r2/par-4-before/derived-review-log.jsonl",
+      "tasks": 7
+    },
+    "after": {
+      "sessions": [
+        "transcripts/da6158bd-b583-49a0-bebd-d97af208940c.jsonl"
+      ],
+      "review_log": "runs-0040-r2/par-4-after/derived-review-log.jsonl",
+      "tasks": 7
+    }
+  },
+  {
+    "feature": "par-5",
+    "before": {
+      "sessions": [
+        "transcripts/affb2d32-7276-4357-ac85-35064e8ab13c.jsonl"
+      ],
+      "review_log": "runs-0040-r2/par-5-before/derived-review-log.jsonl",
+      "tasks": 7
+    },
+    "after": {
+      "sessions": [
+        "transcripts/8cb94934-dc82-406f-8dfa-740e49b4c72c.jsonl"
+      ],
+      "review_log": "runs-0040-r2/par-5-after/derived-review-log.jsonl",
+      "tasks": 7
+    }
+  }
+]

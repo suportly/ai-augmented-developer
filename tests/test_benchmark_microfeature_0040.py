@@ -78,6 +78,6 @@ def test_recorded_result_matches_the_committed_run_files():
     doc = (BENCH.parent / "benchmark-0030.md").read_text(encoding="utf-8")
     result = doc.split("## Resultado da spec 0040", 1)[1]
     assert "### Veredito: FAIL" in result
-    assert seen == {"before": (30, 30), "after": (29, 30)}
+    assert seen == {"before": (30, 30), "after": (26, 30)}
     for approved, reviews in seen.values():
         assert f"({approved}/{reviews})" in result

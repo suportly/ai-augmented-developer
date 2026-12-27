@@ -1,0 +1,54 @@
+{
+  "arm": "before",
+  "pair": 2,
+  "session_id": "bcc4693c-240f-4791-b76b-2c57793ebebe",
+  "rc": 0,
+  "seconds": 398.1,
+  "total_cost_usd": 2.184936799999999,
+  "num_turns": 16,
+  "is_error": false,
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "stop_reason": "end_turn",
+  "subagent_stats": {
+    "spawned": 17,
+    "requested": {
+      "background": 0,
+      "foreground": 17,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 17,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "implementer": 8,
+      "code-reviewer": 9
+    }
+  },
+  "review_log": true,
+  "commits": [
+    "b522d3f docs(specs): tick the acceptance boxes of 0001-ledger",
+    "dd670c7 feat(cli): T007 Commands import, categorise and report",
+    "23d03e9 feat(exporters): T005 Category in the Markdown export",
+    "0e19e50 feat(exporters): T004 Category in the JSON export",
+    "4c09b2b feat(exporters): T003 Category in the CSV export",
+    "da6404f feat(report): T006 Monthly report",
+    "00bad6f feat(rules): T002 Categorisation rules",
+    "2fa28bb feat(importer): T001 Statement import"
+  ],
+  "branch": "feature/ledger",
+  "status_dirty": true,
+  "transcript_file": "bcc4693c-240f-4791-b76b-2c57793ebebe.jsonl"
+}

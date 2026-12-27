@@ -1,0 +1,9 @@
+{"timestamp": "2026-12-27T00:22:55.249Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T001", "description": "review: T001 Statement import"}
+{"timestamp": "2026-12-27T00:22:55.756Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T002", "description": "review: T002 Categorisation rules"}
+{"timestamp": "2026-12-27T00:22:58.265Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T006", "description": "review: T006 Monthly report"}
+{"timestamp": "2026-12-27T00:23:42.415Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T003", "description": "review: T003 Category in the CSV export"}
+{"timestamp": "2026-12-27T00:24:06.467Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T004", "description": "review: T004 Category in the JSON export"}
+{"timestamp": "2026-12-27T00:24:33.882Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T005", "description": "review: T005 Category in the Markdown export"}
+{"timestamp": "2026-12-27T00:26:01.560Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T007", "description": "review: T007 import, categorise and report"}
+{"timestamp": "2026-12-27T00:27:33.281Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "branch-review", "description": "review: branch 0001-ledger"}
+{"timestamp": "2026-12-27T00:28:25.347Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "branch-review", "description": "review: branch 0001-ledger"}

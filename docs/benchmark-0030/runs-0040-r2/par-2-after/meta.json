@@ -1,0 +1,65 @@
+{
+  "arm": "after",
+  "pair": 2,
+  "session_id": "1965b7d4-21c7-4500-ae4f-955d651a4cb9",
+  "rc": 0,
+  "seconds": 558.5,
+  "total_cost_usd": 2.2043530550000003,
+  "num_turns": 18,
+  "is_error": false,
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "stop_reason": "end_turn",
+  "subagent_stats": {
+    "spawned": 15,
+    "requested": {
+      "background": 0,
+      "foreground": 15,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 15,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "implementer": 6,
+      "code-reviewer": 9
+    }
+  },
+  "review_log": true,
+  "commits": [
+    "9ef949c chore(specs): record the 0001-ledger review log",
+    "a30acae fix: 0001-ledger branch review",
+    "610a217 T007 status",
+    "779bf67 fix(store): T007 save the ledger atomically",
+    "bb3e386 feat(cli): T007 Commands import, categorise and report",
+    "2f0865d T006 status",
+    "07f0fe4 feat(report): T006 Monthly report",
+    "629919c T005 status",
+    "00a34a6 T004 status",
+    "4facae3 T003 status",
+    "3b18dee test(exporters): T003+T004+T005 cover pipe escaping in category",
+    "29a76b9 feat(exporters): T005 Category in the Markdown export",
+    "b08522d feat(exporters): T004 Category in the JSON export",
+    "808ffd2 feat(exporters): T003 Category in the CSV export",
+    "50713d2 T002 status",
+    "6aa73d9 feat(rules): T002 Categorisation rules",
+    "a7e2f3d T001 status",
+    "c49e4bd feat(importer): T001 Statement import",
+    "ab9a613 docs(plan): round report shares half up, as the spec requires"
+  ],
+  "branch": "feature/ledger",
+  "status_dirty": false,
+  "transcript_file": "1965b7d4-21c7-4500-ae4f-955d651a4cb9.jsonl"
+}

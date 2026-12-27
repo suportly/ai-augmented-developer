@@ -485,12 +485,18 @@
 - **Files:**
   - modify: `docs/benchmark-0030.md`
   - modify: `evals/record.json`
+  - modify: `docs/benchmark-0030/derive_log.py`
+  - modify: `docs/benchmark-0030/runs-0040/`
+  - modify: `CHANGELOG.md`
+  - create: `docs/benchmark-0030/pares-0040-r2.json`
+  - create: `docs/benchmark-0030/runs-0040-r2/`
   - test: `tests/test_benchmark_ledger_0040.py`
+  - test: `tests/test_benchmark_microfeature_0040.py`
 - **Spec scenarios:** Success criterion #1, Success criterion #2
 - **Acceptance:**
-  - [ ] Evals regravados e verdes antes da rodada.
-  - [ ] 5 pares; resultado registrado como sair, ao lado do da primeira rodada.
-  - [ ] Commit: `docs(benchmark): T028 Segunda rodada paga do benchmark`.
+  - [x] Evals regravados e verdes antes da rodada.
+  - [x] 5 pares; resultado registrado como sair, ao lado do da primeira rodada.
+  - [x] Commit: `docs(benchmark): T028 Segunda rodada paga do benchmark`.
 - **Notes:** Só com autorização explícita do mantenedor (`--max-budget-usd 8` por sessão).
 
 ## Parallelization hints

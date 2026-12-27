@@ -1,0 +1,9 @@
+{"timestamp": "2026-12-27T00:22:51.943Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T001", "description": "review: T001 Statement import"}
+{"timestamp": "2026-12-27T00:23:46.560Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T002", "description": "review: T002 Categorisation rules"}
+{"timestamp": "2026-12-27T00:24:45.528Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T003", "description": "review: T003+T004+T005 exporters"}
+{"timestamp": "2026-12-27T00:25:42.550Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T006", "description": "review: T006 Monthly report"}
+{"timestamp": "2026-12-27T00:26:54.313Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T007", "description": "review: T007 Commands"}
+{"timestamp": "2026-12-27T00:27:49.021Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T007", "description": "review: T007 fix round 1"}
+{"timestamp": "2026-12-27T00:28:22.505Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T007", "description": "review: T007 quality pass"}
+{"timestamp": "2026-12-27T00:29:30.387Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "branch-review", "description": "review: branch 0001-ledger"}
+{"timestamp": "2026-12-27T00:30:20.842Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "branch-review", "description": "review: branch 0001-ledger wave"}

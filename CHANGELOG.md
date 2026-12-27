@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   batch and conflict rules. New references `references/fix-loop.md`, `references/batching.md` and
   `references/model-tiers.md` under `skills/implement/`. The benchmark gets a second micro-feature, and
   `benchmark_pairs.py` a third rule (turns per task). The eval `review-reads-package-file` is added
-  but NOT recorded: recording it is paid and waits for the maintainer's authorization.
+  and all seven evals are recorded (5/5 each, 2026-12-27).
 
 ### Changed
 
@@ -33,8 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   declared cost. Acceptance is the 0030 yardstick (cost per feature and turns per task), and its
   paid round (5 pairs, 2026-12-26) **failed** it: median cost ratio 1.14 and median turns per task
   ratio 1.20, both above 1.0. No cost reduction is claimed. See `docs/benchmark-0030.md`.
-- After that failed round, `implement` was changed to spend fewer turns; the effect is **not measured
-  yet**. The orchestrator passes `Base` and the commit message; the implementer commits, writes a report
+- After that failed round, `implement` was changed to spend fewer turns; a second paid
+  round (5 pairs, 2026-12-27, larger diffs) **failed too**: median cost ratio 1.05, turns per task ratio
+  1.15, first-pass approval 87.5% -> 63.3%. The orchestrator passes `Base` and the commit message; the implementer commits, writes a report
   of at most 30 lines and runs `aiadev review-package` in one command, and returns the package path. The
   orchestrator checks only the package name (base and last commit) and builds the package if it is missing
   or named otherwise; the reviewer reads its inputs in one parallel call and checks that the commits belong
