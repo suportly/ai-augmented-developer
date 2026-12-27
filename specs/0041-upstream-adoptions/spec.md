@@ -4,7 +4,7 @@
 
 **Branch:** `feature/0041-upstream-adoptions`
 **Created:** 2026-12-25 · **Revised:** 2026-12-27, depois do merge da 0040 reduzida
-**Status:** Draft <!-- Draft | In review | Approved | Implemented -->
+**Status:** Approved <!-- Draft | In review | Approved | Implemented -->
 **Spec ID:** 0041 <!-- auto-incrementing integer -->
 **Language:** pt-BR <!-- BCP-47 tag; downstream artifacts use it. -->
 **UI:** no <!-- yes if the feature adds or changes screens -->
@@ -174,7 +174,7 @@ Respostas do mantenedor em 2026-12-25; as três recomendações foram aceitas.
 - Projetos consumidores recebem o comportamento novo no próximo `aiadev sync`.
 - O registro de adiados é versionado: em repositório público, os achados ficam públicos já no push, antes do PR.
 - O `.review-log.jsonl` passa a entrar nos commits da feature por regra, e não mais por acaso.
-- Ler o caminho apesar da nota (Story 2, cenário 9) reduz as linhas ilegíveis nas specs deste repositório de 165 para 18 e não muda as 11 que o preflight bloquearia (medido em 2026-12-27).
+- Ler o caminho apesar da nota (Story 2, cenário 9) reduz as linhas ilegíveis nas specs deste repositório de 165 para 18. Lendo todos os caminhos de linhas com mais de um, o preflight bloquearia 12 specs antigas em vez de 11; a que entra é a 0016, já concluída (medido em 2026-12-27).
 
 <!-- section: Open risks -->
 ## Open risks
