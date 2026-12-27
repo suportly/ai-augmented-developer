@@ -235,7 +235,7 @@
 
 ### T014 — tasks check lê o git e relata os desvios
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T013
 - **Files:**
   - modify: `src/aiadev/commands/tasks.py`
