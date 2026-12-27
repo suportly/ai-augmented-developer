@@ -28,3 +28,25 @@ def test_product_text_does_not_mention_what_was_withdrawn() -> None:
     assert hits == []
     refs = {p.name for p in (ROOT / "skills/implement/references").iterdir()}
     assert refs == {"task-context.md"}
+
+
+def test_cli_has_no_withdrawn_commands() -> None:
+    from aiadev.cli import main
+
+    assert "review-package" not in main.commands
+    assert set(main.commands["tasks"].commands) == {"done"}
+    assert "preflight" in main.commands
+
+
+def test_old_batch_field_is_ignored_by_the_reader(tmp_path: Path) -> None:
+    from aiadev import preflight
+
+    feature = tmp_path / "specs" / "0001-x"
+    feature.mkdir(parents=True)
+    (feature / "spec.md").write_text("# S\n\n## User stories\n\n### Story 1 — A\n\n1. dado x\n", encoding="utf-8")
+    (feature / "plan.md").write_text("# P\n", encoding="utf-8")
+    (feature / "tasks.md").write_text(
+        "# T\n\n### T001 — X\n\n- **Spec scenarios:** Story 1\n- **Batch:** B1, B2\n- **Files:**\n  - create: `a.py`\n",
+        encoding="utf-8",
+    )
+    assert preflight.check("implement", feature, env={}, current_branch=lambda: "", repo_root=tmp_path) == []

@@ -536,7 +536,7 @@
 
 ### T030 — Retirar `review-package`, `tasks scan` e `Batch`
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T029
 - **Files:**
   - modify: `src/aiadev/cli.py`
@@ -549,9 +549,9 @@
   - test: `tests/test_implement_flow_0040.py`
 - **Spec scenarios:** Story 4 scenario 1, scenario 2, scenario 3, scenario 4, scenario 5; Story 6 scenario 3, scenario 4
 - **Acceptance:**
-  - [ ] Teste novo observado falhando antes da retirada.
-  - [ ] Preflight de conflitos continua com os mesmos bloqueios e avisos.
-  - [ ] Commit: `refactor(cli): T030 Retirar `review-package`, `tasks scan` e `Batch``.
+  - [x] Teste novo observado falhando antes da retirada.
+  - [x] Preflight de conflitos continua com os mesmos bloqueios e avisos.
+  - [x] Commit: `refactor(cli): T030 Retirar `review-package`, `tasks scan` e `Batch``.
 - **Notes:** Apaga `src/aiadev/review_package.py`, `src/aiadev/commands/review_package.py` e `tests/test_review_package.py`. A semente `ledger-0040` não muda.
 
 ### T031 — Documentação, CHANGELOG, CREDITS e eval retirado

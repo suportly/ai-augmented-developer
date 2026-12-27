@@ -1,12 +1,7 @@
-"""Reader for tasks.md: Depends on, Files and Batch per task.
+"""Reader for tasks.md: Depends on and Files per task, and the tasks that share a file.
 
 Pure parsing; the only I/O is ``read_tasks``. Status grammar lives in
 ``tasks_status.py`` and is not handled here.
-
-Batch representation: ``batch_raw`` is the field text as written (None when
-absent or a dash); ``batch`` is its first mark (``B1``...) or None. A value
-with several marks keeps all of them in ``batch_raw`` so the preflight can
-refuse it.
 """
 
 from __future__ import annotations
@@ -21,7 +16,6 @@ _FIELD = re.compile(r"^- \*\*([^*]+?):\*\*\s*(.*?)\s*$")
 _FILE_ITEM = re.compile(r"^\s*-\s+(create|modify|test):\s*`?([^`\s]+)`?\s*$")
 _ID = re.compile(r"T\d+")
 _RANGE_SEP = re.compile(r"\s*(?:[—–-]|\.\.\.?)\s*")
-_MARK = re.compile(r"B\d+")
 _COMMENT = re.compile(r"<!--.*?-->")
 _TOP_HEADING = re.compile(r"^#{1,2}\s")
 _DASHES = {"", "—", "–", "-"}
@@ -36,8 +30,6 @@ class TaskNode:
     create: list[str] = field(default_factory=list)
     modify: list[str] = field(default_factory=list)
     test: list[str] = field(default_factory=list)
-    batch: str | None = None
-    batch_raw: str | None = None
     unreadable: list[tuple[int, str]] = field(default_factory=list)
 
 
@@ -66,11 +58,6 @@ def parse_tasks(text: str) -> list[TaskNode]:
             in_files = name == "files"
             if name == "depends on":
                 raw_deps[len(tasks) - 1] = "" if value in _DASHES else value
-            elif name == "batch":
-                if value not in _DASHES:
-                    current.batch_raw = value
-                    marks = _MARK.findall(value)
-                    current.batch = marks[0] if marks else None
             continue
         if in_files and line.strip():
             it = _FILE_ITEM.match(line)
@@ -121,8 +108,7 @@ def unknown_dependencies(tasks: list[TaskNode]) -> list[tuple[str, str]]:
 class Pair:
     """Two tasks (a before b in the file) sharing at least one exact path.
 
-    ``path``/``roles_*`` describe the most severe shared path; ``paths`` lists
-    every shared path. ``severity``: ``block`` (same ``modify`` in both, no
+    ``path``/``roles_*`` describe the most severe shared path. ``severity``: ``block`` (same ``modify`` in both, no
     dependency), ``warn`` (shared otherwise, no dependency) or ``ok`` (a
     declared dependency, direct or transitive, orders them).
     """
@@ -134,7 +120,6 @@ class Pair:
     roles_b: tuple[str, ...]
     dependent: bool
     severity: str
-    paths: list[str] = field(default_factory=list)
 
 
 def _reach_from(by_id: dict[str, TaskNode], start: str) -> set[str]:
@@ -149,12 +134,6 @@ def _reach_from(by_id: dict[str, TaskNode], start: str) -> set[str]:
                 seen.add(dep)
                 stack.append(dep)
     return seen
-
-
-def reaches(tasks: list[TaskNode], a: str, b: str) -> bool:
-    """True when ``a`` reaches ``b`` or ``b`` reaches ``a`` through Depends on."""
-    by_id = {t.id: t for t in tasks}
-    return b in _reach_from(by_id, a) or a in _reach_from(by_id, b)
 
 
 def _norm(paths: list[str]) -> list[str]:
@@ -200,77 +179,6 @@ def shared_file_pairs(tasks: list[TaskNode]) -> list[Pair]:
                     roles_b=_roles(tb, best[0]),
                     dependent=dependent,
                     severity=best[1],
-                    paths=shared,
-                )
-            )
-    return out
-
-
-def batch_violations(tasks: list[TaskNode]) -> list[tuple[list[str], str, str]]:
-    """Batch rules (spec 0040, ADR-4). Returns ``(task_ids, rule, message)``.
-
-    Rules: ``single`` (a mark on one task), ``multi`` (a task in several
-    batches), ``create`` (a batched task creates a file), ``test`` (tests not
-    identical across the batch; none in all is fine), ``contiguity`` (tasks of
-    a mark are not consecutive in file order). Contiguity is positional only:
-    a task outside the batch between members would break it anyway, and
-    dependencies of outside tasks on members are not inspected. No marks, no
-    violations.
-    """
-    out: list[tuple[list[str], str, str]] = []
-    groups: dict[str, list[int]] = {}
-    for i, t in enumerate(tasks):
-        marks = list(dict.fromkeys(_MARK.findall(t.batch_raw or "")))
-        if len(marks) > 1:
-            out.append(
-                (
-                    [t.id],
-                    "multi",
-                    f"{t.id} is in more than one batch ({', '.join(marks)}) — "
-                    "a task belongs to at most one batch; keep a single mark",
-                )
-            )
-        for m in marks:
-            groups.setdefault(m, []).append(i)
-    for mark, idxs in groups.items():
-        members = [tasks[i] for i in idxs]
-        ids = [t.id for t in members]
-        if len(members) == 1:
-            out.append(
-                (
-                    ids,
-                    "single",
-                    f"{ids[0]} is the only task in batch {mark} — a batch needs at least 2 "
-                    "tasks; remove the mark",
-                )
-            )
-            continue
-        for t in members:
-            if t.create:
-                out.append(
-                    (
-                        [t.id],
-                        "create",
-                        f"{t.id} in batch {mark} has a `create:` entry (new behavior) — "
-                        "a batch only holds small edits to existing files; unmark the batch",
-                    )
-                )
-        if len({tuple(_norm(t.test)) for t in members}) > 1:
-            out.append(
-                (
-                    ids,
-                    "test",
-                    f"batch {mark} ({', '.join(ids)}) tasks do not share the same `test:` path "
-                    "(different tests mean new behavior) — desmarque o lote (unmark the batch)",
-                )
-            )
-        if idxs != list(range(idxs[0], idxs[0] + len(idxs))):
-            out.append(
-                (
-                    ids,
-                    "contiguity",
-                    f"batch {mark} ({', '.join(ids)}) is not contíguo in tasks.md — "
-                    "tasks of one batch must be adjacent in file order; reorder or unmark",
                 )
             )
     return out

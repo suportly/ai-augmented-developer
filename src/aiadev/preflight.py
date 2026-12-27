@@ -323,8 +323,6 @@ def _conflict_issues(tasks_path: Path) -> list[PreflightIssue]:
                     would_abort=False,
                 )
             )
-    for _ids, _rule, msg in tasks_graph.batch_violations(tasks):
-        out.append(PreflightIssue(f"pre-flight: batch — {msg}"))
     for tid, dep in tasks_graph.unknown_dependencies(tasks):
         out.append(
             PreflightIssue(
