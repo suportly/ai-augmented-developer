@@ -36,7 +36,7 @@
 
 ### T002 — Ler o registro de achados e o estado atual
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - create: `src/aiadev/review_findings.py`
