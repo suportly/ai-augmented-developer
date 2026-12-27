@@ -92,7 +92,8 @@ findings and skip quality.
 First line: APPROVED or CHANGES_REQUESTED, then file:line fixes.
 ```
 
-Correction loop: after 5 fix → re-review iterations on one task, stop and escalate to the user.
+After 5 fix → re-review iterations on one task, stop and escalate to the user.
+On a `CONTESTED` line, follow `skills/requesting-code-review/references/contested-findings.md`.
 
 ## Reviewer re-dispatch gate
 

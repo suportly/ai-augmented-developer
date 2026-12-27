@@ -291,7 +291,7 @@
 
 ### T017 — Contestar um achado com evidência
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T016
 - **Files:**
   - create: `skills/requesting-code-review/references/contested-findings.md`

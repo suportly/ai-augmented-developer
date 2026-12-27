@@ -110,3 +110,92 @@ def test_implement_requires_ready_inputs_beyond_the_preflight() -> None:
     assert re.search(r"Needs a clean `spec\.md`, a ticked Constitution Check and a ready task", section)
     assert re.search(r"else, or if pre-flight fails \([^)]*\), invoke the upstream skill", section)
     assert "unless `AIADEV_PREFLIGHT=warn`" in section
+
+
+# Story 4: contesting a finding with evidence.
+CONTESTED_REF = "skills/requesting-code-review/references/contested-findings.md"
+CONTESTED_LINE = "`CONTESTED — <finding> — <file:line or command output>`"
+REVIEWING = ROOT / "skills/requesting-code-review/SKILL.md"
+
+
+def _flat(path: Path) -> str:
+    return re.sub(r"\s+", " ", path.read_text(encoding="utf-8"))
+
+
+def _contested() -> str:
+    return _flat(ROOT / CONTESTED_REF)
+
+
+def test_story4_s1_implementer_marks_a_wrong_finding_and_fixes_the_others() -> None:
+    agent = _flat(ROOT / "agents/implementer.md")
+    assert f"Finding verified wrong? Fix the others; answer {CONTESTED_LINE}." in agent
+    ref = _contested()
+    assert CONTESTED_LINE in ref
+    assert re.search(r"verified as wrong[^.]*fixes the other findings", ref)
+    assert "The four statuses do not change" in ref
+
+
+def test_story4_s2_contest_without_evidence_is_an_open_finding() -> None:
+    assert re.search(r"without evidence is an open finding: fix it", _contested())
+
+
+def test_story4_s3_reviewer_gets_the_contest_and_withdraws_or_keeps() -> None:
+    ref = _contested()
+    assert re.search(
+        r"With evidence, run the normal re-review \(usual reviewer prompt, current diff and test output, "
+        r"other fixes included\) and add the finding and the contest to the prompt",
+        ref,
+    )
+    assert re.search(r"usual first line, `APPROVED` or `CHANGES_REQUESTED`, and adds `withdraw` or `keep`[^.]*, and why", ref)
+
+
+def test_story4_s4_kept_is_fixed_and_only_reviewer_or_person_closes() -> None:
+    ref = _contested()
+    assert re.search(r"Kept: the implementer fixes it", ref)
+    assert re.search(r"same finding again with new evidence[^.]*both positions to the person", ref)
+    assert re.search(r"orchestrator never drops a finding by itself", ref)
+    assert re.search(r"closes only with the reviewer's `APPROVED` or the person's decision", ref)
+    assert re.search(r"person overrules the reviewer, the task closes on that decision", ref)
+    assert re.search(r"never write an `APPROVED` the reviewer did not give", ref)
+    assert re.search(
+        r"next reviewer prompt, state the person's decision, and pass no `--withdrawn` or `--kept` for that finding",
+        ref,
+    )
+
+
+def test_story4_s5_contest_counts_toward_the_five_iterations() -> None:
+    assert re.search(r"contest iteration counts toward the 5 fix → re-review iterations", _contested())
+
+
+def test_story4_s6_outcome_is_recorded_without_a_log_line_for_the_person() -> None:
+    ref = _contested()
+    assert re.search(r'same `aiadev review log` call[^.]*`--withdrawn "file:line — text"` or `--kept', ref)
+    assert "`aiadev review mark <ID> --feature <slug> --as withdrawn|kept`" in ref
+    assert re.search(r"`review log` prints the id", ref)
+    assert re.search(r"no name", ref)
+    assert re.search(r"review log gets no line that is not a reviewer's answer", ref)
+
+
+def test_story4_s7_branch_review_follows_the_same_rules() -> None:
+    ref = _contested()
+    assert re.search(r"Branch review: the same rules, with the loop limit of `requesting-code-review`", ref)
+    assert re.search(
+        r"person decides against a kept finding[^.]*`\.aiadev/review\.yaml`[^.]*`status: approved`"
+        r"[^.]*`reason` saying it was the person's decision and on which finding",
+        ref,
+    )
+    assert re.search(r"PR body repeats it", ref)
+    assert re.search(r"re-review includes the contested file even if it did not change", ref)
+    skill = _flat(REVIEWING)
+    assert "# for changes_requested or a person's decision" in skill
+    assert "required only when status: changes_requested" not in skill
+
+
+def test_story4_s8_no_contest_adds_no_text_call_or_dispatch() -> None:
+    for path in (IMPLEMENT, REVIEWING):
+        text = _flat(path)
+        assert text.count("CONTESTED — ") == 0 and text.count("`CONTESTED`") == 1
+        assert text.count("contested-findings.md") == 1
+    assert f"On a `CONTESTED` line, follow `{CONTESTED_REF}`." in _flat(IMPLEMENT)
+    assert "To contest a finding (`CONTESTED` line), follow `references/contested-findings.md`." in _flat(REVIEWING)
+    assert "contested" not in (ROOT / "docs/pipeline-path.yaml").read_text(encoding="utf-8")

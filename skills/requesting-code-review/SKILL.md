@@ -55,7 +55,7 @@ Write `.aiadev/review.yaml` at the repo root with the verdict, for `finishing-a-
 ```yaml
 status: approved          # or: changes_requested
 timestamp: 2026-04-21T12:34:56Z   # ISO-8601 UTC
-reason: <one line>        # required only when status: changes_requested
+reason: <one line>        # for changes_requested or a person's decision
 ```
 
 `aiadev preflight finishing-a-branch` aborts unless `status: approved`.
@@ -63,12 +63,14 @@ reason: <one line>        # required only when status: changes_requested
 ## Handling Review Feedback
 
 ### APPROVED
-Write `.aiadev/review.yaml` with `status: approved` and a UTC `timestamp:`, then `finishing-a-branch`.
+Write `status: approved` and `timestamp:`, then `finishing-a-branch`.
 
 ### CHANGES_REQUESTED
 Write `.aiadev/review.yaml` with `status: changes_requested`, a `timestamp:`, and a one-line `reason:`. For each issue:
 1. Fix it, add or update tests, re-run the full suite
 2. Re-dispatch the reviewer for changed files only (no re-review of unchanged files)
+
+To contest a finding (`CONTESTED` line), follow `references/contested-findings.md`.
 
 ### Escalate to User When
 Reviewer and implementer disagree on architecture, the fix needs a significant design change, or the loop exceeds 5 iterations.
