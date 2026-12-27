@@ -97,7 +97,7 @@ def test_unknown_dependencies():
 def test_real_tasks_md_of_spec_0040():
     path = Path(__file__).resolve().parents[1] / "specs/0040-implement-cheaper/tasks.md"
     tasks = read_tasks(path)
-    assert len(tasks) == 28
+    assert len(tasks) == 32
     by_id = {t.id: t for t in tasks}
     assert by_id["T001"].depends_on == []
     assert by_id["T024"].depends_on == ["T025", "T023", "T020", "T019"]
@@ -289,24 +289,6 @@ def test_paths_are_normalized_before_comparing():
         _t("T004", files=[("modify", "src/./x.py")]),
     )
     assert p.path == "src/x.py" and p.severity == "block"
-
-
-def test_template_example_tasks_carry_batch_field_without_batch():
-    root = Path(__file__).resolve().parent.parent
-    text = (root / "templates" / "tasks-template.md").read_text(encoding="utf-8")
-    tasks = parse_tasks(text)
-    assert len(tasks) >= 2
-    for t in tasks:
-        assert t.batch is None and t.batch_raw is None
-    assert text.count("- **Batch:**") == len(tasks)
-
-
-def test_tasks_skill_states_batch_marking_rule():
-    root = Path(__file__).resolve().parent.parent
-    text = (root / "skills" / "tasks" / "SKILL.md").read_text(encoding="utf-8")
-    assert "Batch" in text and "B1" in text
-    assert "create:" in text
-    assert "behavior test" in text
 
 
 # --- ranges in `Depends on` ---

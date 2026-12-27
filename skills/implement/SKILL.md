@@ -11,7 +11,7 @@ metadata:
       path: specs/<branch>/tasks.md
     outputs:
     - type: commit
-      description: One code commit per task plus one status commit, in order, task id in the message.
+      description: One commit per task, in order, with the task id in the commit message.
     requires:
     - constitution
     - test-driven-development
@@ -24,45 +24,38 @@ metadata:
 
 # Implement
 
-Turn an approved `plan.md` + `tasks.md` into code.
+Turn an approved `plan.md` + `tasks.md` into code: one fresh subagent and one reviewer per task. Specs and plans come from the upstream skills.
 
 ## When to use
 
-Needs a clean `spec.md`, a `plan.md` with a ticked Constitution Check and a `tasks.md` with a ready task; else invoke the upstream skill.
+Needs a clean `spec.md`, a `plan.md` with a ticked Constitution Check and a `tasks.md` with a ready task; else invoke the upstream skill. Pre-flight non-zero exit aborts unless `AIADEV_PREFLIGHT=warn`.
 
 ## The loop
 
-Take the tasks in declared order.
+For each task in declared order: read row → skip-if-done → dispatch implementer → single reviewer → `aiadev tasks done`.
 
-The **orchestrator** (you), not the implementer, owns `tasks.md`; the subagent's file list never includes it. No parallel implementers on tasks touching the same files.
+The **orchestrator** (you), not the implementer, owns every step that reads or mutates `tasks.md`; the subagent's file list never includes it. No parallel implementers on tasks touching the same files.
 
-0. **First call**, in parallel: `aiadev preflight implement --feature <slug> --format json` and `Read` of `tasks.md`, `plan.md`, `spec.md`. Paths: JSON `docs`; test command: `test_command`. `ok: false` aborts (`AIADEV_PREFLIGHT=warn` downgrades), except file-conflict and batch issues: resolve those as a Block below and re-run preflight until `ok`.
-   Before the first task run `aiadev tasks scan --feature <slug>`; judge its table (task text vs plan, producer × consumer, tests vs code). Block: fix in the artifacts before T001 (declare `Depends on` or adjust the task), or ask the user if it is scope. Warning: decide, one line in the task's Notes.
-   With artifact fixes committed, run `aiadev review-package --feature <slug> --init && git rev-parse HEAD`: it git-ignores reports before the first is written and prints the first `Base`. Re-read it if you commit between tasks.
-1. **Read the row** with the rules of `aiadev.tasks_status`. Malformed status, a value outside `pending|in_progress|blocked|done`, or a `done`-prefix violation: halt non-zero, surface the error verbatim, no auto-repair.
-2. **Skip if `done`**. `in_progress` counts as `pending`: re-dispatch.
-3. **Task context.** When `task_context: true` in `preset.yaml` or `--task-context`, follow `references/task-context.md`.
-4. **Dispatch the `implementer` agent** with the prompt below, `description` `implement: <TID> <title>` (reviewer: `review: <TID> <title>`). Hand-craft context, no history.
-   Every dispatch names a level `barato|intermediário|capaz` from `references/model-tiers.md` (read once per session); Claude Code: pass its model as `model` of `Agent`.
+0. **First call**, in parallel: `aiadev preflight implement --feature <slug> --format json` and `Read` of `tasks.md`, `plan.md`, `spec.md`. Paths come from JSON `docs`, test command from `test_command`. `ok: false` aborts.
+1. **Read the row** with the rules of `aiadev.tasks_status` (owner of the `**Status:**` grammar). Malformed status, a value outside `pending|in_progress|blocked|done`, or a `done`-prefix violation: halt non-zero, surface the error verbatim, no auto-repair.
+2. **Skip if `done`** (resume guard). `in_progress` counts as `pending` (crashed run): re-dispatch.
+3. **Task context.** When `task_context: true` in `preset.yaml` or `--task-context`, read `references/task-context.md` and follow it; otherwise skip this step.
+4. **Dispatch the `implementer` agent** with the prompt below, `description` `implement: <TID> <title>` (reviewer: `review: <TID> <title>`). Hand-craft the context, no history.
 5. **Act on the return status** (below).
-6. **Prose tier: no reviewer.** If every file of the task is prose markdown under `docs/` or root docs (README, CHANGELOG, CONTRIBUTING), run `npx markdownlint-cli2 <files>` (plus `python3 scripts/validate_skills.py` if it exists), append the result to the `--commit` text of step 7 (without the `echo`) and do not dispatch a reviewer. Not prose: `docs/instruction-budget.json`, `docs/pipeline-path.yaml`, anything under `skills/`, `agents/`, `rules/`, `templates/`, `commands/`, `src/`, `tests/`.
-   Otherwise, after `DONE`, dispatch the single reviewer (prompt below), no command in between, with the package path from the reply if its name starts with `review-<Base7>..` and its `<head7>` is the last commit hash of the reply. Missing or another name: build it, `aiadev review-package --feature <slug> <base> <head>` (base = HEAD before the task's FIRST dispatch; on resume, the parent of the first hash of `git log --reverse --format=%h -E --grep='<TID>([^0-9]|$)' $(git merge-base HEAD main)..HEAD`; head = HEAD after the implementer returns, reviewed even with no new commit; an empty range is refused: review with task and report only).
-7. **Close the task.** ONE command: log entry of the closing `APPROVED` (the gate logs other answers), atomic status flip, next `Base`:
-   `echo '<entry>' >> specs/<slug>/.review-log.jsonl && aiadev tasks done <TID> --feature <slug> --commit "<TID> status" && git rev-parse HEAD`
-   If the commit fails (hook, signing error), `tasks done` rolls the marker back and unstages; retry without the `echo`. Never `--no-verify`.
-   Fallback: `aiadev.tasks_status.mark_done`, `git add tasks.md`, commit; on commit failure `git restore --staged tasks.md && git checkout -- tasks.md`.
-8. Not green: fix and re-dispatch; the row stays `pending` until step 7 lands.
-9. `tasks.md` has `Batch` on ≥2 tasks: read `references/batching.md`.
+6. **Prose tier: no reviewer.** If every file of the task is prose markdown under `docs/` or root docs (README, CHANGELOG, CONTRIBUTING), run `npx markdownlint-cli2 <files>` (plus `python3 scripts/validate_skills.py` if it exists), record the result in the commit message and do not dispatch a reviewer. Not prose: `docs/instruction-budget.json`, `docs/pipeline-path.yaml`, anything under `skills/`, `agents/`, `rules/`, `templates/`, `commands/`, `src/`, `tests/`.
+   Otherwise dispatch the single reviewer only after `DONE` (prompt below).
+7. **Close the task, atomically**, one commit with code, tests and the status flip:
+   `aiadev tasks done <TID> --feature <slug> --commit "<TID> <subject>" FILES...`
+   It flips `pending` → `done`, stages FILES plus `tasks.md`, commits, and on failure (hook rejection, signing error) rolls the marker back and unstages; refuses if already staged. Never `--no-verify`. No `Co-Authored-By` trailer in any commit unless project rules ask.
+   Fallback: `aiadev.tasks_status.mark_done`, `git add` files and `tasks.md` together, commit; on commit failure `git restore --staged tasks.md && git checkout -- tasks.md`.
+8. Not green: fix and re-dispatch; the row stays `pending` until step 7 lands a green commit.
 
-After the last clean review, hand off to `analyze` and then `requesting-code-review` (owns the branch review). Do not run `--clean` here: the branch reviewer still triages `minors.md`.
+After the last task, hand off to `analyze` and then `requesting-code-review` (owns the branch review).
 
 ## Implementer prompt
 
 ```markdown
-Task: <TID> <title from tasks.md>
-Feature: <slug>
-Base: <hash>
-Commit: <exact message from tasks.md>
+Task: <task title from tasks.md>
 
 Spec context (relevant excerpt only):
 <minimum spec slice this task depends on>
@@ -72,13 +65,13 @@ Plan context:
 
 Files to create or modify:
 <exact file list, no wildcards>
-
-Level: <barato|intermediário|capaz>
 ```
+
+The agent carries the test-first flow and the status list; the prompt carries only what changes per task.
 
 ## Status handling
 
-- **DONE** — advance to review.
+- **DONE** — complete, tests passing: advance to review.
 - **DONE_WITH_CONCERNS** — blocks the spec? fix before review; else pass to the reviewer.
 - **NEEDS_CONTEXT** — provide exactly what was asked; never guess.
 - **BLOCKED** — find the root cause first (task order, design conflict: escalate, environment: `systematic-debugging`).
@@ -88,24 +81,22 @@ Level: <barato|intermediário|capaz>
 Dispatch `code-reviewer`:
 
 ```markdown
-You are the single reviewer for one task: pass 1 conformance, then pass 2 quality.
+You are the single reviewer for one task. Two passes, in order.
 
-Inputs, paths only (no diff or test output):
-- task: `specs/<slug>/tasks.md`, entry <TID>
-- report: `.aiadev/implement/<slug>/task-<id>-report.md`
-- package: `.aiadev/implement/<slug>/review-<base7>..<head7>.diff`
-- constraints tying the task: <spec scenarios, preset rules>
-Read them and run `git rev-parse HEAD` in one parallel call; cite `file:line`.
-With a package, `HEAD` other than `<head7>` is a finding.
-If pass 1 has findings: STOP. Return CHANGES_REQUESTED with only those, skip quality.
+Inputs, embedded (excerpts only, no whole files): acceptance scenarios,
+the diff, the test output, preset `CLAUDE.md` rules.
 
-Level: <barato|intermediário|capaz>
+The agent carries both checklists: pass 1 conformance, pass 2 quality.
+If pass 1 has findings: STOP. Return CHANGES_REQUESTED with only those
+findings and skip quality.
+
+First line: APPROVED or CHANGES_REQUESTED, then file:line fixes.
 ```
 
-Correction loop: `references/fix-loop.md`; after 5 fix rounds on one task, escalate to the user.
+Correction loop: after 5 fix → re-review iterations on one task, stop and escalate to the user. One task per commit, message carries the task id.
 
 ## Reviewer re-dispatch gate
 
-After each reviewer answer, run the gate in `skills/requesting-code-review/references/review-gate.md`.
+After the reviewer of step 6 answers, run the gate in `skills/requesting-code-review/references/review-gate.md` (APPROVED without the `### Why no issues` block, trivial exception, re-dispatch limit, review-log entry with the task id).
 
-If the loop itself fails: pause, note it in `tasks.md` under the task, tell the user what failed and what you need.
+If the loop itself fails: pause, note the incident in `tasks.md` under the task, tell the user what failed and what you need.

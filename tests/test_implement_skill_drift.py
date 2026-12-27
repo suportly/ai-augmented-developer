@@ -26,9 +26,9 @@ _FLIP = re.compile(
     r"\*\*Status:\*\*\s*pending[\s\S]{0,400}?\*\*Status:\*\*\s*done"
     r"|aiadev tasks done",
 )
-# 0040: the flip is its own commit (the implementer commits the code); the flip and its commit stay atomic.
+# The flip rides in the same commit as the task's code.
 _ATOMIC = re.compile(
-    r"atomic|only the status flip|same commit|one (?:git )?commit|(?:code|test)[^.\n]{0,80}together|together[^.\n]{0,60}tasks\.md",
+    r"atomic|same commit|one (?:git )?commit|(?:code|test)[^.\n]{0,80}together|together[^.\n]{0,60}tasks\.md",
     re.I,
 )
 # Rollback of the marker when the commit fails.
@@ -49,7 +49,7 @@ def _text() -> str:
 def test_loop_flips_status_atomically_with_the_commit() -> None:
     """The loop describes flipping the task status to done (manual
     ``**Status:**`` rewrite or ``aiadev tasks done``) inside the same
-    commit as the task's files (0040: in its own status commit)."""
+    commit as the task's files."""
     text = _text()
     assert _FLIP.search(text), "implement skill must describe the pending->done status flip"
     assert _ATOMIC.search(text), "status flip must ride in the same commit as the task code"

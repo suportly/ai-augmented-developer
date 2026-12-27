@@ -5,9 +5,13 @@ description: Use before opening a PR. Dispatches a reviewer subagent.
 
 # Requesting Code Review
 
+Review the branch once all tasks are complete and tests pass, before opening any PR.
+
 **Announce at start:** "Using requesting-code-review skill. Dispatching the reviewer."
 
 ## Review Preparation Checklist
+
+Before dispatching the reviewer:
 
 - [ ] Tests pass; no type or lint errors; no pending migrations
 - [ ] All planned tasks completed (no unchecked `- [ ]`)
@@ -17,7 +21,7 @@ If `references/stack.md` exists beside this file, read it for stack-specific gui
 
 ## Impacted subsystems (optional — graph provider)
 
-When a knowledge-graph provider is configured, append an **Impacted subsystems** section
+When a knowledge-graph provider is configured (spec 0017), append an **Impacted subsystems** section
 to the reviewer prompt: query its `impact` operation for the changed files and list the subsystems
 they touch, citing each edge as `path:symbol` with its confidence label per `rules/graph-facts.md`.
 **Graceful degradation:** provider absent or unavailable → omit the section, never an error.
@@ -26,8 +30,6 @@ they touch, citing each edge as `path:symbol` with its confidence label per `rul
 
 This is the only review of the branch. Use the `code-reviewer` agent, `description` `review: branch <slug>`. No
 side document: the prompt carries paths and base ref; the reviewer reads the diff.
-Every `Level` resolves through `skills/implement/references/model-tiers.md` (read it
-unless already read in this session); Claude Code: pass that model as `model` of `Agent`.
 
 **Never pass session history**; send a focused prompt:
 
@@ -36,8 +38,6 @@ You are a code reviewer for <stack from the project's CLAUDE.md>.
 
 Spec: specs/<feature>/spec.md   Plan: specs/<feature>/plan.md
 Base ref: <git merge-base HEAD main>
-Level: intermediário
-Minors: .aiadev/implement/<slug>/minors.md (if it exists)
 Read the diff yourself: git diff <base ref>...HEAD
 
 [Impacted subsystems section, when a provider is configured]
@@ -45,14 +45,12 @@ Read the diff yourself: git diff <base ref>...HEAD
 Check for: spec compliance, security, the stack's own pitfalls, test coverage
 of the spec scenarios and edge cases, unnecessary complexity.
 
-Triage each minor in Minors as `required` or `defer`.
-
-Return: APPROVED or CHANGES_REQUESTED with fixes.
+Return: APPROVED or CHANGES_REQUESTED with specific issues and suggested fixes.
 ```
 
 ## Recording the review verdict
 
-Write `.aiadev/review.yaml` at the repo root:
+Write `.aiadev/review.yaml` at the repo root with the verdict, for `finishing-a-branch`. Schema:
 
 ```yaml
 status: approved          # or: changes_requested
@@ -65,18 +63,18 @@ reason: <one line>        # required only when status: changes_requested
 ## Handling Review Feedback
 
 ### APPROVED
-Any minor triaged `required` makes the verdict CHANGES_REQUESTED; `--clean` runs only after the final APPROVED with ZERO `required`. Write `.aiadev/review.yaml` (`status: approved`), run `aiadev review-package --feature <slug> --clean`, then `finishing-a-branch`.
+Write `.aiadev/review.yaml` with `status: approved` and a UTC `timestamp:`, then `finishing-a-branch`.
 
 ### CHANGES_REQUESTED
-Write `.aiadev/review.yaml` (`changes_requested`, with `reason:`). Fix in ONE wave:
-1. Send ONE implementer (`Level: intermediário`) the whole list, with `Base` = HEAD before the wave and `Commit` = `fix: <slug> branch review`: the required findings plus the minors triaged `required`. Tests updated, full suite re-run.
-2. Dispatch ONE re-review (`Level: intermediário`) of only the wave diff (the package it returns, `Base` and `<head7>` checked as in `implement`; re-review mode). There is no second wave: if it still rejects, escalate to the user. If the wave re-review is APPROVED, follow the whole APPROVED path.
+Write `.aiadev/review.yaml` with `status: changes_requested`, a `timestamp:`, and a one-line `reason:`. For each issue:
+1. Fix it, add or update tests, re-run the full suite
+2. Re-dispatch the reviewer for changed files only (no re-review of unchanged files)
 
 ### Escalate to User When
-Reviewer and implementer disagree on architecture, the fix needs a significant design change, or the per-task loop passes 5 rounds.
+Reviewer and implementer disagree on architecture, the fix needs a significant design change, or the loop exceeds 5 iterations.
 
 ## Reviewer re-dispatch gate
 
-Run the gate in `references/review-gate.md` once per review pass (branch-scoped), then record the verdict.
+Run the gate in `references/review-gate.md` once per review pass (branch-scoped), then go to "Recording the review verdict".
 
 

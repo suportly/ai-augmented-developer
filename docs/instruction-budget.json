@@ -94,8 +94,8 @@
     "path:total": {
       "origin": 21717,
       "baseline": 12715,
-      "teto": 13910,
-      "reason": "0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor). 0040: agents/implementer.md ganha o relatorio em arquivo e a resposta de ate 15 linhas (+86 tokens no caminho do pipeline); o ganho vem do contexto do orquestrador, medido pela regua da 0030; 0040 T005: o revisor por task recebe so caminhos (pacote, relatorio, task) e o laco gera/limpa o pacote (+133 tokens em implement); rodada 1: o implementador commita o codigo e tasks done so a virada de status (+29); 0040 T007: todo despacho nomeia um nivel (+84 em implement); 0040 T016: campo Batch no template e regra de lote na skill tasks (+120); 0040 T009: laco de correcao aponta fix-loop.md (+1); 0040 T010: re-revisao no code-reviewer e no review-gate (+267 medido: o code-reviewer e contado em dois estagios do pipeline, implement e requesting-code-review, entao o total sobe 2x o delta do arquivo (+114) mais o do review-gate (+39)); 0040 T011: revisao da branch com Level capaz (intermediario desde a T026), minors.md, onda unica e --clean (+157 em requesting-code-review, estagio unico: total +157); 0040 T015: varredura de conflitos antes da T001 (+104 em implement, estagio unico: total +104); 0040 T018: batching.md fora do orcamento; linha de lote no implement (+17) e frase no review-gate (+10) medidos; 0040 T022 (fechamento): varredura encurtada (-23 em implement); teto final 13910 = 12640 + 1270 medidos (implement +823, requesting-code-review +327, tasks +120), contado em 7 estagios; o code-reviewer (+121) conta em dois estagios; inclui model-tiers.md (declarado no estagio implement; linha repetida cortada na T023); 0040 T026: fechamento num comando so, Base e Commit no despacho, model-tiers.md lido uma vez por sessao, revisao da branch e da onda em intermediario (capaz so nas rodadas 4-5) e log do review-gate por append direto; HEAD conferido pelo revisor e um log por resposta; medido 13906, teto mantido"
+      "teto": 12657,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; 0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor)"
     },
     "path:skills/specify/SKILL.md": {
       "baseline": 1180,
@@ -138,19 +138,19 @@
       "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
     },
     "path:skills/tasks/SKILL.md": {
-      "baseline": 655,
-      "teto": 655,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0040 T016: campo Batch no template e regra de lote na skill tasks (+82)"
+      "baseline": 573,
+      "teto": 573,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
     },
     "path:templates/tasks-template.md": {
-      "baseline": 457,
-      "teto": 457,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0040 T016: campo Batch no template e regra de lote na skill tasks (+38)"
+      "baseline": 419,
+      "teto": 419,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
     },
     "path:skills/implement/SKILL.md": {
       "baseline": 1500,
-      "teto": 1638,
-      "reason": "T013; 0040 T005: prompt do revisor por caminhos e passo de gerar/limpar o pacote; 0040 T007: todo despacho nomeia um nivel; 0040 T015: varredura de conflitos antes da T001; 0040 T018: linha que aponta batching.md (+17); 0040 T022: varredura encurtada, teto final 1638 (-23)"
+      "teto": 1354,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013"
     },
     "path:skills/test-driven-development/SKILL.md": {
       "baseline": 358,
@@ -159,18 +159,17 @@
     },
     "path:agents/code-reviewer.md": {
       "baseline": 789,
-      "teto": 888,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0040 T010: modo de re-revisao curto com clausula anti rubber stamp (+114 sobre o medido 774; o baseline 789 estava 15 acima do medido)"
+      "teto": 789,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
     },
     "path:skills/requesting-code-review/SKILL.md": {
       "baseline": 747,
-      "teto": 904,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0040 T011: +157 (menores em minors.md, nivel capaz ate a T026, que o voltou a intermediario, onda unica, --clean)"
+      "teto": 747,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
     },
     "path:skills/requesting-code-review/references/review-gate.md": {
       "baseline": 521,
-      "teto": 570,
-      "reason": "0040 T010: gate cobre a re-revisao (+39); 0040 T018: task_id de lote com + (+10)"
+      "teto": 521
     },
     "path:skills/finishing-a-branch/SKILL.md": {
       "baseline": 349,
@@ -203,8 +202,8 @@
     },
     "skill:implement": {
       "baseline": 1500,
-      "teto": 1638,
-      "reason": "T013; 0040 T005: prompt do revisor por caminhos e passo de gerar/limpar o pacote; 0040 T007: todo despacho nomeia um nivel; 0040 T015: varredura de conflitos antes da T001; 0040 T018: linha que aponta batching.md (+17); 0040 T022: varredura encurtada, teto final 1638 (-23)"
+      "teto": 1354,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013"
     },
     "skill:plan": {
       "baseline": 772,
@@ -218,8 +217,8 @@
     },
     "skill:requesting-code-review": {
       "baseline": 747,
-      "teto": 904,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0040 T011: +157 (menores em minors.md, nivel capaz ate a T026, que o voltou a intermediario, onda unica, --clean)"
+      "teto": 747,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
     },
     "skill:specify": {
       "baseline": 1180,
@@ -236,9 +235,9 @@
       "teto": 751
     },
     "skill:tasks": {
-      "baseline": 655,
-      "teto": 655,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0040 T016: campo Batch no template e regra de lote na skill tasks (+82)"
+      "baseline": 573,
+      "teto": 573,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
     },
     "skill:test-driven-development": {
       "baseline": 358,

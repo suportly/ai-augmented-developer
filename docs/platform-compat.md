@@ -466,15 +466,6 @@ Declaradas pelos handlers e impressas pelo `aiadev install` do alvo:
 - Gemini CLI: os agents que declaram `tools` (os agents revisores) não são
   carregados pelo Gemini CLI, que espera uma lista e os ignora; skills e
   comandos não são afetados.
-- Níveis do `implement` (`barato`, `intermediário`, `capaz`): só o Claude Code
-  os converte em modelo, pelo parâmetro `model` da chamada `Agent`. Em
-  Antigravity, Codex, Gemini CLI e OpenCode o nível é recomendação textual no
-  despacho. O nível não altera o agent instalado: esses alvos mantêm o
-  `model: sonnet` do agent de origem (o Antigravity o remove, junto com
-  `tools`). O efeito desse valor em Codex, Gemini CLI e OpenCode não foi
-  conferido no agente real, e o mapeamento nível→modelo desses alvos fica
-  para essa conferência (cl-1). A tabela está em
-  `skills/implement/references/model-tiers.md`.
 
 Conferências parciais (cl-8):
 

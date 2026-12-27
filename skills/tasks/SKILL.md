@@ -50,7 +50,6 @@ Convert a plan into the ordered list of atomic units that `implement` will execu
 - Task dependencies form a DAG; `implement` will refuse a cycle.
 - No task without a test step; no time estimates.
 - Tasks are `### T<NNN> — Title` (H3); group by phase with a bold paragraph, never a deeper heading.
-- Mark a `Batch` (`B1`, `B2`…) only for ≥2 tasks that are the same small edit in different files, contiguous in the file, with no `create:` and an equal or empty `test:`; never a task with a new behavior test. No marks = each task has its own dispatch and review. Decide here, with the plan in hand; `implement` only executes.
 - Status is one of `pending`, `in_progress`, `blocked`, `done`.
 
 ## Hand-off

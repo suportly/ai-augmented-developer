@@ -503,7 +503,7 @@
 
 ### T029 — Textos do `implement` de volta ao fluxo da 0.31.0
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T008, T028
 - **Files:**
   - modify: `skills/implement/SKILL.md`
@@ -520,12 +520,18 @@
   - modify: `docs/instruction-budget.json`
   - test: `tests/test_implement_dispatch_text.py`
   - test: `tests/test_implement_flow_0040.py`
+  - test: `tests/test_design_budget.py`
+  - test: `tests/test_find_skills_budget.py`
+  - test: `tests/test_implement_skill_drift.py`
+  - test: `tests/test_review_redispatch_skills.py`
+  - test: `tests/test_platform_compat_tiers.py`
+  - test: `tests/test_tasks_graph.py`
 - **Spec scenarios:** Story 6 scenario 1, scenario 2; Success criterion #14
 - **Acceptance:**
-  - [ ] Teste novo observado falhando antes da retirada.
-  - [ ] `git diff ef90ea0` dos textos mostra só a frase do trailer.
-  - [ ] `instruction_budget.py --check` e `validate_skills.py` passam.
-  - [ ] Commit: `revert(implement): T029 Textos do `implement` de volta ao fluxo da 0.31.0`.
+  - [x] Teste novo observado falhando antes da retirada.
+  - [x] `git diff ef90ea0` dos textos mostra só a frase do trailer.
+  - [x] `instruction_budget.py --check` e `validate_skills.py` passam.
+  - [x] Commit: `revert(implement): T029 Textos do `implement` de volta ao fluxo da 0.31.0`.
 - **Notes:** Apaga `fix-loop.md`, `batching.md` e `model-tiers.md`. Texto restaurado por `git checkout ef90ea0`; os testes de prosa do que saiu saem junto.
 
 ### T030 — Retirar `review-package`, `tasks scan` e `Batch`

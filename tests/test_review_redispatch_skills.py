@@ -149,8 +149,8 @@ def test_single_reviewer_prompt_runs_conformance_then_quality_and_stops() -> Non
     assert low.index("conformance") < low.index("quality")
     assert re.search(r"stop[^.\n]{0,80}(skip|without|no)[^.\n]{0,40}quality|skip[^.\n]{0,20}quality", low)
     assert "CHANGES_REQUESTED" in prompt
-    # 0040: paths only; the diff and test output travel in the package and the report.
-    assert "paths only" in low and "review-<base7>..<head7>.diff" in prompt and "task-<id>-report.md" in prompt
+    assert re.search(r"diff", low) and re.search(r"test output", low)
+    assert re.search(r"not (?:paste|whole files)|no whole files|excerpt", low)
 
 
 def test_implement_keeps_both_iteration_limits_and_log_names_code_reviewer() -> None:

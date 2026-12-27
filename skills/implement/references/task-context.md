@@ -30,9 +30,6 @@ context by path instead of the inline Spec / Plan / Files blocks):
 
 ```markdown
 You are implementing Task <TID> of an approved plan.
-Feature: <slug>
-Base: <hash of HEAD before the first dispatch>
-Commit: <exact message from the task's commit line>
 
 Your full per-task context file lives at:
 specs/<branch>/task-context/<TID>-<slug>.md
@@ -46,8 +43,6 @@ tests that exercise the changed code.
 
 Return exactly one status as the first line of your response:
 DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED
-
-Level: <barato|intermediário|capaz>
 ```
 
 Status handling, reviewer and `aiadev tasks done` are unchanged.
