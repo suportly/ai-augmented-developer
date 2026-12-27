@@ -52,7 +52,7 @@
 
 ### T003 — Gravar achados com validação antes de escrever
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T002
 - **Files:**
   - modify: `src/aiadev/review_findings.py`
