@@ -218,7 +218,7 @@
 
 ### T013 — Comando aiadev tasks check: entradas inválidas
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T006, T011
 - **Files:**
   - modify: `src/aiadev/commands/tasks.py`

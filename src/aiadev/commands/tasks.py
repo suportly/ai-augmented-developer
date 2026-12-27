@@ -18,6 +18,11 @@ would commit (FILES, ``tasks.md``, review files) already has staged changes, so
 rollback never needs an index snapshot. The commit uses ``--only -- <paths>``, so unrelated staged files
 stay staged and out of the commit. FILES resolve against the cwd; pathspecs
 are literal (no globbing or magic).
+
+``tasks check`` (spec 0041, ADR-3) validates the same FILES list before
+``done``; it writes nothing. Invalid input exits 1 with the reason on stderr
+(usage errors stay 2). Unlike ``done``, it also accepts a path that only HEAD
+still has (a staged deletion, or the old side of a staged rename).
 """
 from __future__ import annotations
 
@@ -25,12 +30,14 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Callable
 
 import click
 
 from ..review_findings import FINDINGS_FILE
 from ..session_context import context_lines
-from ..tasks_status import TasksMdError, mark_done, parse, restore_status
+from ..tasks_graph import read_tasks
+from ..tasks_status import TasksMdError, mark_done, parse, restore_status, validate
 
 
 class _GitError(Exception):
@@ -66,16 +73,44 @@ def _tracked(repo: Path, path: Path) -> bool:
     return proc.returncode == 0
 
 
-def _resolve_files(repo: Path, cwd: Path, files: tuple[str, ...]) -> list[str]:
+def _in_head(repo: Path, path: Path) -> bool:
+    """True when HEAD has ``path``, even if it was already removed from the index."""
+    rel = path.relative_to(repo).as_posix()
+    return _git(repo, "cat-file", "-e", f"HEAD:{rel}").returncode == 0
+
+
+def _resolve_files(
+    repo: Path,
+    cwd: Path,
+    files: tuple[str, ...],
+    known: Callable[[Path, Path], bool] = _tracked,
+) -> list[str]:
     out: list[str] = []
     for raw in files:
         path = (cwd / raw).resolve()
         if not path.is_relative_to(repo):
             _fail(f"{raw}: outside the repository")
-        if not path.exists() and not _tracked(repo, path):
+        if not path.exists() and not known(repo, path):
             _fail(f"{raw}: file does not exist")
         out.append(path.relative_to(repo).as_posix())
     return out
+
+
+def _locate(feature: str) -> tuple[Path, Path, Path]:
+    """Return ``(cwd, repo root, tasks.md)`` for the ``--feature`` slug."""
+    if not feature or "/" in feature or "\\" in feature or ".." in feature:
+        raise click.UsageError(f"invalid --feature slug: {feature!r}")
+
+    cwd = Path.cwd().resolve()
+    try:
+        top = _git_ok(cwd, "rev-parse", "--show-toplevel").strip()
+    except _GitError as exc:
+        _fail(str(exc))
+    repo = Path(top).resolve()
+    tasks_md = repo / "specs" / feature / "tasks.md"
+    if not tasks_md.is_file():
+        _fail(f"{tasks_md.relative_to(repo).as_posix()} not found")
+    return cwd, repo, tasks_md
 
 
 def _review_trail(repo: Path, feature_dir: Path) -> list[str]:
@@ -107,18 +142,7 @@ def tasks_command() -> None:
 @click.argument("files", nargs=-1)
 def done_command(task_id: str, feature: str, message: str, files: tuple[str, ...]) -> None:
     """Mark TASK_ID done, stage FILES + tasks.md + review files and commit."""
-    if not feature or "/" in feature or "\\" in feature or ".." in feature:
-        raise click.UsageError(f"invalid --feature slug: {feature!r}")
-
-    cwd = Path.cwd().resolve()
-    try:
-        top = _git_ok(cwd, "rev-parse", "--show-toplevel").strip()
-    except _GitError as exc:
-        _fail(str(exc))
-    repo = Path(top).resolve()
-    tasks_md = repo / "specs" / feature / "tasks.md"
-    if not tasks_md.is_file():
-        _fail(f"{tasks_md.relative_to(repo).as_posix()} not found")
+    cwd, repo, tasks_md = _locate(feature)
 
     rel_files = _resolve_files(repo, cwd, files)
     tasks_rel = tasks_md.relative_to(repo).as_posix()
@@ -166,3 +190,35 @@ def done_command(task_id: str, feature: str, message: str, files: tuple[str, ...
     click.echo(summary)
     for line in context_lines(repo):
         click.echo(line)
+
+
+@tasks_command.command("check")
+@click.argument("task_id")
+@click.option("--feature", required=True, help="Feature slug under specs/.")
+@click.argument("files", nargs=-1)
+def check_command(task_id: str, feature: str, files: tuple[str, ...]) -> None:
+    """Check the FILES that TASK_ID is about to deliver. Writes nothing."""
+    cwd, repo, tasks_md = _locate(feature)
+    tasks_rel = tasks_md.relative_to(repo).as_posix()
+    if not files:
+        _fail("no files given; pass the list that will go to `tasks done`")
+    _resolve_files(repo, cwd, files, lambda r, p: _tracked(r, p) or _in_head(r, p))
+
+    try:
+        for row in parse(tasks_md):
+            validate([row])  # one at a time: status only, not the done-order rule
+        task = next((t for t in read_tasks(tasks_md) if t.id == task_id), None)
+    except (TasksMdError, OSError, UnicodeDecodeError) as exc:
+        _fail(str(exc))
+    if task is None:
+        _fail(f"task {task_id} not found in {tasks_rel}")
+    if task.unreadable:
+        _fail(
+            "; ".join(
+                f"{tasks_rel}:{n}: unreadable Files line: {text}" for n, text in task.unreadable
+            )
+        )
+    if not (task.create or task.modify or task.test):
+        _fail(f"task {task_id} declares no file in Files ({tasks_rel})")
+
+    click.echo(f"{task_id}: input is valid")
