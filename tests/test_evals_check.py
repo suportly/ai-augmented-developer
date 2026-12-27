@@ -107,7 +107,8 @@ def test_case_frontmatter_uses_only_documented_keys_and_grader_types() -> None:
 
 
 TRIGGER_SKILLS = ("specify", "plan", "tasks", "implement")
-DEFECT_CASES = ("defect-spec-contradiction", "defect-weakened-test")
+REVIEWER_DEFECT_CASES = ("defect-swallowed-error", "defect-tautological-test")
+DEFECT_CASES = ("defect-spec-contradiction", "defect-weakened-test", *REVIEWER_DEFECT_CASES)
 
 
 def _graders(case: str) -> list[dict]:
@@ -152,6 +153,18 @@ def test_defect_cases_check_reviewer_dispatch_and_an_llm_verdict() -> None:
         assert all(s in str(dispatch[0].get("input_match", "")) for s in stems), (
             f"{case}: input_match must name {sorted(stems)}"
         )
+
+
+def test_reviewer_defect_cases_cover_the_reference_and_cannot_write() -> None:
+    # Spec 0041, success criterion 4: 4 of 5; ADR-12: no Bash in these cases.
+    reference = "skills/requesting-code-review/references/silent-failures-and-tests.md"
+    cases = _coverage()
+    for case in REVIEWER_DEFECT_CASES:
+        assert sorted(cases[case]["covers"]) == ["agents/code-reviewer.md", reference], case
+        assert cases[case]["min_k"] == 4, case
+        fm = _frontmatter(EVALS / case / "prompt.md")
+        assert {"Write", "Edit", "Bash"} <= set(fm.get("disallowed_tools", [])), case
+        assert not {"Write", "Edit", "Bash"} & set(fm.get("allowed_tools", [])), case
 
 
 # --- evals_check.py: the record matches content and minimums (T018) ----------

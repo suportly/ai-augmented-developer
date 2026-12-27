@@ -435,7 +435,7 @@
 
 ### T024 — Casos de eval para os dois defeitos do revisor
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T020
 - **Files:**
   - create: `evals/defect-swallowed-error/prompt.md`

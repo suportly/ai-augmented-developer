@@ -267,7 +267,7 @@ def test_allow_tools_is_fixed_and_read_only(rec, tree, tmp_path):
 
 
 def test_allow_tools_matches_the_real_cases(rec):
-    """The grant is exactly the union of what the six real cases list."""
+    """The grant is exactly the union of what the real cases list."""
     union: set[str] = set()
     for prompt in sorted((ROOT / "evals").glob("*/prompt.md")):
         text = prompt.read_text(encoding="utf-8")
@@ -638,7 +638,8 @@ def test_fixture_sample_parses_with_the_scripts_parser(rec):
     parsed = rec.parse_agent_output(data)
     assert parsed.partial is False
     real_cases = set(rec.evals_check.list_case_dirs(ROOT))  # skips evals/results/
-    assert set(parsed.cases) == real_cases
+    # A capture of the cases of its day; cases added since are not in it.
+    assert parsed.cases and set(parsed.cases) <= real_cases
     for runs in parsed.cases.values():
         assert len(runs) >= 5
         assert all(r.completed for r in runs)
