@@ -276,11 +276,24 @@ Nas 10 execuções as 7 tasks terminaram, o `pytest` do projeto passou,
 | Demais tasks e lote | 2 de 30 | 2 de 20 |
 
 Quase todas citam um defeito que o revisor reproduziu; o mais comum é a gravação não
-atômica do livro, que o código da semente já tinha. Depois da rodada, cinco
-desses defeitos foram testados nos dez projetos entregues, fora das regras: três
-não distinguem os braços, e nos outros dois a diferença é de um projeto, uma
-para cada lado. Não há sinal de que o rigor extra do braço depois tenha
-entregado código melhor.
+atômica do livro, que o código da semente já tinha. Uma das 11 do braço depois
+(par 3, T001) é só pelo trailer `Co-Authored-By`, proibido pelas regras do projeto.
+O braço antes deixou 22 desses trailers nos commits (pares 1, 4 e 5) sem nenhuma
+reprovação por isso; o braço depois terminou sem nenhum.
+
+Depois da rodada, fora das regras, `ledger-0040/probe_defects.py` testou cinco
+defeitos nos dez projetos entregues:
+
+| Defeito ausente em | Antes | Depois |
+|---|---|---|
+| `categorise` com categoria impossível de gravar esvazia o livro | 5 de 5 | 5 de 5 |
+| Livro só de leitura é sobrescrito | 5 de 5 | 5 de 5 |
+| Regras muito aninhadas terminam em traceback | 2 de 5 | 2 de 5 |
+| Campo enorme no extrato termina em traceback | 5 de 5 | 4 de 5 |
+| Valor partido pelo separador é importado errado | 0 de 5 | 1 de 5 |
+
+Fora os trailers, não há sinal de que o rigor extra do braço depois tenha entregado
+código melhor.
 
 ### Limites e ressalvas
 
@@ -291,7 +304,8 @@ entregado código melhor.
   Antes disso o braço antes aparecia com 90% (36/40) e a queda era de −26,67 pp;
   a correção favorece o braço depois e não muda o veredito.
 - O defeito plantado foi corrigido antes da revisão em todas as execuções do
-  braço depois, no plano. Ele não serviu para testar a revisão; o laço de
+  braço depois, no plano; o braço antes corrigiu só o `report.py` e deixou o
+  arredondamento errado no `plan.md`. Ele não serviu para testar a revisão; o laço de
   correção foi exercitado por outros defeitos.
 - n = 5, uma micro-feature, uma máquina; a razão varia de 0,84 a 1,15. A rodada
   foi desenhada depois de ver a primeira.

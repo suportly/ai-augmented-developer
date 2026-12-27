@@ -463,7 +463,8 @@ def test_changelog_unreleased_records_0040_changes() -> None:
     assert "`aiadev tasks done` now commits only the status" in body
     assert "No cost reduction is claimed" in body
     assert "paid round" in body
-    assert "not measured yet" in " ".join(body.replace("*", "").split())
+    flat = " ".join(body.replace("*", "").split())
+    assert "failed too: median cost ratio 1.05, turns per task ratio 1.15, first-pass approval 87.5% -> 63.3%" in flat
     assert "`barato` maps to `haiku`" in body
     assert "only a\n  textual recommendation" in body or "textual recommendation" in body
     assert "2-3x more turns" in body

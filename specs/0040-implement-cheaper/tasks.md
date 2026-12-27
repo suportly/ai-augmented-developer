@@ -490,6 +490,8 @@
   - modify: `CHANGELOG.md`
   - create: `docs/benchmark-0030/pares-0040-r2.json`
   - create: `docs/benchmark-0030/runs-0040-r2/`
+  - create: `docs/benchmark-0030/ledger-0040/probe_defects.py`
+  - test: `tests/test_implement_dispatch_text.py`
   - test: `tests/test_benchmark_ledger_0040.py`
   - test: `tests/test_benchmark_microfeature_0040.py`
 - **Spec scenarios:** Success criterion #1, Success criterion #2

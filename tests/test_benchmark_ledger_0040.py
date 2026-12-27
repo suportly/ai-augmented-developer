@@ -10,6 +10,7 @@ import os
 import pathlib
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import tomllib
@@ -506,6 +507,12 @@ def test_second_round_result_matches_the_committed_run_files():
     assert len(pairs) == 5
     result = (bench.parent / "benchmark-0030.md").read_text(encoding="utf-8").split("## Segunda rodada da spec 0040", 1)[1]
     assert "### Veredito: FAIL" in result
+    usd = {arm: [json.loads((bench / "runs-0040-r2" / f"{p['feature']}-{arm}" / "meta.json").read_text())["total_cost_usd"]
+                 for p in pairs] for arm in ("before", "after")}
+    flat = " ".join(result.split())
+    ratio = statistics.median(b / a for a, b in zip(usd["before"], usd["after"]))
+    assert f"a mediana é {ratio:.3f}".replace(".", ",") in flat
+    assert f"de {sum(usd['before']):.2f} para {sum(usd['after']):.2f}".replace(".", ",") in flat
     seen = {}
     for arm in ("before", "after"):
         first = {}
