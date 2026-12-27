@@ -133,7 +133,7 @@
 
 ### T008 — Registro não conta como revisão nem vence a aprovação
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T005, T006, T007
 - **Files:**
   - test: `tests/test_review_findings.py`

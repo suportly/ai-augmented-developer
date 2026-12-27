@@ -11,3 +11,5 @@
 {"timestamp": "2026-12-27T06:06:01Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T009"}
 {"timestamp": "2026-12-27T06:07:01Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T010"}
 {"timestamp": "2026-12-27T06:08:02Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T011"}
+{"timestamp": "2026-12-27T06:08:22Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T008"}
+{"timestamp": "2026-12-27T06:09:14Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T008"}

@@ -1,12 +1,17 @@
 """Tests for the deferred/contested findings record (spec 0041, ADR-1)."""
 from __future__ import annotations
 
+import datetime
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
+from click.testing import CliRunner
 
+from aiadev.cli import main
+from aiadev.pipeline_state import pipeline_snapshot
 from aiadev.review_findings import (
     FINDINGS_FILE,
     Batch,
@@ -378,3 +383,119 @@ def test_line_range_keeps_the_first_line(tmp_path: Path, dash: str) -> None:
 
     [finding] = read_findings(tmp_path)
     assert (finding.file, finding.line) == ("a.py", 3)
+
+
+# --- the record is not a review round and does not expire the approval -------
+
+_YESTERDAY = (
+    datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=1)
+).isoformat()
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com",
+         "-c", "commit.gpgsign=false", *args],
+        cwd=repo, check=True, capture_output=True,
+    )
+
+
+def _cli(*args: str) -> str:
+    result = CliRunner().invoke(main, list(args))
+    assert result.exit_code == 0, result.output
+    return result.output
+
+
+def _log(feature: str, task: str, verdict: str, *extra: str) -> None:
+    _cli("review", "log", "--feature", feature, "--task", task,
+         "--verdict", verdict, "--why-block", *extra)
+
+
+def _reviewed_repo(repo: Path, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Finished, approved features whose logs and records come from the CLI."""
+    monkeypatch.chdir(repo)
+    _git(repo, "init", "-q", "-b", "feature/a")
+    features = ["0041-a", "0042-b"]
+    for number, feature in enumerate(features, start=41):
+        directory = repo / "specs" / feature
+        directory.mkdir(parents=True)
+        (directory / "spec.md").write_text(
+            f"# Feature specification: {feature}\n\n"
+            f"**Branch:** `feature/{feature[5:]}`\n**Created:** {_YESTERDAY}\n"
+            f"**Status:** Merged\n**Spec ID:** {number:04d}\n**Language:** en\n",
+            encoding="utf-8",
+        )
+        (directory / "plan.md").write_text("# Plan\n", encoding="utf-8")
+        (directory / "tasks.md").write_text(
+            "# Tasks\n\n### T001 \u2014 one\n\n- **Status:** done\n"
+            "\n### T002 \u2014 two\n\n- **Status:** done\n",
+            encoding="utf-8",
+        )
+        for reviewer in ("plan-document-reviewer", "code-reviewer"):
+            task = "doc-review" if reviewer != "code-reviewer" else "T001"
+            _log(feature, task, "CHANGES_REQUESTED", "--reviewer", reviewer)
+            _log(feature, task, "APPROVED", "--reviewer", reviewer,
+                 "--defer", f"a.py:1 \u2014 {reviewer}")
+        # Approved on the first pass: counting its finding as a round would show.
+        _log(feature, "T002", "APPROVED", "--reviewer", "code-reviewer",
+             "--defer", "b.py:2 \u2014 clean first pass")
+        # Dated yesterday, so the approval below is newer than every log line.
+        log = directory / ".review-log.jsonl"
+        entries = [json.loads(line) for line in log.read_text().splitlines()]
+        log.write_text("".join(
+            json.dumps({**e, "timestamp": f"{_YESTERDAY}T10:0{i}:00Z"}) + "\n"
+            for i, e in enumerate(entries)
+        ))
+    (repo / ".gitignore").write_text(".aiadev/\n", encoding="utf-8")
+    (repo / ".aiadev").mkdir()
+    (repo / ".aiadev" / "review.yaml").write_text(
+        f'status: approved\ntimestamp: "{_YESTERDAY}T11:00:00Z"\n', encoding="utf-8"
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "reviewed")
+    return [repo / "specs" / feature for feature in features]
+
+
+@pytest.mark.parametrize(
+    "command,expected",
+    [
+        (("metrics", "--since", "2000-01-01", "--tasks"), "T001"),
+        (("metrics", "--since", "2000-01-01", "--format", "json"), "code-reviewer"),
+        (("metrics", "--feature", "0041-a", "--tasks"), "T001"),
+        (("learn", "--format", "json"), "plan-document-reviewer"),
+        (("next", "--feature", "0041-a"), "next: /aia:finishing-a-branch"),
+    ],
+)
+def test_record_changes_no_reader_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    command: tuple[str, ...],
+    expected: str,
+) -> None:
+    features = _reviewed_repo(tmp_path, monkeypatch)
+    records = [directory / FINDINGS_FILE for directory in features]
+    assert all(record.stat().st_size for record in records)
+
+    with_record = _cli(*command)
+    snapshot = pipeline_snapshot(tmp_path, feature="0041-a")
+    for record in records:
+        record.unlink()
+
+    assert expected in with_record
+    assert _cli(*command) == with_record
+    assert pipeline_snapshot(tmp_path, feature="0041-a") == snapshot
+
+
+def test_mark_and_its_commit_keep_the_approval(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feature_dir = _reviewed_repo(tmp_path, monkeypatch)[0]
+    log = (feature_dir / ".review-log.jsonl").read_bytes()
+
+    _cli("review", "mark", "F001", "--feature", "0041-a", "--as", "discarded")
+    _git(tmp_path, "add", f"specs/0041-a/{FINDINGS_FILE}")
+    _git(tmp_path, "commit", "-qm", "record the decision")
+
+    _cli("preflight", "finishing-a-branch", "--feature", "0041-a")
+    assert "next: /aia:finishing-a-branch" in _cli("next", "--feature", "0041-a")
+    assert (feature_dir / ".review-log.jsonl").read_bytes() == log
