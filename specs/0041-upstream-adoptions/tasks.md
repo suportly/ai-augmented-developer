@@ -68,7 +68,7 @@
 
 ### T004 — Comando aiadev review log
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T001, T003
 - **Files:**
   - create: `src/aiadev/commands/review.py`
