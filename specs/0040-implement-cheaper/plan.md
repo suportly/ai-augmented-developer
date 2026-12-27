@@ -5,7 +5,7 @@
 **Branch:** `feature/0040-implement-cheaper`
 **Date:** 2026-12-18
 **Spec:** [spec.md](./spec.md)
-**Plan version:** 1
+**Plan version:** 2 (emenda de 2026-12-27: ADR-9 prevalece sobre ADR-1, 2, 4, 5 e 7 e sobre parte da 3)
 **Language:** pt-BR <!-- mirrors spec.md; write plan prose in this language. -->
 
 ---
@@ -80,8 +80,15 @@ A spec traz cinco mecanismos do superpowers para o `implement`: pacote de revis�
 - **ADR-8 — Segunda rodada mede a fase `implement`.**
   *Decisão:* micro-feature `ledger-0040` com spec, plano e tasks prontos e versionados, diffs de tamanho realista e um defeito que só aparece comparando o código do plano com a spec; verificador oculto do projeto. Regras de aceitação iguais (≥ 5 pares, mediana de custo < 1,0, queda ≤ 5 pp, turnos/task ≤ 1,0), fixadas antes da rodada; custo em USD relatado ao lado, sem decidir. Uma rodada só: o resultado vale como sair.
   *Trade-off:* as fases `specify` a `tasks` ficam fora da medida, e uma rodada feita depois de ver a primeira não é confirmação independente; as duas ficam registradas.
+- **ADR-9 — Reduzir a entrega ao que se sustenta (2026-12-27).**
+  *Evidência:* duas rodadas reprovadas (ver a emenda da spec e `docs/benchmark-0030.md`).
+  *Decisão:* os textos voltam a `ef90ea0` por `git checkout`, não por reescrita, com uma frase a mais no `implement/SKILL.md` (sem trailer de coautoria, salvo regra do projeto; quem fazia isso no braço antes era o orquestrador). Saem `review_package.py`, seu comando, `tasks scan`, a leitura e as regras de `Batch`, o eval `review-reads-package-file` e os testes deles. Ficam `tasks_graph.py` (leitor e pares) com um chamador, o preflight, e o benchmark inteiro. O projeto `ledger-0040` fica como foi medido, com o campo `Batch` nas tasks dele, que o leitor ignora.
+  *Trade-off:* o `tasks_graph.py` passa a ter um chamador só; fica separado porque a 0041 o usa e o `preflight.py` já é grande. Sem nova rodada paga: o fluxo volta ao que era o braço de referência, e nenhum ganho é anunciado.
 
 ## Project structure changes
+
+> Lista do desenho original. O que a ADR-9 retira não está mais na árvore; o estado final está na fase 6.
+
 
 ```text
 src/aiadev/review_package.py                          (new)   pacote de revisão, espaço de trabalho e --clean
@@ -152,6 +159,13 @@ CHANGELOG.md, CREDITS.md                              (modified)
 - `benchmark_pairs.py` com turnos por task; segunda micro-feature e prompt; eval `review-reads-package-file` com registro.
 - Rodada paga de pelo menos 5 pares, com autorização do mantenedor; resultado em `docs/benchmark-0030.md`, aprovado ou reprovado.
 - `CHANGELOG.md`, `CREDITS.md`, ajuste do `instruction-budget.json` com `reason`, `markdownlint` e `python3 scripts/validate_skills.py`.
+
+### Phase 6 — Retirada (Story 6, ADR-9)
+
+- T029: textos de skill, agents e template de volta a `ef90ea0`, mais a frase do trailer; teste que lê a frase e a ausência do que saiu.
+- T030: código retirado (`review-package`, `tasks scan`, `Batch`), com os testes do que fica.
+- T031: orçamento, documentação, CHANGELOG, CREDITS e eval retirado.
+- T032: evals regravados; pago, só com autorização do mantenedor.
 
 ## Risks and mitigations
 

@@ -11,6 +11,17 @@
 
 ---
 
+<!-- section: Amendment -->
+## Emenda de 2026-12-27: o que vale
+
+O benchmark reprovou duas vezes (`docs/benchmark-0030.md`): custo mediano 1,14 e depois 1,05, turnos por task 1,20 e 1,15, e aprovação de primeira em queda nas duas. O mantenedor aprovou reduzir a entrega. O benchmark mediu o conjunto; nenhum mecanismo retirado foi reprovado sozinho, só não há prova de ganho.
+
+**Fica:** checagem de conflitos no `preflight implement` (Story 4); proibição de trailer de coautoria nos commits do `implement` (Story 6); benchmark (regra de turnos por task, micro-features, `derive_log.py` corrigido, registro das duas rodadas); `--scaffold` na gravação dos evals.
+
+**Sai:** pacote de revisão e relatório em arquivo (Story 1), laço em rodadas e achados menores (Story 2), níveis de modelo (Story 3), lotes (Story 5), o comando `aiadev tasks scan` e o eval `review-reads-package-file`. O fluxo do `implement` volta ao da 0.31.0.
+
+Critérios e histórias marcados **[retirado]** ficam como registro do que foi construído e medido e **não descrevem o produto**. A numeração não muda porque `tasks.md` aponta para ela. Problema, riscos, premissas e dados tocados abaixo são do desenho original.
+
 <!-- section: Problem -->
 ## Problem
 
@@ -43,19 +54,20 @@ Quem sente: o mantenedor e qualquer pessoa que roda `implement` em feature com m
 <!-- section: Success criteria -->
 ## Success criteria
 
-- **Custo por feature (régua da 0030, Art. IV).** Na comparação antes/depois do `docs/benchmark-0030.md`, com pelo menos 5 pares, a mediana da razão de custo depois/antes é menor que 1,0 e a aprovação de primeira agregada não cai mais de 5 pontos percentuais. A comparação acrescenta uma segunda régua, o número de turnos do orquestrador por task concluída, que não pode subir. Nenhum resultado é reportado como "tokens economizados".
+- **Custo por feature (régua da 0030, Art. IV).** *Não atendido nas duas rodadas; por isso a emenda de 2026-12-27. A régua continua valendo para quem tentar de novo.* Na comparação antes/depois do `docs/benchmark-0030.md`, com pelo menos 5 pares, a mediana da razão de custo depois/antes é menor que 1,0 e a aprovação de primeira agregada não cai mais de 5 pontos percentuais. A comparação acrescenta uma segunda régua, o número de turnos do orquestrador por task concluída, que não pode subir. Nenhum resultado é reportado como "tokens economizados".
 - **Micro-feature que exercita os mecanismos.** A micro-feature atual (3 tasks pequenas e distintas) não exercita laço de correção nem lotes. O benchmark desta spec usa uma segunda micro-feature fixa, com pelo menos 6 tasks, três delas a mesma edição repetida em arquivos diferentes e uma com defeito plantado que a primeira revisão deve pegar, e registra o resultado dela junto com o da micro-feature atual. **Emenda de 2026-12-26:** a segunda rodada usa uma terceira micro-feature fixa, com spec, plano e tasks já prontos no projeto e diffs maiores, para medir a fase `implement` sem o ruído das fases anteriores; as regras de aceitação não mudam e o resultado da primeira rodada (reprovado) fica registrado ao lado.
 - **Nenhum gate removido.** Revisão de conformidade e de qualidade por task, revisão da branch, `aiadev tasks done` atômico, gate de re-despacho do `review-gate.md` e `.aiadev/review.yaml` continuam como estão; os testes existentes de `implement` (`tests/test_implement_skill_drift.py`, `tests/test_implementer_agent.py`) continuam passando, ajustados só no que a spec muda.
-- **Revisor sem diff no prompt.** O prompt de despacho do revisor por task passa só caminhos (task, relatório, pacote de revisão) mais as restrições que ligam a task; nenhum diff nem saída de teste vai embutido. Verificável por teste que lê o texto da skill e do agent.
-- **Pacote de revisão determinístico.** Um comando do CLI grava, num arquivo, a lista de commits, o resumo de arquivos alterados e o diff com contexto de um intervalo `BASE..HEAD`, e imprime o caminho. Recusa intervalo vazio, `HEAD` que não descende de `BASE` e revisão que não é commit, com código de saída diferente de zero e mensagem; teste de unidade para cada recusa.
-- **Relatório do implementador em arquivo.** O implementador grava o relatório completo num arquivo e responde com no máximo 15 linhas (status, commits, resumo de teste em uma linha, preocupações, caminho do relatório). O orquestrador não lê o arquivo, só o passa ao revisor.
-- **Laço de correção em rodadas.** Rodadas 1 a 3 retomam o mesmo implementador com os achados abertos; rodadas 4 e 5 despacham um implementador novo, num modelo um nível acima, apontando o relatório do que já foi tentado. A re-revisão recebe só o diff da correção e responde, por achado, resolvido ou não resolvido, e aponta quebra nova só dentro desse diff. Teto de 5 rodadas por task, depois do qual o orquestrador escala ao usuário como hoje (a regra de escala existente não muda).
-- **Achados menores não entram no laço.** Ficam anotados (um arquivo por feature, fora do git) e são entregues ao revisor da branch para triagem; os que ele marcar como obrigatórios antes do merge entram na única onda de correção final. O número de despachos de correção após a revisão da branch é no máximo 1 por onda, nunca um por achado.
-- **Nível explícito em todo despacho.** Todo despacho de implementador e de revisor nomeia um nível (`barato`, `intermediário` ou `capaz`); um despacho sem nível é um erro que um teste do texto da skill pega. A regra de escolha está escrita: task mecânica com código completo no plano usa `barato`; task com integração ou julgamento usa `intermediário`, que é também o piso dos revisores; a revisão final da branch usa `intermediário`, como na 0.31.0 (emenda de 2026-12-26, depois da rodada que reprovou; antes era `capaz`); a rodada 4 ou 5 do laço de correção sobe um nível acima do implementador anterior. No Claude Code o nível se resolve para um modelo concreto numa tabela única, versionada no repositório; nos outros alvos ele é só texto.
-- **Varredura de conflitos antes da primeira task.** Antes de despachar a primeira task, o `implement` produz uma tabela com uma linha por par de tasks que compartilham arquivo ou interface (a task que produz, a que consome e o que se achou) e uma por task (o texto dela concorda consigo mesmo: testes pedidos contra código pedido, arquivos criados contra arquivos depois tocados). O CLI calcula a parte mecânica (pares que compartilham arquivo em `Files`) e **bloqueia** (`aiadev preflight implement` sai com código diferente de zero) só quando o par tem o mesmo arquivo em `modify` e nenhuma das duas depende da outra, direta ou indiretamente; os demais achados saem como aviso e o orquestrador decide. O bloqueio some quando a dependência é declarada. Teste com `tasks.md` de fixture que tem um par bloqueante, um par que só avisa (mesmo arquivo só em `test`) e um par limpo.
-- **Lotes de tasks pequenas e do mesmo formato.** A skill `tasks` marca no `tasks.md` as tasks que formam um lote (um campo no template, lido pelo `aiadev`); o preflight recusa lote de uma task só, task em dois lotes e lote que mistura task com teste de comportamento novo. Duas ou mais tasks marcadas no mesmo lote vão num único despacho, com um único revisor, que confere o diff arquivo por arquivo contra a lista do lote (arquivo da lista sem alteração no diff é achado de "faltando"). Cada task do lote continua tendo seu `aiadev tasks done` e seu commit com o id. Lote não se mistura com task que tem teste próprio de comportamento novo.
-- **Privacidade e escopo de arquivos (Art. VI).** Pacote de revisão, relatórios e lista de achados menores ficam num diretório ignorado pelo git (`.aiadev/` já está no `.gitignore`), nunca no PR, e são apagados quando a revisão final da branch termina limpa. O CLI não faz rede e não grava nada fora do repositório.
-- **Alvos que não resolvem nível.** Nos alvos em que o agent perde o campo `model` (Antigravity) ou o mapeia por conta própria, o `implement` ainda funciona: o nível vira recomendação textual no despacho, o agent instalado não muda, e `docs/platform-compat.md` registra o que mudou.
+- **[retirado] Revisor sem diff no prompt.** O prompt de despacho do revisor por task passa só caminhos (task, relatório, pacote de revisão) mais as restrições que ligam a task; nenhum diff nem saída de teste vai embutido. Verificável por teste que lê o texto da skill e do agent.
+- **[retirado] Pacote de revisão determinístico.** Um comando do CLI grava, num arquivo, a lista de commits, o resumo de arquivos alterados e o diff com contexto de um intervalo `BASE..HEAD`, e imprime o caminho. Recusa intervalo vazio, `HEAD` que não descende de `BASE` e revisão que não é commit, com código de saída diferente de zero e mensagem; teste de unidade para cada recusa.
+- **[retirado] Relatório do implementador em arquivo.** O implementador grava o relatório completo num arquivo e responde com no máximo 15 linhas (status, commits, resumo de teste em uma linha, preocupações, caminho do relatório). O orquestrador não lê o arquivo, só o passa ao revisor.
+- **[retirado] Laço de correção em rodadas.** Rodadas 1 a 3 retomam o mesmo implementador com os achados abertos; rodadas 4 e 5 despacham um implementador novo, num modelo um nível acima, apontando o relatório do que já foi tentado. A re-revisão recebe só o diff da correção e responde, por achado, resolvido ou não resolvido, e aponta quebra nova só dentro desse diff. Teto de 5 rodadas por task, depois do qual o orquestrador escala ao usuário como hoje (a regra de escala existente não muda).
+- **[retirado] Achados menores não entram no laço.** Ficam anotados (um arquivo por feature, fora do git) e são entregues ao revisor da branch para triagem; os que ele marcar como obrigatórios antes do merge entram na única onda de correção final. O número de despachos de correção após a revisão da branch é no máximo 1 por onda, nunca um por achado.
+- **[retirado] Nível explícito em todo despacho.** Todo despacho de implementador e de revisor nomeia um nível (`barato`, `intermediário` ou `capaz`); um despacho sem nível é um erro que um teste do texto da skill pega. A regra de escolha está escrita: task mecânica com código completo no plano usa `barato`; task com integração ou julgamento usa `intermediário`, que é também o piso dos revisores; a revisão final da branch usa `intermediário`, como na 0.31.0 (emenda de 2026-12-26, depois da rodada que reprovou; antes era `capaz`); a rodada 4 ou 5 do laço de correção sobe um nível acima do implementador anterior. No Claude Code o nível se resolve para um modelo concreto numa tabela única, versionada no repositório; nos outros alvos ele é só texto.
+- **Checagem de conflitos antes da primeira task.** `aiadev preflight implement` compara os arquivos em `Files` das tasks e **bloqueia** (código de saída diferente de zero) só quando duas têm o mesmo arquivo em `modify` e nenhuma depende da outra, direta ou indiretamente; os demais achados saem como aviso. O bloqueio some quando a dependência é declarada. Teste com `tasks.md` de fixture que tem um par bloqueante, um par que só avisa (mesmo arquivo só em `test`) e um par limpo. (Emenda de 2026-12-27: sem tabela e sem etapa nova para o orquestrador.)
+- **[retirado] Lotes de tasks pequenas e do mesmo formato.** A skill `tasks` marca no `tasks.md` as tasks que formam um lote (um campo no template, lido pelo `aiadev`); o preflight recusa lote de uma task só, task em dois lotes e lote que mistura task com teste de comportamento novo. Duas ou mais tasks marcadas no mesmo lote vão num único despacho, com um único revisor, que confere o diff arquivo por arquivo contra a lista do lote (arquivo da lista sem alteração no diff é achado de "faltando"). Cada task do lote continua tendo seu `aiadev tasks done` e seu commit com o id. Lote não se mistura com task que tem teste próprio de comportamento novo.
+- **[retirado] Privacidade e escopo de arquivos (Art. VI).** Pacote de revisão, relatórios e lista de achados menores ficam num diretório ignorado pelo git (`.aiadev/` já está no `.gitignore`), nunca no PR, e são apagados quando a revisão final da branch termina limpa. O CLI não faz rede e não grava nada fora do repositório.
+- **[retirado] Alvos que não resolvem nível.** Nos alvos em que o agent perde o campo `model` (Antigravity) ou o mapeia por conta própria, o `implement` ainda funciona: o nível vira recomendação textual no despacho, o agent instalado não muda, e `docs/platform-compat.md` registra o que mudou.
+- **Fluxo da 0.31.0 de volta.** Os textos de `implement`, `requesting-code-review`, `tasks`, dos agents e do template de tasks são iguais aos da 0.31.0 (`ef90ea0`), salvo a frase que proíbe o trailer no `implement/SKILL.md`; nenhum texto, comando ou teste do produto cita o que saiu.
 
 <!-- section: Non-goals -->
 ## Non-goals
@@ -72,7 +84,7 @@ Quem sente: o mantenedor e qualquer pessoa que roda `implement` em feature com m
 <!-- section: User stories -->
 ## User stories
 
-### Story 1 — Revisor e relatório por arquivo (P1)
+### Story 1 — [retirado] Revisor e relatório por arquivo (P1)
 
 As a mantenedor que roda `implement`, I want que o diff, a saída de teste e o relatório do implementador viajem por arquivo e não pelo prompt, so that o contexto do orquestrador não acumule o que ele só repassa.
 
@@ -83,7 +95,7 @@ As a mantenedor que roda `implement`, I want que o diff, a saída de teste e o r
 3. Given um implementador que terminou a task, When responde ao orquestrador, Then a resposta tem no máximo 15 linhas e aponta o arquivo do relatório, que traz o que foi feito, os testes rodados com saída e os arquivos alterados.
 4. Given o despacho do revisor por task, When leio o texto do prompt na skill, Then ele contém os caminhos da task, do relatório e do pacote de revisão e não contém diff nem saída de teste embutidos.
 
-### Story 2 — Laço de correção em rodadas (P1)
+### Story 2 — [retirado] Laço de correção em rodadas (P1)
 
 As a mantenedor, I want que a correção de um achado tenha rodadas definidas (quem corrige, o que a re-revisão olha, o que fica para depois), so that um achado não volte a custar uma task inteira de revisão e achado menor não trave a task.
 
@@ -95,7 +107,7 @@ As a mantenedor, I want que a correção de um achado tenha rodadas definidas (q
 4. Given um achado classificado como menor, When o revisor o reporta, Then ele é anotado na lista de menores e não abre rodada, e o revisor da branch recebe essa lista para dizer quais precisam ser corrigidos antes do merge.
 5. Given a revisão da branch com achados obrigatórios, When o orquestrador corrige, Then despacha um único implementador com a lista inteira e roda uma re-revisão só do diff dessa onda, sem uma segunda onda.
 
-### Story 3 — Nível de modelo explícito por papel e por task (P1)
+### Story 3 — [retirado] Nível de modelo explícito por papel e por task (P1)
 
 As a mantenedor, I want que cada despacho diga qual nível de modelo usar, so that uma task mecânica não rode no modelo da revisão final e uma revisão difícil não rode no mais barato.
 
@@ -114,13 +126,13 @@ As a mantenedor, I want ver, antes de despachar a primeira task, onde duas tasks
 
 **Acceptance scenarios** (≥ 3 per story):
 
-1. Given um `tasks.md` em que T002 e T004 têm o mesmo arquivo em `modify` e T004 não depende de T002 (nem de nada que dependa dela), When rodo `aiadev preflight implement`, Then a tabela traz uma linha para o par T002/T004 com o arquivo em comum e a ausência de dependência, e o comando sai com código diferente de zero.
-2. Given um `tasks.md` sem pares que compartilhem arquivo ou interface, When rodo a varredura, Then a tabela traz uma linha por task, o orquestrador segue sem comentário e nenhum despacho é bloqueado.
-3. Given um conflito que bloqueia, When a varredura termina, Then o orquestrador o resolve antes de despachar a T001 (declarando a dependência ou ajustando a task, nos artefatos e não só na conversa) ou, se for decisão de escopo, pergunta ao usuário; a resolução fica no `tasks.md` e, declarada a dependência, o preflight deixa de bloquear.
-4. Given um `tasks.md` com linha de `Files` ilegível, When rodo a varredura, Then ela aponta a task e a linha em vez de ignorar a task.
-5. Given duas tasks que têm o mesmo arquivo só em `test` (ou uma em `create` e outra em `test`), When rodo a varredura, Then a tabela traz o par como aviso, o comando sai com código zero e o orquestrador segue depois de registrar o que decidiu.
+1. Given um `tasks.md` em que T002 e T004 têm o mesmo arquivo em `modify` e T004 não depende de T002 (nem de nada que dependa dela), When rodo `aiadev preflight implement`, Then a saída nomeia o par T002/T004, o arquivo em comum e a ausência de dependência, e o comando sai com código diferente de zero.
+2. Given um `tasks.md` sem pares que compartilhem arquivo, When rodo o preflight, Then ele não traz achado de conflito e nenhum despacho é bloqueado.
+3. Given um conflito que bloqueia, When a dependência é declarada no `tasks.md`, Then o preflight deixa de bloquear; enquanto não for, o `implement` não começa (salvo `AIADEV_PREFLIGHT=warn`).
+4. Given um `tasks.md` com linha de `Files` ilegível, When rodo o preflight, Then ele aponta a task e a linha em vez de ignorar a task.
+5. Given duas tasks que têm o mesmo arquivo só em `test` (ou uma em `create` e outra em `test`), When rodo o preflight, Then o par sai como aviso e o comando sai com código zero.
 
-### Story 5 — Lote de tasks pequenas do mesmo formato (P2)
+### Story 5 — [retirado] Lote de tasks pequenas do mesmo formato (P2)
 
 As a mantenedor, I want que a skill `tasks` marque e o `implement` despache numa só vez várias tasks que são a mesma edição pequena em arquivos diferentes, so that eu não pague um implementador e um revisor por cada uma.
 
@@ -132,10 +144,22 @@ As a mantenedor, I want que a skill `tasks` marque e o `implement` despache numa
 4. Given uma task com teste de comportamento novo no meio de tasks do mesmo formato, When a skill `tasks` marca os lotes, Then essa task fica de fora e, se um `tasks.md` a marcar dentro de um lote, o preflight recusa e aponta a task.
 5. Given um `tasks.md` sem nenhuma marca de lote, When o `implement` roda, Then cada task tem seu despacho e sua revisão, como hoje.
 
+### Story 6 — Voltar ao fluxo da 0.31.0 sem perder o que fica (P1)
+
+As a mantenedor, I want retirar o que não mostrou ganho e manter o que se sustenta sozinho, so that a próxima versão não custe mais nem reprove mais do que a 0.31.0.
+
+**Acceptance scenarios** (≥ 3 per story):
+
+1. Given os textos de `implement`, `requesting-code-review`, `tasks`, dos agents e do template, When comparo com `ef90ea0`, Then a única diferença é a frase do trailer em `skills/implement/SKILL.md`.
+2. Given um projeto cujas regras não pedem trailer de coautoria, When o `implement` faz commits, Then a skill diz para não acrescentar `Co-Authored-By`; se as regras do projeto pedem, ele entra.
+3. Given a CLI instalada, When listo os comandos, Then `aiadev review-package` e `aiadev tasks scan` não existem, e `aiadev tasks done` e `aiadev preflight implement` continuam.
+4. Given um `tasks.md` antigo com o campo `Batch`, When rodo o preflight, Then o campo é ignorado e nada falha por causa dele.
+5. Given os registros das duas rodadas, When rodo `scripts/benchmark_pairs.py` com os transcripts locais, Then os dois vereditos continuam FAIL, com os números do documento.
+
 <!-- section: Clarifications -->
 ## Clarifications
 
-Resolvidas pelo mantenedor em 2026-12-18 (aceitou as recomendações); nenhuma pendente.
+Resolvidas pelo mantenedor em 2026-12-18 (aceitou as recomendações); nenhuma pendente. As respostas cl-1 e cl-2 tratam do que saiu na emenda de 2026-12-27; a cl-3 continua valendo.
 
 - **cl-1 (modelo portátil):** o despacho nomeia um **nível abstrato** (`barato`, `intermediário`, `capaz`), não um modelo. Só o Claude Code resolve o nível para um modelo concreto, nesta spec. Nos demais alvos o nível vira recomendação textual no despacho e o agent instalado não muda. Mapear níveis para modelos de outros alvos fica para quando esse alvo for conferido no agente real.
 - **cl-2 (quem decide o lote):** a skill `tasks` marca a task como lote no `tasks.md`, uma vez, com o plano em mãos. O `implement` só executa o que está marcado, e o preflight verifica a marcação. Muda `templates/tasks-template.md` e a skill `tasks`.

@@ -501,6 +501,82 @@
   - [x] Commit: `docs(benchmark): T028 Segunda rodada paga do benchmark`.
 - **Notes:** Só com autorização explícita do mantenedor (`--max-budget-usd 8` por sessão).
 
+### T029 — Textos do `implement` de volta ao fluxo da 0.31.0
+
+- **Status:** pending
+- **Depends on:** T008, T028
+- **Files:**
+  - modify: `skills/implement/SKILL.md`
+  - modify: `skills/implement/references/task-context.md`
+  - modify: `skills/requesting-code-review/SKILL.md`
+  - modify: `skills/requesting-code-review/references/review-gate.md`
+  - modify: `skills/tasks/SKILL.md`
+  - modify: `agents/implementer.md`
+  - modify: `agents/code-reviewer.md`
+  - modify: `templates/tasks-template.md`
+  - modify: `docs/pipeline-path.yaml`
+  - modify: `docs/platform-compat.md`
+  - modify: `docs/metrics.md`
+  - modify: `docs/instruction-budget.json`
+  - test: `tests/test_implement_dispatch_text.py`
+  - test: `tests/test_implement_flow_0040.py`
+- **Spec scenarios:** Story 6 scenario 1, scenario 2; Success criterion #14
+- **Acceptance:**
+  - [ ] Teste novo observado falhando antes da retirada.
+  - [ ] `git diff ef90ea0` dos textos mostra só a frase do trailer.
+  - [ ] `instruction_budget.py --check` e `validate_skills.py` passam.
+  - [ ] Commit: `revert(implement): T029 Textos do `implement` de volta ao fluxo da 0.31.0`.
+- **Notes:** Apaga `fix-loop.md`, `batching.md` e `model-tiers.md`. Texto restaurado por `git checkout ef90ea0`; os testes de prosa do que saiu saem junto.
+
+### T030 — Retirar `review-package`, `tasks scan` e `Batch`
+
+- **Status:** pending
+- **Depends on:** T029
+- **Files:**
+  - modify: `src/aiadev/cli.py`
+  - modify: `src/aiadev/commands/tasks.py`
+  - modify: `src/aiadev/preflight.py`
+  - modify: `src/aiadev/tasks_graph.py`
+  - test: `tests/test_tasks_graph.py`
+  - test: `tests/test_preflight_conflicts.py`
+  - test: `tests/test_benchmark_ledger_0040.py`
+  - test: `tests/test_implement_flow_0040.py`
+- **Spec scenarios:** Story 4 scenario 1, scenario 2, scenario 3, scenario 4, scenario 5; Story 6 scenario 3, scenario 4
+- **Acceptance:**
+  - [ ] Teste novo observado falhando antes da retirada.
+  - [ ] Preflight de conflitos continua com os mesmos bloqueios e avisos.
+  - [ ] Commit: `refactor(cli): T030 Retirar `review-package`, `tasks scan` e `Batch``.
+- **Notes:** Apaga `src/aiadev/review_package.py`, `src/aiadev/commands/review_package.py` e `tests/test_review_package.py`. A semente `ledger-0040` não muda.
+
+### T031 — Documentação, CHANGELOG, CREDITS e eval retirado
+
+- **Status:** pending
+- **Depends on:** T030
+- **Files:**
+  - modify: `CHANGELOG.md`
+  - modify: `CREDITS.md`
+  - modify: `docs/benchmark-0030.md`
+  - modify: `evals/coverage.yaml`
+  - modify: `evals/record.json`
+  - test: `tests/test_implement_flow_0040.py`
+- **Spec scenarios:** Story 6 scenario 1, scenario 5; Success criterion #14
+- **Acceptance:**
+  - [ ] CHANGELOG diz só o que a versão entrega e que as duas rodadas reprovaram.
+  - [ ] Commit: `docs(changelog): T031 Documentação, CHANGELOG, CREDITS e eval retirado`.
+- **Notes:** Apaga `evals/review-reads-package-file/` e o teste dele; tira a entrada dele do registro. O `--scaffold` fica.
+
+### T032 — Regravar os evals depois da retirada
+
+- **Status:** blocked
+- **Depends on:** T031
+- **Files:**
+  - modify: `evals/record.json`
+- **Spec scenarios:** Success criterion #3
+- **Acceptance:**
+  - [ ] `evals_check.py --check` passa.
+  - [ ] Commit: `test(evals): T032 Regravar os evals depois da retirada`.
+- **Notes:** Pago (cerca de US$ 4); só com autorização explícita do mantenedor.
+
 ## Parallelization hints
 
 - Parallel group A: T012 e T019 (arquivos disjuntos de T001–T011); o resto é serial porque várias tasks tocam `skills/implement/SKILL.md`, `agents/code-reviewer.md` e `src/aiadev/preflight.py`.
