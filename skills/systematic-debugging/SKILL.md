@@ -36,6 +36,8 @@ git diff HEAD~1 -- <suspect-file>
 
 If `references/stack.md` exists beside this file, read it for stack-specific guidance.
 
+Only for an invalid value far from its origin, a flaky test with a fixed wait, or a test leaving files or state behind: read `references/hard-cases.md`.
+
 ### Phase 2: Pattern Analysis
 
 1. **Find working examples** — similar code in the same codebase that works

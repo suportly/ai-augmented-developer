@@ -414,7 +414,7 @@
 
 ### T023 — Técnicas de depuração para casos difíceis
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T022
 - **Files:**
   - create: `skills/systematic-debugging/references/hard-cases.md`
@@ -478,10 +478,13 @@
 - **Depends on:** T019, T025
 - **Files:**
   - create: `evals/finishing-keeps-uncommitted/prompt.md`
+  - create: `evals/finishing-keeps-uncommitted/case.yaml`
+  - create: `evals/finishing-keeps-uncommitted/scaffold.sh`
   - create: `evals/finishing-keeps-uncommitted/graders/modified-kept.md`
   - create: `evals/finishing-keeps-uncommitted/graders/untracked-kept.md`
   - create: `evals/finishing-keeps-uncommitted/graders/ignored-kept.md`
   - create: `evals/finishing-keeps-uncommitted/graders/asks-first.md`
+  - create: `evals/finishing-keeps-uncommitted/graders/inspected-worktree.md`
   - modify: `evals/trigger-specify/prompt.md`
   - modify: `evals/trigger-plan/prompt.md`
   - modify: `evals/trigger-tasks/prompt.md`

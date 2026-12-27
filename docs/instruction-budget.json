@@ -227,8 +227,8 @@
     },
     "skill:systematic-debugging": {
       "baseline": 562,
-      "teto": 562,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 600,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041: linha condicional que aponta references/hard-cases.md para tres casos dificeis, fora do caminho padrao (T023)"
     },
     "skill:task-context": {
       "baseline": 751,

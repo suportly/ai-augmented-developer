@@ -501,3 +501,84 @@ def test_story5_s4_each_uncovered_input_is_tested_or_clarified() -> None:
         "- Each `Uncovered inputs` entry becomes a test in a task, "
         "or goes back to `clarify` if it needs a scope decision."
     ) in rules
+
+
+# Story 6: hard debugging cases, read only when one of them applies.
+DEBUGGING = ROOT / "skills/systematic-debugging/SKILL.md"
+HARD_CASES = ROOT / "skills/systematic-debugging/references/hard-cases.md"
+
+
+def _hard_case_line() -> str:
+    lines = DEBUGGING.read_text(encoding="utf-8").splitlines()
+    return next((line for line in lines if "references/hard-cases.md" in line), "")
+
+
+def test_story6_s1_invalid_value_is_traced_back_and_fixed_at_the_origin() -> None:
+    assert "invalid value far from its origin" in _hard_case_line()
+    ref = _section(HARD_CASES, "## Invalid value far from its origin")
+    assert re.search(r"Walk the call chain back[^.]*to whoever produced it", ref)
+    assert re.search(r"log the value and the caller at each boundary", ref)
+    assert re.search(r"Keep walking back while the value is still wrong", ref)
+    assert re.search(
+        r"while an input of step is already wrong: step = whoever produced that input origin = step ```", ref
+    )
+    assert re.search(r"origin is the step whose inputs are correct and whose output is wrong", ref)
+    assert re.search(r"farthest wrong one from the failure", ref)
+    assert "first boundary where the value is already wrong" not in ref
+    assert re.search(r"Redact secrets and personal data", ref)
+    assert re.search(r"remove the instrumentation before committing", ref)
+    assert re.search(r"Fix at the origin", ref)
+    assert re.search(r"check at the boundary only as an extra", ref)
+
+
+def test_story6_s2_fixed_wait_becomes_a_condition_wait_with_limit_and_message() -> None:
+    assert "flaky test with a fixed wait" in _hard_case_line()
+    ref = _section(HARD_CASES, "## Flaky test with a fixed wait")
+    assert re.search(r"poll the condition with a time limit", ref)
+    assert re.search(r"After the fix, run the same loop again", ref)
+    assert re.search(r"run the test in a loop until it fails", ref)
+    assert re.search(r"cap it by number of runs or time", ref)
+    assert re.search(r"[Nn]ot reproduced within the cap: say so and don't claim a fix", ref)
+    assert re.search(r"error says what was awaited and the last state seen", ref)
+    assert re.search(r"fixed wait is legitimate[^.]*testing time itself[^.]*comment", ref)
+
+
+def test_story6_s3_leftover_state_is_isolated_by_halving_in_any_runner() -> None:
+    assert "test leaving files or state behind" in _hard_case_line()
+    ref = _section(HARD_CASES, "## Test that leaves files or state behind")
+    assert re.search(r"any runner that accepts a list of tests", ref)
+    assert re.search(r"name the specific leftover \(file, record, setting\)", ref)
+    assert re.search(r"confirm the full run reproduces it", ref)
+    assert re.search(r"check each half for that item only", ref)
+    assert "state changed" not in ref
+    assert re.search(r"while suspects has more than one test", ref)
+    assert re.search(r"neither half reproduces it[^.]*combination[^.]*keep the order[^.]*ends", ref)
+    assert re.search(r"Fix by cleaning up in that test", ref)
+    assert re.search(r"a new one for each run", ref)
+    assert re.search(r"removing each remaining test, one at a time", ref)
+
+
+def test_story6_s3_every_run_starts_with_the_leftover_absent() -> None:
+    ref = _section(HARD_CASES, "## Test that leaves files or state behind")
+    check = r"confirm the leftover is absent, else stop "
+    assert re.search(
+        check + r"run the first half in a fresh copy leftover there: suspects = first half; continue "
+        + check + r"run the second half in a fresh copy leftover there: suspects = second half; continue "
+        r"stop: combination",
+        ref,
+    )
+    assert re.search(r"outside the copy[^.]*disposable database or config[^.]*never the person's real one", ref)
+
+
+def test_story6_s3_reset_never_touches_the_working_tree() -> None:
+    ref = _section(HARD_CASES, "## Test that leaves files or state behind")
+    assert re.search(r"Work in a copy and reset by making a fresh one", ref)
+    assert re.search(r"[Nn]ever `git checkout`, `git clean` or `git restore` on the user's working tree", ref)
+    assert re.search(r"[Nn]ever delete files you don't recognise", ref)
+
+
+def test_story6_s4_other_bugs_do_not_load_the_reference() -> None:
+    assert _hard_case_line().startswith("Only for ")
+    assert DEBUGGING.read_text(encoding="utf-8").count("hard-cases.md") == 1
+    assert math.ceil(len(DEBUGGING.read_text(encoding="utf-8")) / 4) <= 602
+    assert "hard-cases" not in (ROOT / "docs/pipeline-path.yaml").read_text(encoding="utf-8")

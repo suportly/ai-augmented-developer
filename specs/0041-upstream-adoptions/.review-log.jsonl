@@ -33,3 +33,7 @@
 {"timestamp": "2026-12-27T06:50:20Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T025"}
 {"timestamp": "2026-12-27T06:51:34Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T022"}
 {"timestamp": "2026-12-27T06:52:14Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T022"}
+{"timestamp": "2026-12-27T06:54:23Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T023"}
+{"timestamp": "2026-12-27T06:55:16Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T026"}
+{"timestamp": "2026-12-27T06:55:21Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T023"}
+{"timestamp": "2026-12-27T06:56:21Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T023"}
