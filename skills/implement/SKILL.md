@@ -24,15 +24,13 @@ metadata:
 
 # Implement
 
-Turn an approved `plan.md` + `tasks.md` into code: one fresh subagent and one reviewer per task. Specs and plans come from the upstream skills.
-
 ## When to use
 
-Needs a clean `spec.md`, a `plan.md` with a ticked Constitution Check and a `tasks.md` with a ready task; else invoke the upstream skill. Pre-flight non-zero exit aborts unless `AIADEV_PREFLIGHT=warn`.
+Needs a clean `spec.md`, a ticked Constitution Check and a ready task; else, or if pre-flight fails (non-zero exit aborts unless `AIADEV_PREFLIGHT=warn`), invoke the upstream skill.
 
 ## The loop
 
-For each task in declared order: read row → skip-if-done → dispatch implementer → single reviewer → `aiadev tasks done`.
+For each task in declared order: read row → skip-if-done → dispatch implementer → `tasks check` → single reviewer → `aiadev tasks done`.
 
 The **orchestrator** (you), not the implementer, owns every step that reads or mutates `tasks.md`; the subagent's file list never includes it. No parallel implementers on tasks touching the same files.
 
@@ -42,8 +40,9 @@ The **orchestrator** (you), not the implementer, owns every step that reads or m
 3. **Task context.** When `task_context: true` in `preset.yaml` or `--task-context`, read `references/task-context.md` and follow it; otherwise skip this step.
 4. **Dispatch the `implementer` agent** with the prompt below, `description` `implement: <TID> <title>` (reviewer: `review: <TID> <title>`). Hand-craft the context, no history.
 5. **Act on the return status** (below).
-6. **Prose tier: no reviewer.** If every file of the task is prose markdown under `docs/` or root docs (README, CHANGELOG, CONTRIBUTING), run `npx markdownlint-cli2 <files>` (plus `python3 scripts/validate_skills.py` if it exists), record the result in the commit message and do not dispatch a reviewer. Not prose: `docs/instruction-budget.json`, `docs/pipeline-path.yaml`, anything under `skills/`, `agents/`, `rules/`, `templates/`, `commands/`, `src/`, `tests/`.
-   Otherwise dispatch the single reviewer only after `DONE` (prompt below).
+6. **Scope check.** After `DONE` or `DONE_WITH_CONCERNS`, run `aiadev tasks check <TID> --feature <slug> FILES...` (same FILES as `tasks done`). Exit 0 warnings go in the reviewer prompt. Exit 3: declare the `Depends on` line it prints and rerun; no review or close before exit 0. Exit 1: fix the input and rerun. Rerun if a fix changes FILES.
+   **Prose tier: no reviewer.** If every file of the task is prose markdown under `docs/` or root docs (README, CHANGELOG, CONTRIBUTING), run `npx markdownlint-cli2 <files>` (plus `python3 scripts/validate_skills.py` if it exists), record the result in the commit message and do not dispatch a reviewer; the check runs before `tasks done`. Not prose: `docs/instruction-budget.json`, `docs/pipeline-path.yaml`, anything under `skills/`, `agents/`, `rules/`, `templates/`, `commands/`, `src/`, `tests/`.
+   Otherwise dispatch the single reviewer (prompt below).
 7. **Close the task, atomically**, one commit with code, tests and the status flip:
    `aiadev tasks done <TID> --feature <slug> --commit "<TID> <subject>" FILES...`
    It flips `pending` → `done`, stages FILES plus `tasks.md`, commits, and on failure (hook rejection, signing error) rolls the marker back and unstages; refuses if already staged. Never `--no-verify`. No `Co-Authored-By` trailer in any commit unless project rules ask.
@@ -67,7 +66,7 @@ Files to create or modify:
 <exact file list, no wildcards>
 ```
 
-The agent carries the test-first flow and the status list; the prompt carries only what changes per task.
+The prompt carries only what changes per task.
 
 ## Status handling
 
@@ -84,7 +83,7 @@ Dispatch `code-reviewer`:
 You are the single reviewer for one task. Two passes, in order.
 
 Inputs, embedded (excerpts only, no whole files): acceptance scenarios,
-the diff, the test output, preset `CLAUDE.md` rules.
+the diff, the test output, scope warnings, preset `CLAUDE.md` rules.
 
 The agent carries both checklists: pass 1 conformance, pass 2 quality.
 If pass 1 has findings: STOP. Return CHANGES_REQUESTED with only those
@@ -93,7 +92,7 @@ findings and skip quality.
 First line: APPROVED or CHANGES_REQUESTED, then file:line fixes.
 ```
 
-Correction loop: after 5 fix → re-review iterations on one task, stop and escalate to the user. One task per commit, message carries the task id.
+Correction loop: after 5 fix → re-review iterations on one task, stop and escalate to the user.
 
 ## Reviewer re-dispatch gate
 

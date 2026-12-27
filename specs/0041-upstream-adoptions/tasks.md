@@ -273,7 +273,7 @@
 
 ### T016 — implement confere o escopo antes da revisão
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T014, T015
 - **Files:**
   - modify: `skills/implement/SKILL.md`
