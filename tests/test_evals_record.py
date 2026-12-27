@@ -244,6 +244,7 @@ def test_command_line_contains_the_adr14_flags(rec, tree, tmp_path, capsys):
     assert argv[argv.index("--threshold") + 1] == "0"
     # privacy: without it the report (prompts, verdicts) is published to claude.ai
     assert "--no-publish" in argv
+    assert "--scaffold" in argv  # cases start in an empty directory without it
     assert Path(call["cwd"]).resolve() == tree.resolve()
     # the cap is announced before anything runs
     out = capsys.readouterr().out
@@ -636,7 +637,7 @@ def test_fixture_sample_parses_with_the_scripts_parser(rec):
     data = json.loads(SAMPLE.read_text(encoding="utf-8"))
     parsed = rec.parse_agent_output(data)
     assert parsed.partial is False
-    real_cases = {p.name for p in (ROOT / "evals").iterdir() if p.is_dir()}
+    real_cases = set(rec.evals_check.list_case_dirs(ROOT))  # skips evals/results/
     assert set(parsed.cases) == real_cases
     for runs in parsed.cases.values():
         assert len(runs) >= 5

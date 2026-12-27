@@ -151,7 +151,9 @@ def test_real_features_have_no_coverage_issue(feature: Path) -> None:
     coverage = [
         i.message
         for i in issues
-        if "scenario" in i.message or "cites" in i.message or "coverage" in i.message
+        if ("scenario" in i.message or "cites" in i.message or "coverage" in i.message)
+        and "Depends on" not in i.message  # file-conflict messages (T014) name paths
+        and "unreadable Files" not in i.message
     ]
     assert coverage == []
 

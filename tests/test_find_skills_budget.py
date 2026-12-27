@@ -54,8 +54,8 @@ def test_find_skills_entry_is_manual_with_baseline_equal_to_teto(measured):
 
 
 def test_pipeline_path_total_only_grew_by_the_0033_template_line(measured):
-    # 0032 left the path at 12624; spec 0033 adds the 16-token `**UI:**` line to the spec template.
-    assert 0 <= measured["path:total"] - PATH_TOTAL_BEFORE_0032 <= 16
+    # 0032 left the path at 12624; spec 0033 adds the 16-token `**UI:**` line to the spec template and 0040 17 tokens of commit-trailer rule.
+    assert 0 <= measured["path:total"] - PATH_TOTAL_BEFORE_0032 <= 16 + 17
 
 
 def test_every_teto_above_baseline_has_a_reason():

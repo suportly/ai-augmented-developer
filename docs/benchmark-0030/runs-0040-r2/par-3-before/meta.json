@@ -1,0 +1,59 @@
+{
+  "arm": "before",
+  "pair": 3,
+  "session_id": "f1f7c78b-81fe-4eab-9220-79bb96805591",
+  "rc": 0,
+  "seconds": 634.4,
+  "total_cost_usd": 2.6539900999999992,
+  "num_turns": 6,
+  "is_error": false,
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "stop_reason": "end_turn",
+  "subagent_stats": {
+    "spawned": 20,
+    "requested": {
+      "background": 0,
+      "foreground": 20,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 20,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "implementer": 10,
+      "code-reviewer": 10
+    }
+  },
+  "review_log": true,
+  "commits": [
+    "295b612 chore: record the review log of 0001-ledger",
+    "ad87d8c fix(store): name the ledger when temp file cleanup fails",
+    "952bf33 docs(plan): list the atomic save in the structure changes",
+    "bd7df53 fix(cli): do not save when categorise changes nothing",
+    "b7351bc fix(rules): refuse deeply nested JSON as a rules error",
+    "1c6dd02 fix(store): keep the ledger's mode and name during a save",
+    "688306b feat(cli): T007 Commands import, categorise and report",
+    "1a03210 feat(report): T006 Monthly report",
+    "2d76364 feat(exporters): T005 Category in the Markdown export",
+    "2d4eea3 feat(exporters): T004 Category in the JSON export",
+    "3a7fae4 feat(exporters): T003 Category in the CSV export",
+    "b4eb61d feat(rules): T002 Categorisation rules",
+    "47a1b8d feat(importer): T001 Statement import"
+  ],
+  "branch": "feature/ledger",
+  "status_dirty": false,
+  "transcript_file": "f1f7c78b-81fe-4eab-9220-79bb96805591.jsonl"
+}

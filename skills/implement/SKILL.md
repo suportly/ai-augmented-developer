@@ -46,7 +46,7 @@ The **orchestrator** (you), not the implementer, owns every step that reads or m
    Otherwise dispatch the single reviewer only after `DONE` (prompt below).
 7. **Close the task, atomically**, one commit with code, tests and the status flip:
    `aiadev tasks done <TID> --feature <slug> --commit "<TID> <subject>" FILES...`
-   It flips `pending` → `done`, stages FILES plus `tasks.md`, commits, and on failure (hook rejection, signing error) rolls the marker back and unstages; refuses if already staged. Never `--no-verify`.
+   It flips `pending` → `done`, stages FILES plus `tasks.md`, commits, and on failure (hook rejection, signing error) rolls the marker back and unstages; refuses if already staged. Never `--no-verify`. No `Co-Authored-By` trailer in any commit unless project rules ask.
    Fallback: `aiadev.tasks_status.mark_done`, `git add` files and `tasks.md` together, commit; on commit failure `git restore --staged tasks.md && git checkout -- tasks.md`.
 8. Not green: fix and re-dispatch; the row stays `pending` until step 7 lands a green commit.
 

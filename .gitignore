@@ -40,3 +40,6 @@ orca-plugin/.orca/
 
 # Eval run output (claude plugin eval writes here); the versioned record is evals/record.json
 evals/results/
+
+# Benchmark session transcripts (local evidence; may hold machine paths)
+docs/benchmark-0030/transcripts

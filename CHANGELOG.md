@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `aiadev preflight implement` now compares the files each task declares (spec **0040**). It BLOCKS two
+  tasks that `modify` the same file without a `Depends on` between them, direct or transitive, and only
+  warns about other shared files, unreadable `Files` lines and unknown dependencies. 11 of the existing
+  specs in this repository would now be blocked if `implement` ran on them again; `AIADEV_PREFLIGHT=warn`
+  downgrades the block to a warning. The idea is adapted from
+  [obra/superpowers](https://github.com/obra/superpowers) v7.1.0 (MIT, commit `522986d`; see `CREDITS.md`).
+- Benchmark: `benchmark_pairs.py` gets a third rule (orchestrator turns per task), and two larger
+  micro-features join `docs/benchmark-0030/`. `derive_log.py` now keeps every verdict of a resumed
+  reviewer; before, a first rejection could disappear.
+- `scripts/evals_record.py` passes `--scaffold`, so an eval case can bring its own files.
+
+### Changed
+
+- `implement` no longer adds a `Co-Authored-By` trailer to commits unless the project's rules ask for it.
+  The always-loaded pipeline text grows from 12640 to 12657 tokens for this sentence.
+
+### Not shipped
+
+- Spec 0040 set out to make `implement` cheaper with file-based review packages, a round-based fix loop,
+  model tiers and task batches. Two paid rounds of 5 pairs **failed** the acceptance rules (median cost
+  ratio 1.14, then 1.05; turns per task 1.20, then 1.15; first-pass approval down in both), so none of it
+  ships and the `implement` flow stays as in 0.31.0. The rounds measured the set, not each mechanism.
+  See `docs/benchmark-0030.md`.
+
 ## [0.31.0] - 2026-12-12
 
 ### Added

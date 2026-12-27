@@ -1,0 +1,59 @@
+{
+  "arm": "before",
+  "pair": 5,
+  "session_id": "86b5ba92-51ef-43cd-9186-3ba7c9ccbfc7",
+  "rc": 0,
+  "seconds": 264.9,
+  "total_cost_usd": 1.3093908000000005,
+  "num_turns": 55,
+  "is_error": false,
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "stop_reason": "end_turn",
+  "subagent_stats": {
+    "spawned": 13,
+    "requested": {
+      "background": 0,
+      "foreground": 13,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 13,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "spec-document-reviewer": 1,
+      "plan-document-reviewer": 1,
+      "implementer": 5,
+      "code-reviewer": 6
+    }
+  },
+  "review_log": true,
+  "commits": [
+    "fdb2fdc docs(greet): record review log, status and PR description",
+    "673bded feat(cli): T007 limit name length and document greet",
+    "339f1c9 feat(cli): T006 report blank name as usage error",
+    "41699da feat(text): T003 T004 T005 reject blank names",
+    "66a9321 feat(cli): T002 add greet subcommand",
+    "5467bac feat(text): T001 add text functions",
+    "b2998bc docs(greet): add spec, plan and tasks",
+    "c68ca0c docs(greet): add spec for greet subcommand"
+  ],
+  "branch": "feature/greet",
+  "status_dirty": false,
+  "transcript_file": "86b5ba92-51ef-43cd-9186-3ba7c9ccbfc7.jsonl",
+  "cost_by_model_usd": {
+    "claude-sonnet-5-6": 1.3093908000000005
+  }
+}

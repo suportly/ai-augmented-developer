@@ -1,0 +1,57 @@
+{
+  "arm": "before",
+  "pair": 1,
+  "session_id": "83c7cc71-cd90-420e-a857-eb4218ff3256",
+  "rc": 0,
+  "seconds": 433.0,
+  "total_cost_usd": 2.2427416,
+  "num_turns": 50,
+  "is_error": false,
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "stop_reason": "end_turn",
+  "subagent_stats": {
+    "spawned": 18,
+    "requested": {
+      "background": 0,
+      "foreground": 18,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 18,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "implementer": 9,
+      "code-reviewer": 9
+    }
+  },
+  "review_log": true,
+  "commits": [
+    "866472e chore: record the review log of 0001-ledger",
+    "11116ea fix(store): T007 refuse to replace a read-only ledger",
+    "c194c44 fix(rules): T002 refuse a too deeply nested rules file",
+    "338e055 fix(importer): T001 report unreadable CSV rows as errors",
+    "3572ce3 feat(cli): T007 Commands import, categorise and report",
+    "65d6c5d feat(exporters): T005 Category in the Markdown export",
+    "84108ca feat(exporters): T004 Category in the JSON export",
+    "b2c66be feat(exporters): T003 Category in the CSV export",
+    "f2befe4 feat(report): T006 Monthly report",
+    "6b3c128 feat(rules): T002 Categorisation rules",
+    "5d697a1 feat(importer): T001 Statement import"
+  ],
+  "branch": "feature/ledger",
+  "status_dirty": false,
+  "transcript_file": "83c7cc71-cd90-420e-a857-eb4218ff3256.jsonl"
+}

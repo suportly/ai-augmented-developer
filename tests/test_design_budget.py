@@ -18,6 +18,7 @@ BEFORE = {
 }
 PATH_BEFORE = {"path:total": 12637, "path:templates/spec-template.md": 549}
 TEMPLATE_LINE_COST = 16  # `**UI:**` line in templates/spec-template.md
+TRAILER_LINE_COST = 17  # spec 0040: commit-trailer rule in skills/implement/SKILL.md
 
 
 @pytest.fixture(scope="module")
@@ -54,7 +55,7 @@ def test_path_rises_only_by_the_template_line(measured):
     assert measured["path:templates/spec-template.md"] <= ENTRIES["path:templates/spec-template.md"]["teto"]
     assert ENTRIES["path:templates/spec-template.md"]["teto"] - PATH_BEFORE["path:templates/spec-template.md"] == TEMPLATE_LINE_COST
     assert measured["path:total"] <= ENTRIES["path:total"]["teto"]
-    assert ENTRIES["path:total"]["teto"] - PATH_BEFORE["path:total"] <= TEMPLATE_LINE_COST
+    assert ENTRIES["path:total"]["teto"] - PATH_BEFORE["path:total"] <= TEMPLATE_LINE_COST + TRAILER_LINE_COST
     for key in ("path:total", "path:templates/spec-template.md"):
         entry = ENTRIES[key]
         if entry["teto"] > entry["baseline"]:

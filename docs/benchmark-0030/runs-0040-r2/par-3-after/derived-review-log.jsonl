@@ -1,0 +1,10 @@
+{"timestamp": "2026-12-27T00:33:30.526Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T001", "description": "review: T001 Statement import"}
+{"timestamp": "2026-12-27T00:33:49.168Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": false, "task_id": "T001", "description": "review: T001 Statement import"}
+{"timestamp": "2026-12-27T00:34:46.173Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T002", "description": "review: T002 Categorisation rules"}
+{"timestamp": "2026-12-27T00:35:35.826Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T003", "description": "review: T003-T005 category in exports"}
+{"timestamp": "2026-12-27T00:36:37.492Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T006", "description": "review: T006 Monthly report"}
+{"timestamp": "2026-12-27T00:37:47.528Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T007", "description": "review: T007 Commands import, categorise, report"}
+{"timestamp": "2026-12-27T00:38:43.820Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T007", "description": "review: T007 Commands import, categorise, report"}
+{"timestamp": "2026-12-27T00:39:18.989Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T007", "description": "review: T007 Commands import, categorise, report"}
+{"timestamp": "2026-12-27T00:40:32.794Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "branch-review", "description": "review: branch 0001-ledger"}
+{"timestamp": "2026-12-27T00:41:47.636Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "branch-review", "description": "review: branch 0001-ledger fix wave"}

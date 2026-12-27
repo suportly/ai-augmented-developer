@@ -8,6 +8,8 @@ AI-Augmented Developer stands on the shoulders of several open-source projects a
 
 The original source for the "skill-first, opinionated workflow" structure. Early versions of this repository were a fork; commits `ea7a5d6` ("add multi-platform support") and `d3a3470` ("parity with superpowers structure") acknowledge that lineage. Several skill names, the brainstorming → plan → subagent pipeline idea, and the overall README voice trace back to superpowers.
 
+Feature `0040-implement-cheaper` adapts one mechanism from superpowers v7.1.0 (MIT, commit `522986d`): the conflict scan before the first task, here a check in `aiadev preflight implement`. It is written for the `aiadev` CLI; no upstream script or text was copied. Four other mechanisms (review package in a file, round-based fix loop, model tier per role, batches of small tasks) were adapted, measured in our benchmark, failed its acceptance rules as a set, and were withdrawn before release; the credit for the ideas stays.
+
 ### [juliusbrussee/caveman](https://github.com/JuliusBrussee/caveman)
 
 The terse-output contract for reviewer subagents (feature `0009`) was adapted from caveman's one-line-per-finding output style — originally a Claude Code skill that compresses model output by roughly 22–87 % (MIT license at time of adaptation). We never bundled caveman itself. The contract was removed in spec 0030 (lean pipeline) for lack of evidence; the credit stays for the lineage. The meme/caveman-voice aesthetic and the companion `cavemem` / `cavekit` tools are out of scope for this framework.

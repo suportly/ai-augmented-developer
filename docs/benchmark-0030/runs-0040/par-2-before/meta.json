@@ -1,0 +1,61 @@
+{
+  "arm": "before",
+  "pair": 2,
+  "session_id": "1c30143d-2e3b-4263-9002-5d96e4b6615f",
+  "rc": 0,
+  "seconds": 431.2,
+  "total_cost_usd": 1.2647478300000001,
+  "num_turns": 49,
+  "is_error": false,
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "stop_reason": "end_turn",
+  "subagent_stats": {
+    "spawned": 14,
+    "requested": {
+      "background": 0,
+      "foreground": 14,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 14,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "spec-document-reviewer": 2,
+      "plan-document-reviewer": 1,
+      "implementer": 5,
+      "code-reviewer": 6
+    }
+  },
+  "review_log": true,
+  "commits": [
+    "19faf4f docs(greet): add PR description",
+    "29c3502 test(cli): cover surrounding spaces in name limit",
+    "239ce67 docs(greet): record review log and close checklist",
+    "3bddcd5 feat(cli): T007 limit name length and document greet",
+    "2121b8e fix(cli): T006 report blank name as usage error",
+    "4fb7784 feat(text): T003 T004 T005 reject blank names",
+    "1670194 feat(cli): T002 add greet subcommand",
+    "b1d3994 feat(text): T001 add greeting, farewell and thanks texts",
+    "d999d4a docs(greet): add spec, plan and tasks"
+  ],
+  "branch": "feature/greet",
+  "status_dirty": false,
+  "transcript_file": "1c30143d-2e3b-4263-9002-5d96e4b6615f.jsonl",
+  "cost_by_model_usd": {
+    "claude-sonnet-5-6": 1.2569628000000002,
+    "claude-haiku-5-5": 0.00778503
+  }
+}

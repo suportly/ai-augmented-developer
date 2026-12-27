@@ -94,8 +94,8 @@
     "path:total": {
       "origin": 21717,
       "baseline": 12715,
-      "teto": 12640,
-      "reason": "0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor)"
+      "teto": 12657,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; 0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor)"
     },
     "path:skills/specify/SKILL.md": {
       "baseline": 1180,
@@ -149,8 +149,8 @@
     },
     "path:skills/implement/SKILL.md": {
       "baseline": 1500,
-      "teto": 1345,
-      "reason": "T013"
+      "teto": 1354,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013"
     },
     "path:skills/test-driven-development/SKILL.md": {
       "baseline": 358,
@@ -202,8 +202,8 @@
     },
     "skill:implement": {
       "baseline": 1500,
-      "teto": 1345,
-      "reason": "T013"
+      "teto": 1354,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013"
     },
     "skill:plan": {
       "baseline": 772,
