@@ -330,12 +330,17 @@
 
 ### T019 — Limpeza não apaga nada sem resposta
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T018
 - **Files:**
+  - create: `skills/finishing-a-branch/references/pending-files.md`
+  - create: `skills/requesting-code-review/references/graph-provider.md`
+  - modify: `skills/requesting-code-review/SKILL.md`
   - modify: `skills/finishing-a-branch/SKILL.md`
   - modify: `docs/instruction-budget.json`
   - test: `tests/test_adoptions_0041_skills.py`
+  - test: `tests/test_stack_in_preset.py`
+  - test: `tests/test_provider_followups.py`
 - **Interfaces:** —
 - **Spec scenarios:** Story 1 scenario 1, scenario 2, scenario 3, scenario 7; Success criterion #1
 - **Acceptance:**
@@ -344,7 +349,7 @@
   - [ ] `python3 scripts/instruction_budget.py --check` e `python3 scripts/validate_skills.py` passam.
   - [ ] Nenhum outro teste existente regride.
   - [ ] Commit: `feat(finishing): T019 Limpeza não apaga nada sem resposta`.
-- **Notes:** Comandos da ADR-7: `git status --short --ignored=matching -uall` no worktree; `gh pr view` com `state` e `headRefOid` comparado a `git rev-parse <branch>` antes de `git branch -D`. Exceções por nome exato: `.aiadev/`, `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `node_modules`. Uma pergunta com commitar, mover, apagar ou manter; ignorado nunca é oferecido para commit. Comando que falha ou falta de resposta mantém tudo e lista no fim. Sem `gh`, ou com PR antigo de mesmo nome (entrada 5), pergunta. Um teste por regra.
+- **Notes:** O texto completo passou do limite; por cl-3, o detalhe da pergunta foi para uma referência lida só quando sobra arquivo, e a seção opcional de grafo de `requesting-code-review` também virou referência, para manter o total dentro dos 300. Comandos da ADR-7: `git status --short --ignored=matching -uall` no worktree; `gh pr view` com `state` e `headRefOid` comparado a `git rev-parse <branch>` antes de `git branch -D`. Exceções por nome exato: `.aiadev/`, `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `node_modules`. Uma pergunta com commitar, mover, apagar ou manter; ignorado nunca é oferecido para commit. Comando que falha ou falta de resposta mantém tudo e lista no fim. Sem `gh`, ou com PR antigo de mesmo nome (entrada 5), pergunta. Um teste por regra.
 
 **Fase 4 — Critérios e técnicas**
 

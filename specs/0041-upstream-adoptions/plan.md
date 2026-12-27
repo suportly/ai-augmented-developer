@@ -76,6 +76,7 @@ Dois comandos novos no CLI sustentam as stories 1, 2 e 4: `aiadev review`, que g
 
 - **ADR-7 — Limpeza com comandos do git no texto da skill.**
   *Decisão:* antes de remover um worktree, a skill roda `git status --short --ignored=matching -uall` dentro dele, tira da lista `.aiadev/` e os diretórios de cache da spec, por nome exato, e faz uma única pergunta sobre o resto, com os ignorados agrupados por diretório e quatro opções: commitar, mover, apagar ou manter. Arquivo ignorado nunca é oferecido para commit. Se o comando falha ou não há resposta, worktree, arquivos e branch ficam como estão, e a mensagem final traz a lista. O teste de texto cobre cada uma dessas regras. Para a branch local, uma chamada lê `state` e `headRefOid` do PR com `gh pr view` e compara com `git rev-parse <branch>`; só com `MERGED` e os dois iguais ela usa `git branch -D`. Sem `gh`, pergunta.
+  *Ajuste na revisão da T019:* as exceções valem só para entradas `??` e `!!`; mudança em arquivo versionado sempre conta. A branch remota segue a mesma condição da local, comparada também com `git ls-remote`. No checkout principal, a troca usa `git switch --no-overwrite-ignore`, porque o `git switch` comum sobrescreveu um `.env` ignorado e saiu com 0.
   *Evidência (repositório temporário, 2026-12-27):* `git worktree remove` sem `--force` apagou um `.env` ignorado e saiu com 0. E o `--ignored` simples resume `web/node_modules/` como `web/`, o que quebraria a exceção por nome; com `=matching -uall` o diretório certo aparece.
   *Trade-off:* a regra depende de o agente segui-la; o caso de eval mede isso. Um comando próprio seria mais firme, mas criaria uma operação destrutiva no CLI.
 
@@ -104,6 +105,8 @@ Dois comandos novos no CLI sustentam as stories 1, 2 e 4: `aiadev review`, que g
   | `skills/plan/SKILL.md` | 10 | — |
   | `skills/requesting-code-review/references/review-gate.md` | 0 | o comando substitui a descrição do JSON; os nomes dos campos ficam |
   | **Total** | **300** | |
+
+  *Ajuste em 2026-12-27 (T019):* as regras de limpeza não couberam em 90 tokens. `finishing-a-branch` pode crescer até 196, e o detalhe da pergunta vai para `references/pending-files.md`, condicional. Para compensar, a seção opcional de grafo de `requesting-code-review` vai para `references/graph-provider.md`, também condicional, e a repetição entre "Recording" e "Handling" sai. O total de 300 não muda.
 
   Cada teto sobe com `reason` citando cl-3, no commit que traz o texto, para a suíte ficar verde a cada task. `skills/systematic-debugging/SKILL.md` está fora do caminho padrão e hoje mede o próprio teto (562); a linha condicional dele sobe esse teto em até 40, sem contar nos 300. Os testes que fixam o total (12657 e 12670) passam a aceitar o limite de cl-3. `rules/testing.md` não muda, porque é carregada sempre.
 

@@ -19,12 +19,7 @@ Before dispatching the reviewer:
 
 If `references/stack.md` exists beside this file, read it for stack-specific guidance.
 
-## Impacted subsystems (optional — graph provider)
-
-When a knowledge-graph provider is configured (spec 0017), append an **Impacted subsystems** section
-to the reviewer prompt: query its `impact` operation for the changed files and list the subsystems
-they touch, citing each edge as `path:symbol` with its confidence label per `rules/graph-facts.md`.
-**Graceful degradation:** provider absent or unavailable → omit the section, never an error.
+With a knowledge-graph provider configured, follow `references/graph-provider.md` before dispatching.
 
 ## Dispatching the Reviewer
 
@@ -63,10 +58,10 @@ reason: <one line>        # for changes_requested or a person's decision
 ## Handling Review Feedback
 
 ### APPROVED
-Write `status: approved` and `timestamp:`, then `finishing-a-branch`.
+Record it, then `finishing-a-branch`.
 
 ### CHANGES_REQUESTED
-Write `.aiadev/review.yaml` with `status: changes_requested`, a `timestamp:`, and a one-line `reason:`. For each issue:
+Record `status: changes_requested` with a `reason:`. For each issue:
 1. Fix it, add or update tests, re-run the full suite
 2. Re-dispatch the reviewer for changed files only (no re-review of unchanged files)
 

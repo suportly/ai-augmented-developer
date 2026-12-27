@@ -32,6 +32,10 @@ STACK_WORDS = re.compile(
 )
 
 
+# Directory names required by spec 0041 (cleanup exceptions), not stack guidance.
+CACHE_DIR_NAMES = re.compile(r"`\.(?:pytest|mypy|ruff)_cache`")
+
+
 @pytest.fixture(scope="module")
 def installer():
     spec = importlib.util.spec_from_file_location(
@@ -60,7 +64,7 @@ def lean_project(installer, tmp_path_factory):
 def test_generic_skill_has_anchor_and_no_stack_words(skill):
     text = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
     assert text.count(ANCHOR) == 1
-    leaks = sorted({m.group(0).lower() for m in STACK_WORDS.finditer(text)})
+    leaks = sorted({m.group(0).lower() for m in STACK_WORDS.finditer(CACHE_DIR_NAMES.sub("", text))})
     assert not leaks, f"stack words left in generic {skill}: {leaks}"
 
 

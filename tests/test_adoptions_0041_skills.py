@@ -243,4 +243,130 @@ def test_finishing_pr_body_repeats_the_reason_of_an_approval() -> None:
 
 
 def test_finishing_accepts_a_recorded_person_decision_on_changes_requested() -> None:
-    assert "No outstanding CHANGES_REQUESTED (or the person decided: `contested-findings.md`)" in _finishing()
+    assert f"No outstanding CHANGES_REQUESTED (or the person decided: `{CONTESTED_REF}`)" in _finishing()
+
+
+# Story 1 (cleanup): nothing never committed is removed without an answer (ADR-7).
+STATUS_COMMAND = "`git status --short --ignored=matching -uall`"
+
+
+PENDING = ROOT / "skills/finishing-a-branch/references/pending-files.md"
+
+
+def _cleanup() -> str:
+    text = _finishing()
+    return text[text.index("## Clean up") :]
+
+
+def _pending() -> str:
+    return _flat(PENDING)
+
+
+def test_cleanup_lists_the_worktree_before_removing_anything() -> None:
+    text = _cleanup()
+    rule = f"Own worktree: first run in it {STATUS_COMMAND}."
+    assert rule in text
+    assert text.index(rule) < text.index("`git worktree remove`")
+    assert text.index(rule) < text.index("git push origin --delete <branch>")
+    assert "git branch -d " not in text
+
+
+def test_cleanup_exceptions_cover_only_untracked_and_ignored_entries() -> None:
+    assert (
+        "Of `??`/`!!` entries only, drop `.aiadev/` and directories named exactly `__pycache__`, "
+        "`.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `node_modules`; tracked changes "
+        "always count."
+    ) in _cleanup()
+
+
+def test_cleanup_removes_the_worktree_without_force_and_without_asking() -> None:
+    assert "Nothing left: no question, `git worktree remove`, never `--force`." in _cleanup()
+
+
+def test_cleanup_removes_nothing_by_default_and_points_to_the_reference() -> None:
+    assert "Anything left or any failure: remove nothing, follow `references/pending-files.md`." in _cleanup()
+
+
+def test_cleanup_in_the_main_checkout_removes_no_checkout_and_touches_no_file() -> None:
+    text = _cleanup()
+    assert (
+        "Main checkout: remove only the branch, no files; run `git switch --no-overwrite-ignore main` "
+        "(fails: stop, ask, never force)."
+    ) in text
+    assert "git switch main" not in text
+    assert text.index("git switch --no-overwrite-ignore main") < text.index("git branch -D <branch>")
+
+
+def test_cleanup_gates_both_branch_deletions_on_the_merged_tip() -> None:
+    text = _cleanup()
+    gate = (
+        "Delete branches only if one `gh pr view <PR> --json state,headRefOid` shows `MERGED` and `headRefOid` "
+        "equals both `git rev-parse <branch>` and `git ls-remote origin <branch>`"
+    )
+    assert gate in text
+    for command in ("git push origin --delete <branch>", "git branch -D <branch>"):
+        assert text.count(command) == 1
+        assert text.index(gate) < text.index(command)
+    assert "Else, or without `gh`, ask." in text
+
+
+def test_cleanup_accepts_a_remote_the_merge_already_deleted() -> None:
+    assert "`git ls-remote origin <branch>` (empty, exit 0: already gone, skip the push):" in _cleanup()
+
+
+def test_pending_asks_one_question_with_the_four_options() -> None:
+    assert "Ask ONE single question listing the files: commit, move, delete or keep." in _pending()
+
+
+def test_pending_groups_ignored_files_and_never_offers_to_commit_them() -> None:
+    assert "Group ignored files by directory; never offer them for commit." in _pending()
+
+
+def test_pending_keep_means_the_worktree_stays() -> None:
+    assert "**keep**: the worktree and the local and remote branches stay." in _pending()
+
+
+def test_pending_keeps_everything_on_failure_or_no_answer() -> None:
+    assert (
+        "Command fails or no answer: worktree, files and branch stay as they are, "
+        "and the final message lists them."
+    ) in _pending()
+
+
+def test_pending_warns_about_ignored_files_and_forbids_force() -> None:
+    assert "`git worktree remove` silently deletes ignored files such as `.env`; never `--force`." in _pending()
+
+
+def test_pending_says_what_to_do_after_each_answer() -> None:
+    text = _pending()
+    assert re.search(r"\*\*commit\*\*: commit only modified and untracked files, then push", text)
+    assert re.search(r"merge does not include that commit[^.]*keep the local and remote branch unless they say otherwise", text)
+    assert re.search(r"\*\*move\*\*: move them outside the worktree", text)
+    assert re.search(r"\*\*delete\*\*: delete only the files listed in the question", text)
+    assert "For a tracked change, discard only that change." in text
+    assert re.search(r"After commit, move or delete, run the status command again", text)
+
+
+def test_pending_detail_stays_out_of_the_main_text_and_the_pipeline_path() -> None:
+    main = _finishing()
+    for detail in ("ONE single question", "grouped by directory", "no answer"):
+        assert detail not in main
+    assert "pending-files" not in (ROOT / "docs/pipeline-path.yaml").read_text(encoding="utf-8")
+
+
+def test_pending_covers_a_failed_worktree_removal() -> None:
+    assert "or `git worktree remove` fails." in _pending()
+
+
+GRAPH = ROOT / "skills/requesting-code-review/references/graph-provider.md"
+
+
+def test_graph_provider_rules_live_in_the_conditional_reference() -> None:
+    skill = _flat(REVIEWING)
+    assert (
+        "With a knowledge-graph provider configured, follow `references/graph-provider.md` before dispatching."
+    ) in skill
+    assert "[Impacted subsystems section, when a provider is configured]" in skill
+    assert "Graceful degradation" not in skill
+    assert "Graceful degradation" in _flat(GRAPH)
+    assert "graph-provider" not in (ROOT / "docs/pipeline-path.yaml").read_text(encoding="utf-8")
