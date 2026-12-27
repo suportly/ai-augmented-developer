@@ -370,3 +370,86 @@ def test_graph_provider_rules_live_in_the_conditional_reference() -> None:
     assert "Graceful degradation" not in skill
     assert "Graceful degradation" in _flat(GRAPH)
     assert "graph-provider" not in (ROOT / "docs/pipeline-path.yaml").read_text(encoding="utf-8")
+
+
+# Story 3: silent failures and tests that cannot fail (ADR-9).
+CODE_REVIEWER = ROOT / "agents/code-reviewer.md"
+DEFECTS_REF = ROOT / "skills/requesting-code-review/references/silent-failures-and-tests.md"
+
+
+def _reviewer_line(start: str) -> str:
+    lines = CODE_REVIEWER.read_text(encoding="utf-8").splitlines()
+    return next((line for line in lines if line.startswith(start)), "")
+
+
+def _section(path: Path, heading: str) -> str:
+    text = path.read_text(encoding="utf-8")
+    assert heading in text, f"{path.name} lacks {heading!r}"
+    return re.sub(r"\s+", " ", text.split(heading, 1)[1].split("\n## ", 1)[0])
+
+
+def test_story3_s1_dropped_error_is_blocking_and_cites_the_effect() -> None:
+    assert _reviewer_line("- Blocking: error") == (
+        "- Blocking: error dropped or turned into an empty/default value, "
+        "unlogged and unpropagated (unless the spec asks for that default)"
+    )
+    ref = _section(DEFECTS_REF, "## Silent failure")
+    assert re.search(r"blocking finding cites the file, the line and the effect for the caller", ref)
+    assert re.search(r"caught and dropped", ref)
+    assert re.search(r"empty or default value", ref)
+
+
+def test_story3_s2_self_computed_expected_value_is_blocking() -> None:
+    assert _reviewer_line("- Blocking: a test") == (
+        "- Blocking: a test whose expected value is computed by the code under test"
+    )
+    ref = _section(DEFECTS_REF, "## Test that cannot fail")
+    assert re.search(r"Ask for a value derived independently", ref)
+    for source in ("literal taken from the spec", "hand calculation", "second method"):
+        assert source in ref
+
+
+def test_story3_s3_approval_names_a_breaking_change_per_test_file() -> None:
+    assert (
+        "On `APPROVED`, name per new or changed test file one production change that fails it, "
+        "in `### Why no issues` (trivial change: after the verdict)."
+    ) in _flat(CODE_REVIEWER)
+    ref = _section(DEFECTS_REF, "## Naming the mutation")
+    assert re.search(r"concrete production change -> the test that fails", ref)
+
+
+def test_story3_s4_default_asked_by_the_spec_is_not_a_silent_failure() -> None:
+    ref = _section(DEFECTS_REF, "## Not a silent failure")
+    assert re.search(r"default the spec asks for", ref)
+    assert re.search(r"expected error that is handled and reported", ref)
+    assert re.search(r"fallback that logs", ref)
+
+
+def test_story3_s5_detail_is_conditional_and_off_the_pipeline_path() -> None:
+    assert (
+        "Error handling or tests in the diff: also read its "
+        "`references/silent-failures-and-tests.md`."
+    ) in _flat(CODE_REVIEWER)
+    assert _flat(CODE_REVIEWER).count("silent-failures-and-tests") == 1
+    assert DEFECTS_REF.is_file()
+    assert "silent-failures" not in (ROOT / "docs/pipeline-path.yaml").read_text(encoding="utf-8")
+    assert math.ceil(len(CODE_REVIEWER.read_text(encoding="utf-8")) / 4) <= 802
+
+
+def test_story3_s2_property_tests_are_not_this_defect() -> None:
+    ref = _section(DEFECTS_REF, "## Test that cannot fail")
+    assert re.search(r"Not this defect: a property test that a production change can still break", ref)
+    for prop in ("round trip (`decode(encode(x)) == x`)", "idempotence", "order invariance", "determinism"):
+        assert prop in ref
+
+
+def test_story3_s2_only_values_built_from_production_are_blocking() -> None:
+    ref = _section(DEFECTS_REF, "## Test that cannot fail")
+    assert re.search(
+        r"Blocking: the test calls the production code, helper or constant to build the expected value, "
+        r"or asserts what its own mock of the unit under test returns",
+        ref,
+    )
+    assert re.search(r"copied production formula is weak because it copies the bug: non-blocking", ref)
+    assert re.search(r"Hand arithmetic over literals is fine", ref)
+    assert re.search(r"enum member or an exported error code used as the expected outcome is also fine", ref)

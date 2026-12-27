@@ -355,7 +355,7 @@
 
 ### T020 — Revisor pega falha silenciosa e teste que não pode falhar
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T019
 - **Files:**
   - create: `skills/requesting-code-review/references/silent-failures-and-tests.md`
