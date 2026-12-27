@@ -1,8 +1,11 @@
-"""``aiadev review`` — record a review answer (spec 0041, ADR-2).
+"""``aiadev review`` — record review answers and decisions (spec 0041, ADR-2).
 
 ``review log`` writes the verdict to ``.review-log.jsonl`` and the findings to
 ``.review-findings.jsonl`` of the named feature. Everything is validated before
 either file is touched.
+
+``review mark`` records a person's decision about one finding and never touches
+the review log.
 """
 from __future__ import annotations
 
@@ -16,6 +19,7 @@ from ..review_findings import (
     Finding,
     FindingsError,
     append_events,
+    mark,
     plan_events,
     read_findings,
 )
@@ -29,6 +33,20 @@ _OTHER_TARGETS = ("branch-review", "doc-review")
 def _describe(item: Finding) -> str:
     where = item.file if item.line is None else f"{item.file}:{item.line}"
     return f"{where} — {item.text}"
+
+
+def _locate(feature: str) -> tuple[Path, Path]:
+    """Return the repository root and ``specs/<feature>``, or abort."""
+    if feature in ("", ".") or "/" in feature or "\\" in feature or ".." in feature:
+        raise click.UsageError(f"invalid --feature slug: {feature!r}")
+    try:
+        repo = Path(_git_ok(Path.cwd(), "rev-parse", "--show-toplevel").strip()).resolve()
+    except (_GitError, OSError) as exc:
+        _fail(str(exc))
+    feature_dir = repo / "specs" / feature
+    if not feature_dir.is_dir():
+        _fail(f"specs/{feature} not found")
+    return repo, feature_dir
 
 
 @click.group("review", help="Review records for specs/<slug>/.")
@@ -62,18 +80,9 @@ def log_command(
     kept: tuple[str, ...],
 ) -> None:
     """Record one reviewer answer."""
-    if feature in ("", ".") or "/" in feature or "\\" in feature or ".." in feature:
-        raise click.UsageError(f"invalid --feature slug: {feature!r}")
     if task_id == "doc-review" and not reviewer:
         raise click.UsageError("--task doc-review requires --reviewer")
-
-    try:
-        repo = Path(_git_ok(Path.cwd(), "rev-parse", "--show-toplevel").strip()).resolve()
-    except (_GitError, OSError) as exc:
-        _fail(str(exc))
-    feature_dir = repo / "specs" / feature
-    if not feature_dir.is_dir():
-        _fail(f"specs/{feature} not found")
+    repo, feature_dir = _locate(feature)
 
     try:
         if task_id not in _OTHER_TARGETS:
@@ -127,3 +136,21 @@ def log_command(
     for item in findings:
         if item.id in touched:
             click.echo(f"{item.id} {item.state} — {_describe(item)}")
+
+
+@review_command.command("mark")
+@click.argument("finding_id", metavar="ID")
+@click.option("--feature", required=True, help="Feature slug under specs/.")
+@click.option(
+    "--as", "state", required=True,
+    type=click.Choice(["fixed", "discarded", "withdrawn", "kept"]),
+)
+def mark_command(finding_id: str, feature: str, state: str) -> None:
+    """Record a person's decision about one finding."""
+    _, feature_dir = _locate(feature)
+    try:
+        mark(feature_dir, finding_id, state)
+        item = next(f for f in read_findings(feature_dir) if f.id == finding_id)
+    except (FindingsError, OSError) as exc:
+        _fail(str(exc))
+    click.echo(f"{item.id} {item.state} — {_describe(item)}")

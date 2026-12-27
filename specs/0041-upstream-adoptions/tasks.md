@@ -85,7 +85,7 @@
 
 ### T005 — Comando aiadev review mark
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T004
 - **Files:**
   - modify: `src/aiadev/commands/review.py`

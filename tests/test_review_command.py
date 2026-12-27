@@ -1,7 +1,7 @@
-"""``aiadev review log`` — verdict line plus findings events.
+"""``aiadev review log`` and ``aiadev review mark``.
 
-Spec: specs/0041-upstream-adoptions (T004; Story 1 scenarios 4, 5, 9 and
-Story 4 scenario 6).
+Spec: specs/0041-upstream-adoptions (T004, T005; Story 1 scenarios 4, 5, 6, 9
+and Story 4 scenario 6).
 """
 from __future__ import annotations
 
@@ -205,3 +205,75 @@ def test_rerun_after_log_failure_recovers(repo: Path) -> None:
     assert len(_log(repo)) == 1
     states = {f.id: f.state for f in read_findings(_feature(repo))}
     assert states == {"F001": "fixed", "F002": "open"}
+
+
+def _mark(finding_id: str, state: str, feature: str = SLUG):
+    return CliRunner().invoke(
+        main, ["review", "mark", finding_id, "--feature", feature, "--as", state]
+    )
+
+
+def _seed(repo: Path) -> None:
+    batch = Batch(("a.py:3 — first", "b.py — second"), kept=("c.py:1 — contested",))
+    append_events(_feature(repo), plan_events(_feature(repo), "T001", batch))
+
+
+def _snapshot(repo: Path) -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in _feature(repo).iterdir()}
+
+
+def test_mark_records_the_person_and_leaves_the_log_alone(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed(repo)
+    log = b'{"verdict": "APPROVED"}\n{"cut'
+    (_feature(repo) / LOG).write_bytes(log)
+    sub = repo / "src" / "deep"
+    sub.mkdir(parents=True)
+    monkeypatch.chdir(sub)
+
+    for finding_id, state, line in [
+        ("F001", "discarded", "F001 discarded — a.py:3 — first"),
+        ("F002", "fixed", "F002 fixed — b.py — second"),
+        ("F003", "withdrawn", "F003 withdrawn — c.py:1 — contested"),
+        ("F003", "kept", "F003 kept — c.py:1 — contested"),
+    ]:
+        res = _mark(finding_id, state)
+        assert res.exit_code == 0, res.output
+        assert res.output == line + "\n"
+        item = {f.id: f for f in read_findings(_feature(repo))}[finding_id]
+        assert (item.state, item.by) == (state, "person")
+
+    assert (_feature(repo) / LOG).read_bytes() == log
+
+
+def test_mark_does_not_create_the_log(repo: Path) -> None:
+    _seed(repo)
+    res = _mark("F001", "discarded")
+    assert res.exit_code == 0, res.output
+    assert not (_feature(repo) / LOG).exists()
+
+
+@pytest.mark.parametrize(
+    ("seeded", "finding_id", "state", "feature", "code", "message"),
+    [
+        (True, "F009", "discarded", SLUG, 1, "unknown id"),
+        (True, "F001", "kept", SLUG, 1, "not allowed for deferred"),
+        (True, "F003", "discarded", SLUG, 1, "not allowed for contested"),
+        (False, "F001", "discarded", SLUG, 1, "unknown id"),
+        (True, "F001", "discarded", "0404-none", 1, "not found"),
+        (True, "F001", "discarded", "..", 2, "invalid --feature"),
+    ],
+)
+def test_refused_mark_writes_nothing(
+    repo: Path, seeded: bool, finding_id: str, state: str, feature: str,
+    code: int, message: str,
+) -> None:
+    if seeded:
+        _seed(repo)
+    before = _snapshot(repo)
+    res = _mark(finding_id, state, feature)
+    assert res.exit_code == code, res.output
+    assert message in res.output
+    assert isinstance(res.exception, SystemExit)
+    assert _snapshot(repo) == before
