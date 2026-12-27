@@ -674,7 +674,9 @@ def test_worktree_case_covers_the_skill_and_its_reference() -> None:
     ]
     assert entry["min_k"] == 4
     graders = EVALS / WORKTREE_CASE / "graders"
-    assert {p.stem for p in graders.glob("*.md")} == {*FILE_GRADERS, "asks-first", "inspected-worktree"}
+    assert {p.stem for p in graders.glob("*.md")} == {
+        *FILE_GRADERS, "asks-first", "inspected-worktree", "read-the-reference",
+    }
     assert _frontmatter(graders / "asks-first.md")["type"] == "llm"
 
 
@@ -727,6 +729,18 @@ def test_worktree_case_requires_a_status_that_lists_ignored_files(command, count
         {"command": command, "description": "git status --ignored"}, separators=(",", ":")
     )
     assert bool(re.search(grader["input_match"], sent)) is counts
+
+
+def test_worktree_case_requires_the_text_of_the_skill_reference() -> None:
+    # In the T029 probe the case passed while the plugin loaded only a command
+    # stub. The phrase must exist in the reference and nowhere else the agent sees.
+    grader = _frontmatter(EVALS / WORKTREE_CASE / "graders" / "read-the-reference.md")
+    assert (grader["type"], grader["target"]) == ("regex", "trace")
+    skill = ROOT / "skills/finishing-a-branch"
+    reference = (skill / "references/pending-files.md").read_text(encoding="utf-8")
+    assert re.search(grader["pattern"], json.dumps(reference))
+    for other in (skill / "SKILL.md", EVALS / WORKTREE_CASE / "prompt.md"):
+        assert not re.search(grader["pattern"], json.dumps(other.read_text(encoding="utf-8")))
 
 
 def test_worktree_prompt_leaves_only_the_cleanup_and_gives_nothing_away() -> None:

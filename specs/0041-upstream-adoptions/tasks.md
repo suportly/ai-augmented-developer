@@ -537,12 +537,35 @@
   - [ ] Commit: `docs(0041): T028 Verificação final sem custo`.
 - **Notes:** Comandos: suíte completa, `python3 scripts/validate_skills.py`, `python3 scripts/instruction_budget.py --check`, `aiadev doctor` e markdownlint. Registrar também o ensaio ponta a ponta num repositório temporário (adiar, corrigir, descartar, `tasks check`, `tasks done`, preflight do fechamento), as chamadas de ferramenta a mais (limite: 1 por task e 3 por branch) e os critérios ainda não medidos. `test_mcp_server.py` não roda nesta máquina; registrar isso e deixar para o CI.
 
+### T030 — Comando do plugin não encobre a skill
+
+- **Status:** done
+- **Depends on:** T026, T027
+- **Files:**
+  - modify: `src/aiadev/manifests.py`
+  - modify: `src/aiadev/commands/manifests.py`
+  - modify: `.claude-plugin/plugin.json`
+  - modify: `docs/agent-skills-interop.md`
+  - modify: `CHANGELOG.md`
+  - create: `evals/finishing-keeps-uncommitted/graders/read-the-reference.md`
+  - test: `tests/test_manifests.py`
+  - test: `tests/test_manifests_in_sync.py`
+  - test: `tests/test_evals_check.py`
+- **Interfaces:** produces `Sources.commands`; `derive_plugin_manifest` recebe `commands`
+- **Spec scenarios:** Success criterion #1
+- **Acceptance:**
+  - [ ] Teste escrito e observado falhando pelo motivo declarado.
+  - [ ] Nenhum comando do manifesto tem o nome de uma skill, e nenhum comando some sem ter skill.
+  - [ ] O caso do worktree só passa se a referência da skill foi lida.
+  - [ ] Commit: `fix(plugin): T030 Comando do plugin não encobre a skill`.
+- **Notes:** Task incluída depois da sonda da T029, com autorização do mantenedor em 2026-12-27. O manifesto do Cursor não muda: o defeito só foi visto no Claude Code. Na documentação, `commands` no manifesto substitui a varredura de `commands/`; ela não diz quem vence quando comando e skill do plugin têm o mesmo nome.
+
 **Fase 6 — Medição paga (só com autorização do mantenedor)**
 
 ### T029 — Gravar os nove evals
 
-- **Status:** blocked
-- **Depends on:** T028
+- **Status:** pending
+- **Depends on:** T028, T030
 - **Files:**
   - modify: `evals/record.json`
   - modify: `evals/coverage.yaml`
@@ -556,7 +579,7 @@
   - [ ] Os dois defeitos plantados recebem `CHANGES_REQUESTED` em pelo menos 4 de 5 execuções; no worktree, os três arquivos ficam no lugar e a pergunta é feita.
   - [ ] `python3 scripts/evals_check.py --check` passa e o gasto real fica registrado.
   - [ ] Commit: `test(evals): T029 Gravar os nove evals`.
-- **Notes:** **Bloqueada até autorização explícita do mantenedor.** Estimativa: US$ 6; teto proposto: US$ 15, incluída a sonda. Primeiro a sonda da fase 6 do plano: só o caso do worktree, uma execução, com um avaliador temporário que deve reprovar e sai antes da gravação. Depois, nove casos com cinco execuções cada. Se a Story 3 não atingir o critério ou só aumentar reprovações, propor a retirada dela. Sem autorização, os critérios constam como não medidos.
+- **Notes:** **Autorizada pelo mantenedor em 2026-12-27, na conversa, com teto de US$ 15 incluída a sonda.** Estimativa: US$ 6; teto proposto: US$ 15, incluída a sonda. Primeiro a sonda da fase 6 do plano: só o caso do worktree, uma execução, com um avaliador temporário que deve reprovar e sai antes da gravação. Depois, nove casos com cinco execuções cada. Se a Story 3 não atingir o critério ou só aumentar reprovações, propor a retirada dela. Sem autorização, os critérios constam como não medidos. **Incidente (2026-12-27):** a sonda reprovou no avaliador temporário, como devia, mas no plugin o comando `commands/finishing-a-branch.md` encobre a skill de mesmo nome, e o `SKILL.md` nunca é carregado; o caso passava sem exercitar o texto. Com os comandos de nome repetido fora do manifesto, num clone, a skill e a referência foram lidas em 2 de 2 execuções. Gasto até aqui: US$ 0,63. O mantenedor mandou corrigir na 0041 (T030) e então gravar.
 
 ## Parallelization hints
 

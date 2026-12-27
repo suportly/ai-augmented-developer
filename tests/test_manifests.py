@@ -23,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # Agent files handed to the Claude Code derivation in the synthetic tests
 # (the real list comes from ``read_sources``; T027 / ADR-17).
 AGENTS = ("./agents/alpha.md", "./agents/beta.md")
+COMMANDS = ("./commands/gamma.md",)
 
 
 # ---------------------------------------------------------------------------
@@ -80,12 +81,12 @@ def catalog() -> dict:
 
 
 def test_derive_plugin_manifest_carries_version(pyproject):
-    manifest = derive_plugin_manifest("0.21.0", pyproject, AGENTS)
+    manifest = derive_plugin_manifest("0.21.0", pyproject, AGENTS, COMMANDS)
     assert manifest["version"] == "0.21.0"
 
 
 def test_derive_plugin_manifest_carries_pyproject_fields(pyproject):
-    manifest = derive_plugin_manifest("0.21.0", pyproject, AGENTS)
+    manifest = derive_plugin_manifest("0.21.0", pyproject, AGENTS, COMMANDS)
     assert manifest["author"] == {"name": "alairjt", "email": "alairjt@gmail.com"}
     assert manifest["homepage"] == "https://github.com/suportly/ai-augmented-developer"
     assert manifest["repository"] == "https://github.com/suportly/ai-augmented-developer"
@@ -95,7 +96,7 @@ def test_derive_plugin_manifest_carries_pyproject_fields(pyproject):
 
 
 def test_derive_plugin_manifest_preserves_existing_shape(pyproject):
-    manifest = derive_plugin_manifest("0.21.0", pyproject, AGENTS)
+    manifest = derive_plugin_manifest("0.21.0", pyproject, AGENTS, COMMANDS)
     assert set(manifest.keys()) == {
         "name",
         "description",
@@ -106,19 +107,23 @@ def test_derive_plugin_manifest_preserves_existing_shape(pyproject):
         "license",
         "keywords",
         "skills",
+        "commands",
         "agents",
     }
     assert manifest["skills"] == "./skills/"
     assert manifest["agents"] == list(AGENTS)
+    assert manifest["commands"] == list(COMMANDS)
 
 
 def test_derive_cursor_plugin_is_plugin_manifest_plus_display_name(pyproject):
-    plugin = derive_plugin_manifest("0.21.0", pyproject, AGENTS)
+    plugin = derive_plugin_manifest("0.21.0", pyproject, AGENTS, COMMANDS)
     cursor = derive_cursor_plugin("0.21.0", pyproject)
     assert cursor["displayName"] == "AI-Augmented Developer"
     without_display_name = {k: v for k, v in cursor.items() if k != "displayName"}
     # T027 / ADR-17: only the Claude Code manifest changed ``agents``; the
-    # Cursor manifest keeps the directory form (no defect shown for it).
+    # Cursor manifest keeps the directory form (no defect shown for it). The
+    # same goes for ``commands`` (spec 0041, T030).
+    del plugin["commands"]
     assert without_display_name == {**plugin, "agents": "./agents/"}
     # displayName sits right after name, matching the committed file's order.
     assert list(cursor.keys())[:2] == ["name", "displayName"]
@@ -132,7 +137,7 @@ def test_derive_cursor_plugin_is_plugin_manifest_plus_display_name(pyproject):
 
 def test_derived_plugin_keys_match_committed_plugin_json():
     committed = json.loads((REPO_ROOT / ".claude-plugin" / "plugin.json").read_text())
-    derived = derive_plugin_manifest("0.21.0", _load_real_pyproject(), AGENTS)
+    derived = derive_plugin_manifest("0.21.0", _load_real_pyproject(), AGENTS, COMMANDS)
     assert set(derived.keys()) == set(committed.keys())
 
 
@@ -212,8 +217,8 @@ def test_derive_marketplace_top_level_shape(pyproject, catalog):
 
 
 def test_derive_plugin_manifest_is_deterministic(pyproject):
-    first = render_json(derive_plugin_manifest("0.21.0", pyproject, AGENTS))
-    second = render_json(derive_plugin_manifest("0.21.0", pyproject, AGENTS))
+    first = render_json(derive_plugin_manifest("0.21.0", pyproject, AGENTS, COMMANDS))
+    second = render_json(derive_plugin_manifest("0.21.0", pyproject, AGENTS, COMMANDS))
     assert first == second
 
 
@@ -236,17 +241,17 @@ def test_derive_cursor_plugin_is_deterministic(pyproject):
 
 
 def test_render_json_is_byte_stable_across_calls(pyproject, catalog):
-    manifest = derive_plugin_manifest("0.21.0", pyproject, AGENTS)
+    manifest = derive_plugin_manifest("0.21.0", pyproject, AGENTS, COMMANDS)
     marketplace = derive_marketplace("0.21.0", pyproject, catalog)
 
-    assert render_json(manifest) == render_json(derive_plugin_manifest("0.21.0", pyproject, AGENTS))
+    assert render_json(manifest) == render_json(derive_plugin_manifest("0.21.0", pyproject, AGENTS, COMMANDS))
     assert render_json(marketplace) == render_json(
         derive_marketplace("0.21.0", pyproject, catalog)
     )
 
 
 def test_render_json_format_matches_existing_manifest_style(pyproject):
-    manifest = derive_plugin_manifest("0.21.0", pyproject, AGENTS)
+    manifest = derive_plugin_manifest("0.21.0", pyproject, AGENTS, COMMANDS)
     rendered = render_json(manifest)
     assert rendered.endswith("}\n")
     assert not rendered.endswith("}\n\n")
@@ -329,7 +334,7 @@ def test_read_sources_loads_real_repo_files():
 
 def test_read_sources_output_feeds_derive_functions_without_error():
     sources = read_sources(REPO_ROOT)
-    manifest = derive_plugin_manifest(sources.version, sources.pyproject, sources.agents)
+    manifest = derive_plugin_manifest(sources.version, sources.pyproject, sources.agents, sources.commands)
     marketplace = derive_marketplace(sources.version, sources.pyproject, sources.catalog)
     cursor = derive_cursor_plugin(sources.version, sources.pyproject)
     assert manifest["version"] == sources.version
@@ -356,7 +361,7 @@ def test_read_sources_lists_agent_files_without_readme():
 
 def test_claude_manifest_agents_is_not_a_directory_string():
     sources = read_sources(REPO_ROOT)
-    manifest = derive_plugin_manifest(sources.version, sources.pyproject, sources.agents)
+    manifest = derive_plugin_manifest(sources.version, sources.pyproject, sources.agents, sources.commands)
     assert isinstance(manifest["agents"], list)
     assert manifest["skills"] == "./skills/"  # accepted by the validator; untouched
 
@@ -393,3 +398,29 @@ def test_agents_added_to_directory_show_up_in_sources(tmp_path):
     (root / "agents" / "zeta.md").write_text("---\nname: zeta\n---\n")
     (root / "agents" / "alpha.md").write_text("---\nname: alpha\n---\n")
     assert read_sources(root).agents == ("./agents/alpha.md", "./agents/zeta.md")
+
+
+# ---------------------------------------------------------------------------
+# commands: only those without a skill of the same name (spec 0041, T030)
+# ---------------------------------------------------------------------------
+
+
+def test_read_sources_leaves_out_commands_that_shadow_a_skill(tmp_path):
+    (tmp_path / "VERSION").write_text("1.0.0\n")
+    (tmp_path / "pyproject.toml").write_text("[project]\n")
+    for rel in ("presets/catalog.json", "commands/plan.md", "commands/sync.md",
+                "commands/lang.md", "commands/README.md", "skills/plan/SKILL.md",
+                "skills/lang/notes.md"):
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}")
+    # skills/lang has no SKILL.md, so it is not a skill and shadows nothing.
+    assert read_sources(tmp_path).commands == ("./commands/lang.md", "./commands/sync.md")
+
+
+def test_read_sources_without_a_commands_directory(tmp_path):
+    (tmp_path / "VERSION").write_text("1.0.0\n")
+    (tmp_path / "pyproject.toml").write_text("[project]\n")
+    (tmp_path / "presets").mkdir()
+    (tmp_path / "presets/catalog.json").write_text("{}")
+    assert read_sources(tmp_path).commands == ()

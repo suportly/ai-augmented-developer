@@ -11,10 +11,12 @@ today are hand-authored and drift from ``VERSION``:
 * ``.cursor-plugin/plugin.json`` — the Claude Code plugin manifest's
   shape plus ``displayName``, for the Cursor marketplace.
 
-This module derives all three, byte-for-byte, from three sources:
+This module derives all three, byte-for-byte, from these sources:
 
 * ``VERSION`` — a single line, the framework's release version.
 * ``pyproject.toml`` — repo metadata (name, description, authors, URLs).
+* ``commands/``, ``skills/`` and ``agents/`` — file names only, for the
+  lists in ``.claude-plugin/plugin.json``.
 * ``presets/catalog.json`` — the preset registry; only presets with
   ``stability == "stable"`` become marketplace plugins (cl-4). Adding a
   new stable preset to the catalog therefore produces a new marketplace
@@ -68,6 +70,8 @@ class Sources:
     catalog: dict[str, Any]
     # ``./agents/<name>.md`` for every agent file, sorted, README excluded.
     agents: tuple[str, ...] = ()
+    # ``./commands/<name>.md`` for commands with no skill of the same name.
+    commands: tuple[str, ...] = ()
 
 
 # ---------------------------------------------------------------------------
@@ -95,6 +99,7 @@ def read_sources(root: Path) -> Sources:
         pyproject=pyproject,
         catalog=catalog,
         agents=_agent_files(root),
+        commands=_command_files(root),
     )
 
 
@@ -112,6 +117,25 @@ def _agent_files(root: Path) -> tuple[str, ...]:
         f"./agents/{path.name}"
         for path in sorted(agents_dir.glob("*.md"))
         if path.name != "README.md"
+    )
+
+
+def _command_files(root: Path) -> tuple[str, ...]:
+    """List ``./commands/<name>.md`` for commands that shadow no skill.
+
+    When a command and a skill of the plugin share a name, Claude Code 2.1.355
+    was seen running the command, a short stub, without loading ``SKILL.md``
+    (``finishing-a-branch``; spec 0041, T030). The skill answers to the same slash name, so the stub
+    is left out of the plugin; ``aiadev install`` still copies every command.
+    """
+    commands_dir = root / "commands"
+    if not commands_dir.is_dir():
+        return ()
+    return tuple(
+        f"./commands/{path.name}"
+        for path in sorted(commands_dir.glob("*.md"))
+        if path.name != "README.md"
+        and not (root / "skills" / path.stem / "SKILL.md").is_file()
     )
 
 
@@ -187,21 +211,29 @@ def _base_plugin_manifest(
 
 
 def derive_plugin_manifest(
-    version: str, pyproject: dict[str, Any], agents: Sequence[str]
+    version: str,
+    pyproject: dict[str, Any],
+    agents: Sequence[str],
+    commands: Sequence[str],
 ) -> dict[str, Any]:
     """Derive ``.claude-plugin/plugin.json``.
 
     ``agents`` is the list of ``./agents/<name>.md`` paths (see
     :attr:`Sources.agents`); the Claude Code validator refuses the
-    directory form (T027, ADR-17).
+    directory form (T027, ADR-17). ``commands`` replaces the default scan
+    of ``commands/`` (see :func:`_command_files`).
     """
-    return _base_plugin_manifest(version, pyproject, list(agents))
+    return {
+        **_base_plugin_manifest(version, pyproject, list(agents)),
+        "commands": list(commands),
+    }
 
 
 def derive_cursor_plugin(version: str, pyproject: dict[str, Any]) -> dict[str, Any]:
     """Derive ``.cursor-plugin/plugin.json``.
 
-    Same shape as :func:`derive_plugin_manifest` plus ``displayName``,
+    Same shape as :func:`derive_plugin_manifest`, without ``commands``
+    (the shadowing was shown only for Claude Code), plus ``displayName``,
     the human-readable title Cursor shows in its UI (inserted right
     after ``name``, matching the committed file's key order). ``agents``
     stays the directory form: the T027 defect was shown only for the

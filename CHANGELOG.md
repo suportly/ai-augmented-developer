@@ -65,6 +65,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The six earlier eval cases changed (they now deny `Bash`) and need a new recording; until then
   the CI check of the eval record fails.
 
+### Fixed
+
+- Claude Code plugin: 14 of the 16 commands shared a name with a skill. In the case we observed
+  (`finishing-a-branch`, Claude Code 2.1.355) the command, a short stub, ran and `SKILL.md` was never
+  loaded. The plugin manifest now lists only `lang` and `sync`; the other slash names stay and open the
+  skill itself, without the stub's argument hint and pre-approved tools. Projects set up with `aiadev install` keep every command under `aia:`.
+
 ### Not shipped
 
 - Spec 0040 set out to make `implement` cheaper with file-based review packages, a round-based fix loop,

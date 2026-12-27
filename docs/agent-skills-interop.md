@@ -204,7 +204,10 @@ Three plugin manifest files in this repo — `.claude-plugin/plugin.json`,
 used to be hand-maintained and had drifted from the `VERSION` file
 (they said `1.0.0` while the framework had already reached `0.20.0`).
 They are now derived from `VERSION` + `pyproject.toml` +
-`presets/catalog.json`, and verified in CI.
+`presets/catalog.json`, and verified in CI. The Claude Code
+`plugin.json` also lists the files of `agents/` and the files of
+`commands/` that share no name with a skill, so adding or removing one
+of those needs `aiadev manifests --write`.
 
 ```bash
 # Read-only: fails naming the file and the two diverging values
