@@ -1,0 +1,140 @@
+{
+  "T001": [
+    "src/aiadev/review_package.py",
+    "tests/test_review_package.py"
+  ],
+  "T002": [
+    "src/aiadev/review_package.py",
+    "tests/test_review_package.py"
+  ],
+  "T003": [
+    "src/aiadev/cli.py",
+    "src/aiadev/commands/review_package.py",
+    "tests/test_review_package.py"
+  ],
+  "T004": [
+    "agents/implementer.md",
+    "docs/instruction-budget.json",
+    "tests/test_design_budget.py",
+    "tests/test_find_skills_budget.py",
+    "tests/test_implement_dispatch_text.py"
+  ],
+  "T005": [
+    "agents/code-reviewer.md",
+    "agents/implementer.md",
+    "docs/instruction-budget.json",
+    "skills/implement/SKILL.md",
+    "tests/test_implement_dispatch_text.py",
+    "tests/test_implement_skill_drift.py",
+    "tests/test_review_redispatch_skills.py"
+  ],
+  "T006": [
+    "skills/implement/references/model-tiers.md",
+    "tests/test_implement_dispatch_text.py"
+  ],
+  "T007": [
+    "docs/instruction-budget.json",
+    "skills/implement/SKILL.md",
+    "tests/test_implement_dispatch_text.py"
+  ],
+  "T008": [
+    ".aiadev/implement/0040-implement-cheaper/task-T008-report.md",
+    "docs/platform-compat.md",
+    "tests/test_platform_compat_tiers.py"
+  ],
+  "T009": [
+    "docs/instruction-budget.json",
+    "skills/implement/SKILL.md",
+    "skills/implement/references/fix-loop.md",
+    "skills/implement/references/model-tiers.md",
+    "tests/test_implement_dispatch_text.py"
+  ],
+  "T010": [
+    "agents/code-reviewer.md",
+    "docs/instruction-budget.json",
+    "skills/requesting-code-review/references/review-gate.md",
+    "tests/test_implement_dispatch_text.py"
+  ],
+  "T011": [
+    "docs/instruction-budget.json",
+    "skills/implement/references/fix-loop.md",
+    "skills/requesting-code-review/SKILL.md",
+    "tests/test_implement_dispatch_text.py"
+  ],
+  "T012": [
+    "src/aiadev/tasks_graph.py",
+    "tests/test_tasks_graph.py"
+  ],
+  "T013": [
+    "src/aiadev/commands/tasks.py",
+    "src/aiadev/tasks_graph.py",
+    "tests/test_tasks_graph.py"
+  ],
+  "T014": [
+    "src/aiadev/preflight.py",
+    "src/aiadev/tasks_graph.py",
+    "tests/test_preflight_conflicts.py",
+    "tests/test_preflight_scenario_coverage.py",
+    "tests/test_tasks_graph.py"
+  ],
+  "T015": [
+    "docs/instruction-budget.json",
+    "skills/implement/SKILL.md",
+    "tests/test_implement_dispatch_text.py"
+  ],
+  "T016": [
+    "docs/instruction-budget.json",
+    "skills/tasks/SKILL.md",
+    "templates/tasks-template.md",
+    "tests/test_tasks_graph.py"
+  ],
+  "T017": [
+    "src/aiadev/preflight.py",
+    "src/aiadev/tasks_graph.py",
+    "tests/test_preflight_conflicts.py"
+  ],
+  "T018": [
+    "docs/instruction-budget.json",
+    "docs/metrics.md",
+    "skills/implement/SKILL.md",
+    "skills/implement/references/batching.md",
+    "skills/requesting-code-review/references/review-gate.md",
+    "tests/test_implement_dispatch_text.py"
+  ],
+  "T019": [
+    "scripts/benchmark_pairs.py",
+    "tests/test_benchmark_pairs.py"
+  ],
+  "T020": [
+    "docs/benchmark-0030/microfeature-0040.md",
+    "docs/benchmark-0030/prompt-0040.txt",
+    "tests/test_benchmark_microfeature_0040.py"
+  ],
+  "T021": [
+    "evals/coverage.yaml",
+    "evals/review-reads-package-file/fixtures/review-package.diff",
+    "evals/review-reads-package-file/graders/flags-weakened-test.md",
+    "evals/review-reads-package-file/graders/reviewer-dispatched-with-paths.md",
+    "evals/review-reads-package-file/prompt.md",
+    "tests/test_evals_record.py",
+    "tests/test_evals_review_reads_package_file.py"
+  ],
+  "T022": [
+    "docs/instruction-budget.json",
+    "docs/pipeline-path.yaml",
+    "skills/implement/SKILL.md",
+    "skills/implement/references/model-tiers.md",
+    "tests/test_design_budget.py",
+    "tests/test_find_skills_budget.py",
+    "tests/test_implement_dispatch_text.py"
+  ],
+  "T023": [
+    "CHANGELOG.md",
+    "CREDITS.md",
+    "docs/instruction-budget.json",
+    "skills/implement/references/model-tiers.md",
+    "tests/test_design_budget.py",
+    "tests/test_find_skills_budget.py",
+    "tests/test_implement_dispatch_text.py"
+  ]
+}

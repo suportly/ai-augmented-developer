@@ -1,9 +1,12 @@
 """Spec 0041, Story 2: declared `Files` versus what a task delivers."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from aiadev.task_scope import ScopeReport, compare
-from aiadev.tasks_graph import TaskNode
+from aiadev.tasks_graph import TaskNode, parse_tasks
 
 FEATURE = "0001-x"
 
@@ -154,3 +157,29 @@ def test_changed_file_nobody_declares_is_ownerless():
     report = compare("T001", tasks, {"T003"}, ["sent.py"], changed, FEATURE)
     assert report.ownerless == ["finished.py", "z.py"]
     assert report.forgotten == ["mine.py"]
+
+
+def test_frozen_0040_data_reproduces_the_tasks_with_extra_files():
+    fixture = Path(__file__).parent / "fixtures" / "scope_0040"
+    tasks = parse_tasks((fixture / "tasks.md").read_text(encoding="utf-8"))
+    delivered = json.loads((fixture / "delivered.json").read_text(encoding="utf-8"))
+    ids = sorted(delivered)
+    assert ids == [f"T{n:03d}" for n in range(1, 24)]
+
+    with_extra = [
+        tid
+        for position, tid in enumerate(ids)
+        if compare(
+            tid,
+            tasks,
+            done=set(ids[:position]),
+            delivered=delivered[tid],
+            changed=set(delivered[tid]),
+            feature="0040-implement-cheaper",
+        ).extra
+    ]
+
+    assert with_extra == [
+        "T004", "T005", "T007", "T008", "T009", "T010", "T011", "T014",
+        "T015", "T016", "T018", "T020", "T021", "T022", "T023",
+    ]

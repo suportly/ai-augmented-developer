@@ -200,7 +200,7 @@
 
 ### T012 — Fixture da 0040 reproduz as 15 tasks
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T011
 - **Files:**
   - create: `tests/fixtures/scope_0040/tasks.md`
