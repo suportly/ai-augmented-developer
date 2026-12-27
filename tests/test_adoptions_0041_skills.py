@@ -199,3 +199,48 @@ def test_story4_s8_no_contest_adds_no_text_call_or_dispatch() -> None:
     assert f"On a `CONTESTED` line, follow `{CONTESTED_REF}`." in _flat(IMPLEMENT)
     assert "To contest a finding (`CONTESTED` line), follow `references/contested-findings.md`." in _flat(REVIEWING)
     assert "contested" not in (ROOT / "docs/pipeline-path.yaml").read_text(encoding="utf-8")
+
+
+# Story 1 (closing) and Story 4: finishing commits the records and fills the PR body.
+FINISHING = ROOT / "skills/finishing-a-branch/SKILL.md"
+RECORDS_COMMIT = "`git add 'specs/<feature>/.review-*.jsonl' && git commit -m 'chore: review records'`"
+
+
+def _finishing() -> str:
+    return _flat(FINISHING)
+
+
+def test_finishing_commits_the_records_before_rebase_and_push() -> None:
+    text = _finishing()
+    assert f"Review records changed? {RECORDS_COMMIT}" in text
+    assert text.index(RECORDS_COMMIT) < text.index("git rebase origin/main") < text.index("git push origin <branch-name>")
+
+
+def test_finishing_marks_discards_only_on_the_persons_word_before_the_commit() -> None:
+    text = _finishing()
+    rule = (
+        "First, only on the person's word, discard: "
+        "`aiadev review mark <ID> --feature <slug> --as discarded`."
+    )
+    assert rule in text
+    assert text.index(rule) < text.index("git rebase origin/main")
+
+
+def test_finishing_reruns_the_preflight_after_marks_change() -> None:
+    assert "Marks changed after preflight? Rerun it." in _finishing()
+
+
+def test_finishing_pr_body_carries_what_the_preflight_printed() -> None:
+    assert re.search(
+        r"PR body adds only what preflight printed: open findings \(`file:line — text`\), "
+        r"discarded count, person's decisions;[^.]*\.[^.]*\. No empty section\.",
+        _finishing(),
+    )
+
+
+def test_finishing_pr_body_repeats_the_reason_of_an_approval() -> None:
+    assert "plus `review.yaml`'s `reason` with `approved`." in _finishing()
+
+
+def test_finishing_accepts_a_recorded_person_decision_on_changes_requested() -> None:
+    assert "No outstanding CHANGES_REQUESTED (or the person decided: `contested-findings.md`)" in _finishing()

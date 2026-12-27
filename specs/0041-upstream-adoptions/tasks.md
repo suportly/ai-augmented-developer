@@ -312,7 +312,7 @@
 
 ### T018 — Fechamento commita os registros e leva os adiados ao PR
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T007, T017
 - **Files:**
   - modify: `skills/finishing-a-branch/SKILL.md`

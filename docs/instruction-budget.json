@@ -94,8 +94,8 @@
     "path:total": {
       "origin": 21717,
       "baseline": 12715,
-      "teto": 12738,
-      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; 0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor); 0041 (cl-3): o implement confere o escopo com aiadev tasks check antes da revisao (T016); 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017)"
+      "teto": 12783,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; 0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor); 0041 (cl-3): o implement confere o escopo com aiadev tasks check antes da revisao (T016); 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017); 0041 (cl-3): o fechamento commita os registros de revisao e leva os achados adiados ao PR (T018)"
     },
     "path:skills/specify/SKILL.md": {
       "baseline": 1180,
@@ -173,8 +173,8 @@
     },
     "path:skills/finishing-a-branch/SKILL.md": {
       "baseline": 349,
-      "teto": 349,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 394,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): o fechamento commita os registros de revisao e leva os achados adiados ao PR (T018)"
     },
     "skill:analyze": {
       "baseline": 970,
@@ -197,8 +197,8 @@
     },
     "skill:finishing-a-branch": {
       "baseline": 349,
-      "teto": 349,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 394,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): o fechamento commita os registros de revisao e leva os achados adiados ao PR (T018)"
     },
     "skill:implement": {
       "baseline": 1500,
