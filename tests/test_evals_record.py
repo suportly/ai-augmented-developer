@@ -90,6 +90,7 @@ def make_agent(
     *,
     scores: dict[str, list[float]] | None = None,
     version_exit: int = 0,
+    version: str = FAKE_VERSION,
     has_eval: bool = True,
     eval_exit: int = 0,
     write_json: bool = True,
@@ -105,6 +106,7 @@ def make_agent(
     config = {
         "scores": scores,
         "version_exit": version_exit,
+        "version": version,
         "has_eval": has_eval,
         "eval_exit": eval_exit,
         "write_json": write_json,
@@ -131,7 +133,7 @@ def make_agent(
             with open({str(log)!r}, "a") as fh:
                 fh.write(json.dumps({{"argv": argv, "cwd": os.getcwd()}}) + "\\n")
             if argv == ["--version"]:
-                print({FAKE_VERSION!r})
+                print(cfg["version"])
                 sys.exit(cfg["version_exit"])
             if argv[:2] == ["plugin", "eval"] and "--help" in argv:
                 if cfg["has_eval"]:
@@ -628,6 +630,59 @@ def test_module_docstring_does_not_overclaim_allow_tools(rec):
     doc = rec.__doc__
     assert "union" in doc and "T023" in doc
     assert "never grants" not in doc
+    assert "six cases" not in doc  # the number of cases lives in coverage.yaml
+
+
+# ------------------------------------------------- minimum agent version
+
+
+def test_minimum_agent_version(rec):
+    assert rec.MIN_AGENT_VERSION == (2, 1, 299)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "2.1.298 (Claude Code)",
+        "2.1.99 (Claude Code)",  # sorts after 2.1.299 as text
+        "1.9.999",
+        "2.1",
+        "3",
+        "2.1.x",
+        "v2.1.346",
+        "Claude Code",
+        "2.1.299.1",
+        # a suffix may mark a build older than the release it names
+        "2.1.299-beta.1 (Claude Code)",
+        "2.1.346-rc1",
+        "2.1.346+local",
+    ],
+)
+def test_old_or_unreadable_agent_version_is_refused_before_any_case_runs(
+    rec, tree, tmp_path, capsys, line
+):
+    previous = write_old_record(tree)
+    agent, log = make_agent(tmp_path, version=line)
+    before = snapshot(tree)
+
+    code = run(rec, tree, agent)
+
+    assert code == 1
+    err = capsys.readouterr().err
+    assert line.split()[0] in err and "2.1.299" in err and "disallowed_tools" in err, err
+    assert [c["argv"] for c in calls(log)] == [["--version"]]
+    assert snapshot(tree) == before
+    assert (tree / "evals" / "record.json").read_bytes() == previous
+
+
+@pytest.mark.parametrize("number", ["2.1.299", "2.1.346", "2.2.0", "3.0.0", "10.0.0"])
+def test_agent_version_at_or_above_the_minimum_records(rec, tree, tmp_path, number):
+    agent, _ = make_agent(tmp_path, version=f"{number} (Claude Code)")
+
+    assert run(rec, tree, agent) == 0
+
+    record = json.loads((tree / "evals" / "record.json").read_text(encoding="utf-8"))
+    assert record["cases"]["trigger-a"]["agent_version"] == number
 
 
 # ------------------------------------------------------------ the fixture

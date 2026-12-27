@@ -458,7 +458,7 @@
 
 ### T025 — Gravador recusa Claude Code sem disallowed_tools por caso
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T024
 - **Files:**
   - modify: `scripts/evals_record.py`
