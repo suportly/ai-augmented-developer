@@ -56,6 +56,8 @@ def parse_tasks(text: str) -> list[TaskNode]:
             name = f.group(1).strip().lower()
             value = _COMMENT.sub("", f.group(2)).strip()
             in_files = name == "files"
+            if in_files and value not in _DASHES:
+                current.unreadable.append((n, value))
             if name == "depends on":
                 raw_deps[len(tasks) - 1] = "" if value in _DASHES else value
             continue
@@ -108,7 +110,7 @@ def unknown_dependencies(tasks: list[TaskNode]) -> list[tuple[str, str]]:
 class Pair:
     """Two tasks (a before b in the file) sharing at least one exact path.
 
-    ``path``/``roles_*`` describe the most severe shared path. ``severity``: ``block`` (same ``modify`` in both, no
+    ``path`` is the most severe shared path. ``severity``: ``block`` (same ``modify`` in both, no
     dependency), ``warn`` (shared otherwise, no dependency) or ``ok`` (a
     declared dependency, direct or transitive, orders them).
     """
@@ -116,9 +118,6 @@ class Pair:
     a: str
     b: str
     path: str
-    roles_a: tuple[str, ...]
-    roles_b: tuple[str, ...]
-    dependent: bool
     severity: str
 
 
@@ -138,10 +137,6 @@ def _reach_from(by_id: dict[str, TaskNode], start: str) -> set[str]:
 
 def _norm(paths: list[str]) -> list[str]:
     return [posixpath.normpath(p) for p in paths]
-
-
-def _roles(t: TaskNode, path: str) -> tuple[str, ...]:
-    return tuple(r for r in ("create", "modify", "test") if path in _norm(getattr(t, r)))
 
 
 def shared_file_pairs(tasks: list[TaskNode]) -> list[Pair]:
@@ -175,9 +170,6 @@ def shared_file_pairs(tasks: list[TaskNode]) -> list[Pair]:
                     a=ta.id,
                     b=tb.id,
                     path=best[0],
-                    roles_a=_roles(ta, best[0]),
-                    roles_b=_roles(tb, best[0]),
-                    dependent=dependent,
                     severity=best[1],
                 )
             )

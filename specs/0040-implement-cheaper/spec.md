@@ -20,7 +20,7 @@ O benchmark reprovou duas vezes (`docs/benchmark-0030.md`): custo mediano 1,14 e
 
 **Sai:** pacote de revisão e relatório em arquivo (Story 1), laço em rodadas e achados menores (Story 2), níveis de modelo (Story 3), lotes (Story 5), o comando `aiadev tasks scan` e o eval `review-reads-package-file`. O fluxo do `implement` volta ao da 0.31.0.
 
-Critérios e histórias marcados **[retirado]** ficam como registro do que foi construído e medido e **não descrevem o produto**. A numeração não muda porque `tasks.md` aponta para ela. Problema, riscos, premissas e dados tocados abaixo são do desenho original.
+Critérios e histórias marcados **[retirado]** ficam como registro do que foi construído e medido e **não descrevem o produto**. A numeração não muda porque `tasks.md` aponta para ela. Problema, riscos, premissas, dados tocados e efeitos fora de banda abaixo são do desenho original.
 
 <!-- section: Problem -->
 ## Problem

@@ -52,7 +52,7 @@ def test_shared_modify_without_dependency_blocks(tmp_path):
     issues = _check(tmp_path, _feature(tmp_path, *BLOCK))
     (i,) = issues
     assert i.would_abort
-    for part in ("T002", "T004", "src/x.py", "sem `Depends on` entre elas"):
+    for part in ("T002", "T004", "src/x.py", "no `Depends on` between them"):
         assert part in i.message
     assert "declare" in i.message
 

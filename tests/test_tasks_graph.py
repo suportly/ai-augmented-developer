@@ -146,8 +146,7 @@ def test_same_modify_without_dependency_blocks():
         _t("T004", files=[("modify", "src/x.py")]),
     )
     assert (p.a, p.b, p.path) == ("T002", "T004", "src/x.py")
-    assert p.roles_a == ("modify",) and p.roles_b == ("modify",)
-    assert p.dependent is False and p.severity == "block"
+    assert p.severity == "block"
 
 
 def test_shared_only_in_test_or_create_x_test_warns():
@@ -160,7 +159,7 @@ def test_shared_only_in_test_or_create_x_test_warns():
         _t("T001", files=[("create", "src/n.py")]),
         _t("T002", files=[("test", "src/n.py")]),
     )
-    assert q.severity == "warn" and q.roles_a == ("create",) and q.roles_b == ("test",)
+    assert q.severity == "warn"
 
 
 def test_disjoint_files_yield_no_pair():
@@ -174,14 +173,14 @@ def test_direct_and_transitive_dependency_do_not_block():
         _t("T001", files=[("modify", "x.py")]),
         _t("T002", deps="T001", files=[("modify", "x.py")]),
     )
-    assert d.dependent is True and d.severity == "ok"
+    assert d.severity == "ok"
     pairs = _pairs(
         _t("T001", files=[("modify", "x.py")]),
         _t("T002", deps="T001"),
         _t("T003", deps="T002", files=[("modify", "x.py")]),
     )
     (t,) = pairs
-    assert (t.a, t.b) == ("T001", "T003") and t.dependent and t.severity == "ok"
+    assert (t.a, t.b) == ("T001", "T003") and t.severity == "ok"
 
 
 def test_cycle_with_shared_modify_does_not_hang_or_block():
@@ -189,7 +188,7 @@ def test_cycle_with_shared_modify_does_not_hang_or_block():
         _t("T001", deps="T002", files=[("modify", "x.py")]),
         _t("T002", deps="T001", files=[("modify", "x.py")]),
     )
-    assert pairs[0].dependent and pairs[0].severity == "ok"
+    assert pairs[0].severity == "ok"
 
 
 def test_paths_are_normalized_before_comparing():
@@ -243,3 +242,10 @@ def test_depends_on_range_orders_the_tasks_in_between():
         _t("T004", deps="T001–T003", files=[("modify", "x.py")]),
     )
     assert p.severity == "ok"
+
+
+def test_inline_files_value_is_reported_not_dropped():
+    (t,) = parse_tasks("### T001 — X\n- **Files:** `x.py`\n")
+    assert t.unreadable == [(2, "`x.py`")]
+    (t,) = parse_tasks("### T001 — X\n- **Files:** — <!-- none -->\n")
+    assert t.unreadable == []

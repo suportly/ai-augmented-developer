@@ -302,7 +302,7 @@ def _conflict_issues(tasks_path: Path) -> list[PreflightIssue]:
             out.append(
                 PreflightIssue(
                     f"pre-flight: {p.a} and {p.b} both modify {p.path} "
-                    f"sem `Depends on` entre elas — declare `Depends on: {p.a}` in {p.b} "
+                    f"with no `Depends on` between them — declare `Depends on: {p.a}` in {p.b} "
                     "(or split the file) so they do not run in parallel"
                 )
             )
@@ -310,7 +310,7 @@ def _conflict_issues(tasks_path: Path) -> list[PreflightIssue]:
             out.append(
                 PreflightIssue(
                     f"pre-flight: {p.a} and {p.b} share {p.path} "
-                    f"sem `Depends on` entre elas (not blocking) — consider declaring the dependency",
+                    f"with no `Depends on` between them (not blocking) — consider declaring the dependency",
                     would_abort=False,
                 )
             )
