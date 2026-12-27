@@ -506,7 +506,7 @@
 
 ### T027 — Documentação e créditos
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T014, T023, T026
 - **Files:**
   - modify: `CHANGELOG.md`

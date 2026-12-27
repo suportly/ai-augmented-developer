@@ -9,10 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Spec **0041 — upstream adoptions**, adapted from ECC and superpowers (see `CREDITS.md`).
+- `aiadev review log` records a reviewer answer and its findings for a named feature;
+  `aiadev review mark` records a person's decision about one finding.
+- `aiadev tasks check` compares a task's `Files` with the files it is about to deliver. It exits 0
+  when clean or with warnings only, 1 on invalid input and 3 on a new conflict with a pending task.
+- Deferred and contested findings go to `specs/<slug>/.review-findings.jsonl`. It is committed
+  with the feature (`aiadev tasks done` takes it, with the review log, unless git ignores it), so
+  in a public repository the findings are public once pushed.
+- `aiadev preflight finishing-a-branch` lists open deferred findings, the discarded count and the
+  contested ones a person decided; the skill adds them to the PR body. An unreadable
+  `.review-findings.jsonl` aborts it.
+- `finishing-a-branch` cleanup: with modified, untracked or ignored files in the worktree (bar
+  `.aiadev/` and named caches), it asks and removes nothing without an answer. It deletes branches
+  on its own only after confirming the merge of the same commit, else it asks. These are
+  instructions to the agent, not a CLI guard.
+- A finding can be contested with evidence (`CONTESTED` line); the reviewer withdraws or keeps it.
+  A kept one contested again with new evidence goes to a person, who may overrule the reviewer: the
+  task can then close without the reviewer's `APPROVED`.
+- The code reviewer has criteria for silent failures and tests that cannot fail.
+- The plan lists `Uncovered inputs` (up to five) and each task declares `Interfaces`.
+- `systematic-debugging` gets `references/hard-cases.md`: distant origin, flaky wait, leftover state.
+- Eval cases `defect-swallowed-error`, `defect-tautological-test` and `finishing-keeps-uncommitted`.
+  They are not recorded yet, so no result is claimed. `scripts/evals_record.py` now requires
+  Claude Code 2.1.299 or later.
 - `aiadev preflight implement` now compares the files each task declares (spec **0040**). It BLOCKS two
   tasks that `modify` the same file without a `Depends on` between them, direct or transitive, and only
-  warns about other shared files, unreadable `Files` lines and unknown dependencies. 11 of the existing
-  specs in this repository would now be blocked if `implement` ran on them again; `AIADEV_PREFLIGHT=warn`
+  warns about other shared files, unreadable `Files` lines and unknown dependencies. 12 of the existing
+  specs in this repository would now be blocked if `implement` ran on them again (0016 joins the
+  list because of the `Files` reader change below); `AIADEV_PREFLIGHT=warn`
   downgrades the block to a warning. The idea is adapted from
   [obra/superpowers](https://github.com/obra/superpowers) v7.1.0 (MIT, commit `522986d`; see `CREDITS.md`).
 - Benchmark: `benchmark_pairs.py` gets a third rule (orchestrator turns per task), and two larger
@@ -24,6 +49,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `implement` no longer adds a `Co-Authored-By` trailer to commits unless the project's rules ask for it.
   The always-loaded pipeline text grows from 12640 to 12657 tokens for this sentence.
+- **API behaviour change:** `append_review_entry` takes `feature`. Without it, and with more than
+  one directory under `specs/`, it now raises instead of writing to the first one. The review gate
+  calls `aiadev review log`; run `aiadev sync` to update installed skills.
+- `implement` runs `aiadev tasks check` before review (before `tasks done` for prose tasks). Exit 3
+  blocks review and close until `Depends on` is declared, exit 1 must be fixed and rerun, warnings
+  go to the reviewer.
+- The `Files` reader accepts several backticked paths and a trailing note on one line. Unreadable lines in this
+  repository's specs drop from 165 to 18. Paths written after a note on the line are ignored without
+  a warning.
+- The optional graph-provider section of `requesting-code-review` moved to
+  `references/graph-provider.md`.
+- With the 0041 text, the default pipeline path grows from 12657 to 12942 tokens (limit 12957),
+  measured by `scripts/instruction_budget.py`. The benefits were not measured.
+- The six earlier eval cases changed (they now deny `Bash`) and need a new recording; until then
+  the CI check of the eval record fails.
 
 ### Not shipped
 

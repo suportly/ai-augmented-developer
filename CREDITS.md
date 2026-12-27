@@ -10,6 +10,12 @@ The original source for the "skill-first, opinionated workflow" structure. Early
 
 Feature `0040-implement-cheaper` adapts one mechanism from superpowers v7.1.0 (MIT, commit `522986d`): the conflict scan before the first task, here a check in `aiadev preflight implement`. It is written for the `aiadev` CLI; no upstream script or text was copied. Four other mechanisms (review package in a file, round-based fix loop, model tier per role, batches of small tasks) were adapted, measured in our benchmark, failed its acceptance rules as a set, and were withdrawn before release; the credit for the ideas stays.
 
+Feature `0041-upstream-adoptions` adapts more from the same version (MIT, commit `522986d`): from `finishing-a-development-branch`, asking before deleting never-committed files and taking deferred findings to the PR body; from `writing-good-tests.md`, an expected value independent of the code under test and the mutation check; from `receiving-code-review`, verifying a finding and contesting it with evidence; from `writing-plans`, the interfaces a task consumes and produces and the inputs no test covers; from `systematic-debugging`, tracing to the origin, waiting on a condition and isolating the test that leaves state. Each was rewritten for this framework; no upstream script or text was copied.
+
+### [affaan-m/ECC](https://github.com/affaan-m/ECC)
+
+Feature `0041-upstream-adoptions` adapts two ideas from ECC at commit `88e768f` (MIT; on `main` after the v2.2.3 tag): from `change-impact`, comparing the declared impact with the real diff, here `aiadev tasks check`; from the `silent-failure-hunter` agent, listing what to look for in a swallowed error, here in the reviewer criteria. Each was rewritten for this framework; no upstream script or text was copied.
+
 ### [juliusbrussee/caveman](https://github.com/JuliusBrussee/caveman)
 
 The terse-output contract for reviewer subagents (feature `0009`) was adapted from caveman's one-line-per-finding output style — originally a Claude Code skill that compresses model output by roughly 22–87 % (MIT license at time of adaptation). We never bundled caveman itself. The contract was removed in spec 0030 (lean pipeline) for lack of evidence; the credit stays for the lineage. The meme/caveman-voice aesthetic and the companion `cavemem` / `cavekit` tools are out of scope for this framework.

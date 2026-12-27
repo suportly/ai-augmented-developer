@@ -38,3 +38,5 @@
 {"timestamp": "2026-12-27T06:55:21Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T023"}
 {"timestamp": "2026-12-27T06:56:21Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T023"}
 {"timestamp": "2026-12-27T06:57:05Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T026"}
+{"timestamp": "2026-12-27T06:59:06Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T027"}
+{"timestamp": "2026-12-27T07:00:28Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T027"}

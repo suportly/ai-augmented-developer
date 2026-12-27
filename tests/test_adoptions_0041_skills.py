@@ -582,3 +582,136 @@ def test_story6_s4_other_bugs_do_not_load_the_reference() -> None:
     assert DEBUGGING.read_text(encoding="utf-8").count("hard-cases.md") == 1
     assert math.ceil(len(DEBUGGING.read_text(encoding="utf-8")) / 4) <= 602
     assert "hard-cases" not in (ROOT / "docs/pipeline-path.yaml").read_text(encoding="utf-8")
+
+
+# T027: changelog, credits and metrics doc.
+
+
+def _flat(path: str) -> str:
+    return re.sub(r"\s+", " ", (ROOT / path).read_text(encoding="utf-8"))
+
+
+def _unreleased_shipped() -> str:
+    body = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    body = body[body.index("## [Unreleased]") : body.index("\n## [0.31.0]")]
+    assert body.count("### Not shipped") == 1
+    return re.sub(r"\s+", " ", body.split("### Not shipped")[0])
+
+
+def test_changelog_lists_what_0041_adds() -> None:
+    added = _unreleased_shipped().split("### Changed")[0]
+    for needle in (
+        "`aiadev review log`",
+        "`aiadev review mark`",
+        "`aiadev tasks check`",
+        ".review-findings.jsonl`",
+        "`Uncovered inputs`",
+        "`Interfaces`",
+        "hard-cases.md",
+        "`defect-swallowed-error`",
+        "`defect-tautological-test`",
+        "`finishing-keeps-uncommitted`",
+        "2.1.299",
+    ):
+        assert needle in added, needle
+    assert re.search(r"exits? 0[^.]*\b1\b[^.]*\b3\b", added)
+    assert re.search(r"committed[^.]*public repository[^.]*public", added)
+    assert "not recorded yet" in added
+
+
+def test_changelog_states_what_0041_changes() -> None:
+    changed = _unreleased_shipped().split("### Changed")[1]
+    assert "`append_review_entry`" in changed
+    assert "165" in changed and "18" in changed
+    assert re.search(r"after a note[^.]*ignored without a warning", changed)
+    assert re.search(r"grows from 12657 to 12942[^.]*12957", changed)
+    assert "scripts/instruction_budget.py" in changed
+    assert "benefits were not measured" in changed
+
+
+def test_changelog_corrects_the_blocked_spec_count() -> None:
+    shipped = _unreleased_shipped()
+    assert "12 of the existing specs" in shipped and "0016" in shipped
+    assert "11 of the existing specs" not in shipped
+
+
+def test_credits_name_ecc_and_what_0041_adapted() -> None:
+    credits = _flat("CREDITS.md")
+    ecc = credits[credits.index("### [affaan-m/ECC]") :].split(" ### ")[0]
+    for needle in ("`88e768f`", "MIT", "0041", "change-impact", "silent-failure-hunter"):
+        assert needle in ecc, needle
+    assert "no upstream script or text was copied" in ecc
+    sp = credits[credits.index("### [obra/superpowers]") :].split(" ### ")[0]
+    adapted = sp[sp.index("`0041-upstream-adoptions` adapts") :]
+    assert "`522986d`" in adapted
+    assert "no upstream script or text was copied" in adapted
+
+
+def test_metrics_doc_says_findings_are_not_review_rounds() -> None:
+    doc = _flat("docs/metrics.md")
+    assert re.search(r"`\.review-findings\.jsonl`[^.]*não conta como rodada de revisão", doc)
+    assert re.search(r"só o `\.review-log\.jsonl`", doc)
+
+
+def test_changelog_states_the_cleanup_rule_and_its_limit() -> None:
+    shipped = _unreleased_shipped()
+    assert re.search(r"cleanup: with modified, untracked or ignored files", shipped)
+    assert re.search(r"asks and removes nothing without an answer", shipped)
+    assert re.search(r"after confirming the merge of the same commit, else it asks", shipped)
+    assert re.search(r"instructions to the agent, not a CLI guard", shipped)
+
+
+def test_changelog_states_what_reaches_the_pr_and_what_aborts() -> None:
+    shipped = _unreleased_shipped()
+    assert re.search(
+        r"lists open deferred findings, the discarded count and the contested ones a person "
+        r"decided; the skill adds them to the PR body",
+        shipped,
+    )
+    assert re.search(r"unreadable `\.review-findings\.jsonl` aborts it", shipped)
+
+
+def test_changelog_states_who_settles_a_contested_finding() -> None:
+    shipped = _unreleased_shipped()
+    assert re.search(r"`CONTESTED` line[^.]*reviewer withdraws or keeps it", shipped)
+    assert re.search(r"contested again with new evidence goes to a person", shipped)
+    assert re.search(r"may overrule[^.]*close without the reviewer's `APPROVED`", shipped)
+
+
+def test_changelog_names_the_reviewer_criteria_and_the_failing_ci() -> None:
+    shipped = _unreleased_shipped()
+    assert "criteria for silent failures and tests that cannot fail" in shipped
+    assert re.search(r"need a new recording; until then the CI check of the eval record fails", shipped)
+
+
+def test_changelog_states_that_implement_checks_scope_before_review() -> None:
+    changed = _unreleased_shipped().split("### Changed")[1]
+    assert re.search(r"`implement` runs `aiadev tasks check` before review", changed)
+    assert re.search(r"before `tasks done` for prose tasks", changed)
+    assert re.search(r"[Ee]xit 3 blocks review and close until `Depends on` is declared", changed)
+    assert re.search(r"exit 1 must be fixed and rerun", changed)
+    assert re.search(r"warnings go to the reviewer", changed)
+
+
+def test_changelog_limits_the_files_reader_to_backticked_paths() -> None:
+    changed = _unreleased_shipped().split("### Changed")[1]
+    assert re.search(r"several backticked paths and a trailing note", changed)
+
+
+def test_credits_do_not_call_the_ecc_commit_a_release() -> None:
+    credits = _flat("CREDITS.md")
+    assert re.search(r"ECC at commit `88e768f` \(MIT; on `main` after the v2\.2\.3 tag\)", credits)
+    assert "ECC v2.2.3" not in credits
+
+
+def test_credits_name_the_five_superpowers_sources() -> None:
+    credits = _flat("CREDITS.md")
+    adapted = credits[credits.index("`0041-upstream-adoptions` adapts more") :].split(" ### ")[0]
+    for source in (
+        "finishing-a-development-branch",
+        "writing-good-tests.md",
+        "receiving-code-review",
+        "writing-plans",
+        "systematic-debugging",
+    ):
+        assert f"from `{source}`" in adapted, source
