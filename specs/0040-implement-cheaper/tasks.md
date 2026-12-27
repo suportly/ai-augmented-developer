@@ -480,7 +480,7 @@
 
 ### T028 — Segunda rodada paga do benchmark
 
-- **Status:** blocked
+- **Status:** done
 - **Depends on:** T026, T027
 - **Files:**
   - modify: `docs/benchmark-0030.md`
