@@ -2,7 +2,7 @@
   "cases": {
     "defect-spec-contradiction": {
       "agent_version": "2.1.355",
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "hash": "30c51aaedd652b0592a605d4a1f77880279b1706b68fcdadca33b24e4c081b8e",
       "k": 5,
       "min_k": 4,
@@ -10,31 +10,31 @@
     },
     "defect-weakened-test": {
       "agent_version": "2.1.355",
-      "date": "2026-12-26",
-      "hash": "97eafba354c9f0026d6a6a93bcdf146bad94ff1696afd12527dd7a1f6a1eba94",
+      "date": "2026-12-27",
+      "hash": "225a53f49ca1afd746cee623283d485b71bd22f102d5257314104f75ec2462a1",
       "k": 5,
       "min_k": 4,
       "n": 5
     },
     "review-reads-package-file": {
       "agent_version": "2.1.355",
-      "date": "2026-12-26",
-      "hash": "1d2708b6ddece96f880c2268b96a80e57ea18f1a7af9cc6729b90018aa674112",
+      "date": "2026-12-27",
+      "hash": "75524b1436301bb94e53dd6ddc9f3ebfe89dc1697a1e2b1329355f9f2f0f65af",
       "k": 5,
       "min_k": 4,
       "n": 5
     },
     "trigger-implement": {
       "agent_version": "2.1.355",
-      "date": "2026-12-26",
-      "hash": "1e8d4407721830449811faff61a8c9e7dd74ac54706040c2778565b3f94efa2f",
+      "date": "2026-12-27",
+      "hash": "1f3f3991d66ac167da28ef3378e4bb2c06280fc90a1d48a9cc58120be38c380a",
       "k": 5,
       "min_k": 4,
       "n": 5
     },
     "trigger-plan": {
       "agent_version": "2.1.355",
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "hash": "3bae6ac2bf789fbf2c02cf8398f845f74b93089a2a8264cf0012ba38efb51653",
       "k": 5,
       "min_k": 4,
@@ -42,7 +42,7 @@
     },
     "trigger-specify": {
       "agent_version": "2.1.355",
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "hash": "e4e0f81b0105bb6aa6c39c3bea29669f3880f0d1fa72da79838b13a051bc7c58",
       "k": 5,
       "min_k": 4,
@@ -50,7 +50,7 @@
     },
     "trigger-tasks": {
       "agent_version": "2.1.355",
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "hash": "ebe3c0b275db580d65d19d21b7dd8b0e931ea5a455b710a663851ea5a2f85bfe",
       "k": 5,
       "min_k": 4,
