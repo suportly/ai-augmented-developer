@@ -13,7 +13,10 @@ from pathlib import Path
 
 _HEADING = re.compile(r"^###\s+(T\d+)\s*[—–-]\s*(.*?)\s*$")
 _FIELD = re.compile(r"^- \*\*([^*]+?):\*\*\s*(.*?)\s*$")
-_FILE_ITEM = re.compile(r"^\s*-\s+(create|modify|test):\s*`?([^`\s]+)`?\s*$")
+_FILE_ITEM = re.compile(r"^\s*-\s+(create|modify|test):\s*(.*)$")
+_BARE_PATH = re.compile(r"`?([^`\s]+)`?")  # the whole value is one path
+_QUOTED = re.compile(r"`([^`]+)`")
+_PATH_SEP = re.compile(r"(?:\s*(?:,|\+|\be\b|\band\b))+\s*")
 _ID = re.compile(r"T\d+")
 _RANGE_SEP = re.compile(r"\s*(?:[—–-]|\.\.\.?)\s*")
 _COMMENT = re.compile(r"<!--.*?-->")
@@ -63,16 +66,38 @@ def parse_tasks(text: str) -> list[TaskNode]:
             continue
         if in_files and line.strip():
             it = _FILE_ITEM.match(line)
-            if it:
-                getattr(current, it.group(1)).append(it.group(2))
-            elif line.startswith((" ", "\t", "- ")):
-                current.unreadable.append((n, line.strip().lstrip("- ").strip()))
-            else:
+            if not it and not line.startswith((" ", "\t", "- ")):
                 in_files = False
+                continue
+            paths, clean = _item_paths(it.group(2).strip()) if it else ([], False)
+            if it:
+                getattr(current, it.group(1)).extend(paths)
+            if not clean:
+                current.unreadable.append((n, line.strip().lstrip("- ").strip()))
     known = [t.id for t in tasks]
     for i, value in raw_deps.items():
         tasks[i].depends_on = _dependency_ids(value, known)
     return tasks
+
+
+def _item_paths(value: str) -> tuple[list[str], bool]:
+    """Paths of a Files item, and whether all of it was understood.
+
+    Reads the backticked paths at the start of ``value``; what follows the last
+    one is a note. A token with whitespace is not taken as a path and marks the
+    line, so that it is reported instead of silently dropped.
+    """
+    bare = _BARE_PATH.fullmatch(value)
+    if bare:
+        return [bare.group(1)], True
+    tokens: list[str] = []
+    m = _QUOTED.match(value)
+    while m:
+        tokens.append(m.group(1))
+        sep = _PATH_SEP.match(value, m.end())
+        m = _QUOTED.match(value, sep.end()) if sep else None
+    paths = [t for t in tokens if not any(c.isspace() for c in t)]
+    return paths, bool(tokens) and len(paths) == len(tokens)
 
 
 def _dependency_ids(value: str, known: list[str]) -> list[str]:

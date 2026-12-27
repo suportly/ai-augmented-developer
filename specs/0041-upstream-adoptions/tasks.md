@@ -150,7 +150,7 @@
 
 ### T009 — Leitor de Files aceita vários caminhos e nota
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - modify: `src/aiadev/tasks_graph.py`

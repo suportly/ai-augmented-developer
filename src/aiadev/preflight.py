@@ -320,7 +320,7 @@ def _conflict_issues(tasks_path: Path) -> list[PreflightIssue]:
             out.append(
                 PreflightIssue(
                     f"pre-flight: {t.id} has an unreadable Files line (line {line}: {text!r}) "
-                    "— conflicts for this task cannot be checked",
+                    "— what could not be read was not checked for conflicts",
                     would_abort=False,
                 )
             )

@@ -249,3 +249,42 @@ def test_inline_files_value_is_reported_not_dropped():
     assert t.unreadable == [(2, "`x.py`")]
     (t,) = parse_tasks("### T001 — X\n- **Files:** — <!-- none -->\n")
     assert t.unreadable == []
+
+
+# --- Files lines with several paths and notes (spec 0041, T009) ---
+
+
+def _files(line):
+    (t,) = parse_tasks(f"### T001 — X\n- **Files:**\n  - {line}\n")
+    return t
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "modify: `x.py` (new)",
+        "modify: `x.py` — only `helper()`",
+        "modify: `x.py`: see `y.py`",
+    ],
+)
+def test_note_after_the_path_is_ignored(line):
+    t = _files(line)
+    assert t.modify == ["x.py"] and t.unreadable == []
+
+
+@pytest.mark.parametrize("sep", [", ", " + ", " e ", " and ", ", e ", ", and "])
+def test_every_listed_path_is_read(sep):
+    t = _files(f"modify: `a.py`{sep}`b.py`{sep}`c.py` (note)")
+    assert t.modify == ["a.py", "b.py", "c.py"] and t.unreadable == []
+
+
+@pytest.mark.parametrize("line", ["modify: a.py and b.py", "modify: the `x.py` file"])
+def test_line_without_leading_path_stays_unreadable(line):
+    t = _files(line)
+    assert t.modify == [] and t.unreadable == [(3, line)]
+
+
+def test_backticked_token_with_whitespace_is_reported_and_the_paths_are_kept():
+    line = "modify: `a.py`, `npm run build`, `b.py`"
+    t = _files(line)
+    assert t.modify == ["a.py", "b.py"] and t.unreadable == [(3, line)]

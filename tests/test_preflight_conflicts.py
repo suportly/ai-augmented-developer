@@ -88,7 +88,8 @@ def test_unreadable_files_line_is_warned_with_task_and_line(tmp_path):
     f = _feature(tmp_path, _t("T002", raw_files="  - mexer: algo\n"))
     (i,) = _check(tmp_path, f)
     assert not i.would_abort
-    assert "T002" in i.message and "line" in i.message
+    assert "T002" in i.message and "unreadable Files line (line 8" in i.message
+    assert "what could not be read was not checked for conflicts" in i.message
 
 
 def test_unknown_dependency_is_warned(tmp_path):
@@ -137,3 +138,13 @@ def test_cli_env_warn_keeps_exit_zero(tmp_path, monkeypatch):
         main, ["preflight", "implement", "--feature", SLUG, "--format", "json"]
     )
     assert r.exit_code == 0 and json.loads(r.stdout)["ok"] is True
+
+
+def test_second_path_of_a_files_line_blocks(tmp_path):
+    f = _feature(
+        tmp_path,
+        _t("T002", raw_files="  - modify: `src/a.py`, `src/x.py` (note)\n"),
+        _t("T004", files=[("modify", "src/x.py")]),
+    )
+    (i,) = _check(tmp_path, f)
+    assert i.would_abort and "src/x.py" in i.message
