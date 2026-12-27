@@ -20,7 +20,7 @@
 
 ### T001 — Log de revisão vai para a feature informada
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** —
 - **Files:**
   - modify: `src/aiadev/review_log.py`

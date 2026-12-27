@@ -6,7 +6,7 @@ Implements three primitives backing Story 3 (per cl-5 in
 * ``is_non_trivial_change`` — decides whether a diff warrants a code
   review, applying the LOC threshold and the docs/governance exclusions.
 * ``append_review_entry`` — appends a JSON line to
-  ``<workspace>/specs/<branch>/.review-log.jsonl``.
+  ``<workspace>/specs/<feature>/.review-log.jsonl``.
 * ``last_review_entry`` — returns the most recent valid JSON entry from
   the same file, tolerating malformed lines.
 
@@ -104,9 +104,27 @@ def branch_dir_for_workspace(workspace_path: Path) -> Path:
 _branch_dir = branch_dir_for_workspace
 
 
-def append_review_entry(workspace_path: Path, entry: dict) -> None:
-    """Append ``entry`` as a JSON line to the workspace review log."""
-    branch_dir = branch_dir_for_workspace(workspace_path)
+def append_review_entry(
+    workspace_path: Path, entry: dict, feature: str | None = None
+) -> None:
+    """Append ``entry`` as a JSON line to the review log of ``feature``.
+
+    ``feature`` is the directory name under ``specs/``. It may be omitted
+    only when ``specs/`` holds a single directory.
+    """
+    if feature is None:
+        branch_dir = branch_dir_for_workspace(workspace_path)
+        if sum(child.is_dir() for child in branch_dir.parent.iterdir()) > 1:
+            raise ValueError(
+                f"several feature directories under {branch_dir.parent}: pass "
+                "`feature` (`aiadev review log --feature <slug>`)"
+            )
+    else:
+        if feature in ("", ".") or "/" in feature or "\\" in feature or ".." in feature:
+            raise ValueError(f"invalid feature slug: {feature!r}")
+        branch_dir = workspace_path / "specs" / feature
+        if not branch_dir.is_dir():
+            raise FileNotFoundError(f"feature directory not found: {branch_dir}")
     log_path = branch_dir / ".review-log.jsonl"
     line = json.dumps(entry) + "\n"
     with log_path.open("a", encoding="utf-8") as handle:
