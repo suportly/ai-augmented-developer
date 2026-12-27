@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from posixpath import normpath
 
-from aiadev.tasks_graph import TaskNode
+from aiadev.tasks_graph import TaskNode, are_ordered
 
 
 @dataclass(frozen=True)
@@ -54,10 +54,22 @@ def compare(
     # A delivered entry that did not change commits nothing, so it drops out here.
     roots = _normalise(delivered)
     sent = {p for p in touched if _covered(p, roots)}
+    extra = sorted(p for p in sent if not _covered(p, declared))
+    pending = [t for t in tasks if t.id != task_id and t.id not in done]
+    rivals = [
+        (t.id, _normalise(t.modify))
+        for t in pending
+        if not are_ordered(tasks, task_id, t.id)
+    ]
+    claimed = _normalise(p for t in pending for p in t.create + t.modify + t.test)
     return ScopeReport(
-        extra=sorted(p for p in sent if not _covered(p, declared)),
+        extra=extra,
         unchanged=sorted(d for d in declared if not any(_covers(d, p) for p in touched)),
         forgotten=sorted(p for p in touched - sent if _covered(p, declared)),
-        conflicts=[],
-        ownerless=[],
+        conflicts=[
+            (p, other) for p in extra for other, roots in rivals if _covered(p, roots)
+        ],
+        ownerless=sorted(
+            p for p in touched - sent if not _covered(p, declared | claimed)
+        ),
     )

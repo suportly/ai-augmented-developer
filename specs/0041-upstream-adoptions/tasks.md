@@ -183,7 +183,7 @@
 
 ### T011 — Conflito novo com task pendente e alteração sem dono
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T010
 - **Files:**
   - modify: `src/aiadev/task_scope.py`

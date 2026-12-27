@@ -82,7 +82,7 @@ def test_delivered_directory_stands_for_changed_files_inside():
         ["src/"],
         ["src/a/x.py", "src/a/y.py", "other.py"],
     )
-    assert report == ScopeReport(["src/a/y.py"], [], [], [], [])
+    assert report == ScopeReport(["src/a/y.py"], [], [], [], ["other.py"])
 
 
 def test_rename_counts_both_paths_and_deletion_counts_as_delivered():
@@ -95,3 +95,62 @@ def test_rename_counts_both_paths_and_deletion_counts_as_delivered():
 def test_unknown_task_raises():
     with pytest.raises(KeyError):
         compare("T999", [_task()], set(), ["a.py"], {"a.py"}, FEATURE)
+
+
+def _node(tid, depends_on=(), create=(), modify=(), test=()):
+    return TaskNode(
+        id=tid,
+        title="t",
+        line=1,
+        depends_on=list(depends_on),
+        create=list(create),
+        modify=list(modify),
+        test=list(test),
+    )
+
+
+def test_extra_file_in_modify_of_unordered_pending_tasks_is_a_conflict():
+    tasks = [
+        _node("T001", create=["a.py"]),
+        _node("T002", modify=["pkg/", "z.py"]),
+        _node("T003", modify=["z.py", "./z.py"]),
+    ]
+    files = ["z.py", "pkg/x.py"]
+    report = compare("T001", tasks, set(), files, set(files), FEATURE)
+    assert report.conflicts == [("pkg/x.py", "T002"), ("z.py", "T002"), ("z.py", "T003")]
+
+
+def test_no_conflict_with_done_ordered_or_only_creating_tasks():
+    tasks = [
+        _node("T000", modify=["z.py"]),
+        _node("T001", depends_on=["T005"]),
+        _node("T002", depends_on=["T001"], modify=["z.py"]),
+        _node("T003", depends_on=["T002"], modify=["z.py"]),
+        _node("T004", create=["z.py"], test=["z.py"]),
+        _node("T005", depends_on=["T006"]),
+        _node("T006", modify=["z.py"]),
+    ]
+    report = compare("T001", tasks, {"T000"}, ["z.py"], {"z.py"}, FEATURE)
+    assert report.extra == ["z.py"]
+    assert report.conflicts == []
+
+
+def test_changed_file_nobody_declares_is_ownerless():
+    tasks = [
+        _node("T001", create=["mine.py"]),
+        _node("T002", create=["c/"], modify=["m.py"], test=["t.py"]),
+        _node("T003", modify=["finished.py"]),
+    ]
+    changed = {
+        "z.py",
+        "finished.py",
+        "c/new.py",
+        "m.py",
+        "t.py",
+        "mine.py",
+        "sent.py",
+        f"specs/{FEATURE}/tasks.md",
+    }
+    report = compare("T001", tasks, {"T003"}, ["sent.py"], changed, FEATURE)
+    assert report.ownerless == ["finished.py", "z.py"]
+    assert report.forgotten == ["mine.py"]

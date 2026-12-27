@@ -160,6 +160,16 @@ def _reach_from(by_id: dict[str, TaskNode], start: str) -> set[str]:
     return seen
 
 
+def _ordered(reach: dict[str, set[str]], a: str, b: str) -> bool:
+    return b in reach[a] or a in reach[b]
+
+
+def are_ordered(tasks: list[TaskNode], a: str, b: str) -> bool:
+    """A declared dependency, direct or transitive, orders ``a`` and ``b``."""
+    by_id = {t.id: t for t in tasks}
+    return _ordered({i: _reach_from(by_id, i) for i in (a, b)}, a, b)
+
+
 def _norm(paths: list[str]) -> list[str]:
     return [posixpath.normpath(p) for p in paths]
 
@@ -178,7 +188,7 @@ def shared_file_pairs(tasks: list[TaskNode]) -> list[Pair]:
             shared = list(dict.fromkeys(p for p in pa if p in pb))
             if not shared:
                 continue
-            dependent = tb.id in reach[ta.id] or ta.id in reach[tb.id]
+            dependent = _ordered(reach, ta.id, tb.id)
             best: tuple[str, str] | None = None
             for p in shared:
                 if dependent:
