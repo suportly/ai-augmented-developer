@@ -108,5 +108,5 @@ def test_implement_sends_scope_warnings_to_the_reviewer() -> None:
 def test_implement_requires_ready_inputs_beyond_the_preflight() -> None:
     section = _step("## When to use", "## The loop")
     assert re.search(r"Needs a clean `spec\.md`, a ticked Constitution Check and a ready task", section)
-    assert re.search(r"else, or if else, or if pre-flight fails \([^)]*\), invoke the upstream skill", section)
+    assert re.search(r"else, or if pre-flight fails \([^)]*\), invoke the upstream skill", section)
     assert "unless `AIADEV_PREFLIGHT=warn`" in section
