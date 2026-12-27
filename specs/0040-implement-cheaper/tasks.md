@@ -577,14 +577,14 @@
 
 ### T032 — Regravar os evals depois da retirada
 
-- **Status:** blocked
+- **Status:** done
 - **Depends on:** T031
 - **Files:**
   - modify: `evals/record.json`
 - **Spec scenarios:** Success criterion #3
 - **Acceptance:**
-  - [ ] `evals_check.py --check` passa.
-  - [ ] Commit: `test(evals): T032 Regravar os evals depois da retirada`.
+  - [x] `evals_check.py --check` passa.
+  - [x] Commit: `test(evals): T032 Regravar os evals depois da retirada`.
 - **Notes:** Pago (cerca de US$ 4); só com autorização explícita do mantenedor.
 
 ## Parallelization hints
