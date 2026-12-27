@@ -564,13 +564,14 @@
 
 ### T029 — Gravar os nove evals
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T028, T030
 - **Files:**
   - modify: `evals/record.json`
   - modify: `evals/coverage.yaml`
   - modify: `specs/0041-upstream-adoptions/verification.md`
-  - test: `tests/test_evals_check.py`
+  - modify: `CHANGELOG.md`
+  - test: `tests/test_adoptions_0041_skills.py`
 - **Interfaces:** —
 - **Spec scenarios:** Success criterion #1, Success criterion #4
 - **Acceptance:**

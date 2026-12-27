@@ -31,7 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The plan lists `Uncovered inputs` (up to five) and each task declares `Interfaces`.
 - `systematic-debugging` gets `references/hard-cases.md`: distant origin, flaky wait, leftover state.
 - Eval cases `defect-swallowed-error`, `defect-tautological-test` and `finishing-keeps-uncommitted`.
-  They are not recorded yet, so no result is claimed. `scripts/evals_record.py` now requires
+  They are recorded at 4, 5 and 5 of 5. In the two defect cases the reviewer never opened the
+  silent-failures reference (as a plugin, the agent does not find it), so they are no evidence for
+  that text. `scripts/evals_record.py` now requires
   Claude Code 2.1.299 or later.
 - `aiadev preflight implement` now compares the files each task declares (spec **0040**). It BLOCKS two
   tasks that `modify` the same file without a `Depends on` between them, direct or transitive, and only
@@ -62,8 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `references/graph-provider.md`.
 - With the 0041 text, the default pipeline path grows from 12657 to 12942 tokens (limit 12957),
   measured by `scripts/instruction_budget.py`. The benefits were not measured.
-- The six earlier eval cases changed (they now deny `Bash`) and need a new recording; until then
-  the CI check of the eval record fails.
+- The six earlier eval cases changed (they now deny `Bash`) and were recorded again: 5 of 5 each.
 
 ### Fixed
 

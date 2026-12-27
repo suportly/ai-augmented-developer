@@ -616,7 +616,8 @@ def test_changelog_lists_what_0041_adds() -> None:
         assert needle in added, needle
     assert re.search(r"exits? 0[^.]*\b1\b[^.]*\b3\b", added)
     assert re.search(r"committed[^.]*public repository[^.]*public", added)
-    assert "not recorded yet" in added
+    assert re.search(r"recorded at 4, 5 and 5 of 5", added)
+    assert re.search(r"never opened the silent-failures reference", added)
 
 
 def test_changelog_states_what_0041_changes() -> None:
@@ -678,10 +679,10 @@ def test_changelog_states_who_settles_a_contested_finding() -> None:
     assert re.search(r"may overrule[^.]*close without the reviewer's `APPROVED`", shipped)
 
 
-def test_changelog_names_the_reviewer_criteria_and_the_failing_ci() -> None:
+def test_changelog_names_the_reviewer_criteria_and_the_new_recording() -> None:
     shipped = _unreleased_shipped()
     assert "criteria for silent failures and tests that cannot fail" in shipped
-    assert re.search(r"need a new recording; until then the CI check of the eval record fails", shipped)
+    assert re.search(r"six earlier eval cases[^.]*were recorded again: 5 of 5 each", shipped)
 
 
 def test_changelog_states_that_implement_checks_scope_before_review() -> None:
