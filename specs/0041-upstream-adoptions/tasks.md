@@ -524,7 +524,7 @@
 
 ### T028 — Verificação final sem custo
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T008, T012, T027
 - **Files:**
   - create: `specs/0041-upstream-adoptions/verification.md`
