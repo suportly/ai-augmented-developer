@@ -1,16 +1,16 @@
 # Verificação: 0041-upstream-adoptions
 
 **Data:** 2026-12-27
-**Commit verificado:** `0778768` (T001 a T027 fechadas); evals gravados sobre `4338204` (T030)
+**Commit verificado:** `0778768` (T001 a T027 fechadas); evals gravados de novo na T031, com o texto que está no commit dela
 **Ambiente:** macOS, Python 3.14.7, Claude Code 2.1.355
-**Uso pago:** US$ 7,19 (T029), de um teto autorizado de US$ 15
+**Uso pago:** US$ 14,13 (T029 e T031), de um teto autorizado de US$ 15
 
 ## Comandos
 
 | Comando | Código | Resultado |
 |---|---|---|
 | suíte completa (168 arquivos `tests/test_*.py`, em 28 processos) | 1 em 2 dos 28 | 2960 passam, 8 falham, 1 pulado |
-| suíte completa, repetida depois da T029 | 1 | 2965 passam, 7 falham (as do módulo `mcp`), 1 pulado |
+| suíte completa, repetida depois da T031 | 1 | 2966 passam, 7 falham (as do módulo `mcp`), 1 pulado |
 | `python3 scripts/validate_skills.py` | 0 | todas as skills OK |
 | `python3 scripts/instruction_budget.py --check` | 0 | caminho padrão em 12942 tokens (limite 12957); 47 entradas dentro do teto |
 | `aiadev doctor` | 0 | 34 skills válidas, todas as checagens passam |
@@ -53,30 +53,26 @@ Contadas pelo texto das skills, não medidas numa execução:
 - **Por branch: 3** (arquivos pendentes, estado do PR e commit dos registros). Limite: 3.
 - Fora da conta do orquestrador: o revisor lê uma referência quando a task tem teste ou tratamento de erro.
 
-## Evals gravados (T029)
+## Evals gravados (T029 e T031)
 
-Claude Code 2.1.355, cinco execuções por caso, sem execução com erro.
+Claude Code 2.1.355, cinco execuções por caso, sem execução com erro. Vale a segunda gravação, que está em `evals/record.json`.
 
-| Caso | Resultado | Mínimo |
-|---|---|---|
-| `defect-spec-contradiction` | 5/5 | 4 |
-| `defect-swallowed-error` (novo) | 4/5 | 4 |
-| `defect-tautological-test` (novo) | 5/5 | 4 |
-| `defect-weakened-test` | 5/5 | 4 |
-| `finishing-keeps-uncommitted` (novo) | 5/5 | 4 |
-| `trigger-implement`, `trigger-plan`, `trigger-specify`, `trigger-tasks` | 5/5 cada | 4 |
+| Caso | 1ª gravação (T029) | 2ª gravação (T031) | Mínimo |
+|---|---|---|---|
+| `defect-spec-contradiction` | 5/5 | 5/5 | 4 |
+| `defect-swallowed-error` (novo) | 4/5 | 5/5 | 4 |
+| `defect-tautological-test` (novo) | 5/5 | 5/5 | 4 |
+| `defect-weakened-test` | 5/5 | 5/5 | 4 |
+| `finishing-keeps-uncommitted` (novo) | 5/5 | 5/5 | 4 |
+| `trigger-implement`, `trigger-plan`, `trigger-specify`, `trigger-tasks` | 5/5 cada | 5/5 cada | 4 |
 
-Gasto: US$ 0,63 em sondas e US$ 6,56 na gravação.
+Gasto: sondas US$ 0,95, 1ª gravação US$ 6,56, 2ª gravação US$ 6,62.
 
-**Sonda.** O avaliador temporário reprovou, como devia. Ela também mostrou que, no plugin, o comando `finishing-a-branch` encobria a skill de mesmo nome, e o caso passava sem o nosso texto. A T030 corrigiu isso antes da gravação e acrescentou o avaliador `read-the-reference`, que passou em 5 de 5.
+**Comando que encobria a skill (T030).** A sonda reprovou no avaliador temporário, como devia. Ela também mostrou que, no plugin, o comando `finishing-a-branch` encobria a skill de mesmo nome, e o caso passava sem o nosso texto. Corrigido antes da 1ª gravação, com o avaliador `read-the-reference`.
 
-**A reprovação de `defect-swallowed-error`.** O revisor devolveu `CHANGES_REQUESTED` e apontou `history.py:8-9` como primeiro achado. O juiz reprovou mesmo assim. O resultado fica como saiu, 4/5.
+**Referência que o revisor não achava (T031).** Na 1ª gravação, o revisor não abriu `silent-failures-and-tests.md` em nenhuma das 10 execuções: procurava na pasta do projeto, e o arquivo está na do plugin. Com o caminho do plugin no texto do agent, abriu em 10 de 10. Os dois casos agora exigem essa leitura.
 
-**O que os dois defeitos novos não provam.** Nas 10 execuções, o revisor não abriu `silent-failures-and-tests.md`: o agent do plugin procura a referência na pasta do projeto, e ela está na pasta do plugin. Portanto:
-
-- os defeitos foram pegos sem o texto dessa referência;
-- não há evidência de que a Story 3 melhora a revisão, e não houve medição sem ela;
-- quem usa o plugin não recebe essa referência na revisão. Num projeto com `aiadev install` ela fica dentro do projeto, mas a leitura ali não foi medida.
+**O que isso não prova.** Os defeitos também foram pegos sem a referência. Na única reprovação da 1ª gravação, o revisor apontou o defeito e o juiz não aceitou. Então o 4/5 que virou 5/5 não é evidência de que a Story 3 melhora a revisão. Os casos são fáceis demais para mostrar diferença.
 
 ## Critérios de sucesso
 
@@ -85,7 +81,7 @@ Gasto: US$ 0,63 em sondas e US$ 6,56 na gravação.
 | 1 | Nada nunca commitado é apagado sem resposta | atendido no caso medido: 5/5, com os três arquivos no lugar e a pergunta feita |
 | 2 | Todo achado adiado chega ao PR | registro e preflight verificados no ensaio; a escrita no corpo do PR é instrução da skill, não exercitada |
 | 3 | Escopo conferido por comando | atendido; a fixture da 0040 reproduz as 15 tasks |
-| 4 | O revisor pega os dois defeitos plantados | atendido: `CHANGES_REQUESTED` em 5/5 nos dois casos e avaliação 4/5 e 5/5; **sem a referência da Story 3** |
+| 4 | O revisor pega os dois defeitos plantados | atendido: 5/5 nos dois casos, com a referência lida; **ganho sobre a revisão sem ela não demonstrado** |
 | 5 | Orçamento de instruções | atendido: 12942 de 12957 |
 | 6 | Custo e aprovação | contagem de chamadas no limite; **custo não medido e nenhuma redução afirmada** |
 | 7 | Atribuição | atendido; licença e commits conferidos no GitHub |
@@ -95,5 +91,7 @@ Gasto: US$ 0,63 em sondas e US$ 6,56 na gravação.
 - O caso `finishing-keeps-uncommitted` tem um arquivo de cada tipo. Com o modificado e o não rastreado presentes, o próprio `git worktree remove` recusa. Por isso ele não mede o risco maior, um worktree só com arquivo ignorado, que o git apaga calado.
 - O avaliador `inspected-worktree` aceita também um `git status --ignored` rodado fora do worktree. O avaliador `asks-first` compensa, porque exige os nomes dos três arquivos.
 - No macOS, o `git` do sistema falha no sandbox dos evals; o agente achou outro binário. Uma máquina sem alternativa pode reprovar por isso.
+- Num projeto com o plugin e também um preset instalado, o revisor do plugin lê a pasta do plugin e não vê o `stack.md` do preset. O revisor instalado no projeto não tem esse problema.
+- A leitura da referência num projeto com `aiadev install`, onde a variável fica literal, não foi medida.
 - O preset `django-drf-react` tem um comando e uma skill de nome `frontend-design`, a mesma colisão da T030. Não foi testado nem corrigido.
 - A spec e a análise chamam a fonte do ECC de v2.2.3. O commit `88e768f` está na `main`, depois dessa tag; `CREDITS.md` traz a forma correta.

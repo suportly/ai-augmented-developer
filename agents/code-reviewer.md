@@ -38,7 +38,7 @@ Scope under review: a task or the branch.
 ### 5. Performance
 - No synchronous HTTP calls in request handlers; no unindexed queries on large tables; paginate instead of loading whole querysets
 
-If `references/stack.md` of the `requesting-code-review` skill exists, read it for stack-specific checks. Error handling or tests in the diff: also read its `references/silent-failures-and-tests.md`.
+In the `requesting-code-review` skill (plugin: `${CLAUDE_PLUGIN_ROOT}/skills/requesting-code-review`), read `references/stack.md` if it exists; error handling or tests in the diff: also `references/silent-failures-and-tests.md`.
 
 ## Output Format
 
@@ -53,7 +53,7 @@ Cannot list 3? The change is trivial or the review shallow: re-read, or report `
 
 On `APPROVED`, name per new or changed test file one production change that fails it, in `### Why no issues` (trivial change: after the verdict).
 
-Detection, re-dispatch limit and review log: `references/review-gate.md` of `requesting-code-review`.
+For the orchestrator, not you: `references/review-gate.md` of that skill.
 
 ## What NOT to Do
 - No style changes unless they indicate a bug; no architectural refactors beyond the scope; no requirements that weren't in the spec

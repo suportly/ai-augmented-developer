@@ -146,7 +146,8 @@ def test_defect_cases_check_reviewer_dispatch_and_an_llm_verdict() -> None:
         graders = _graders(case)
         dispatch = [g for g in graders if g.get("type") == "tool_used"]
         llm = [g for g in graders if g.get("type") == "llm"]
-        assert len(dispatch) == 1 and len(llm) == 1 and len(graders) == 2, (
+        extra = 1 if case in REVIEWER_DEFECT_CASES else 0  # read-the-reference
+        assert len(dispatch) == 1 and len(llm) == 1 and len(graders) == 2 + extra, (
             f"{case}: expected one tool_used and one llm grader"
         )
         assert dispatch[0].get("tool") == "Agent", f"{case}: dispatch grader must check the Agent tool"
@@ -166,6 +167,21 @@ def test_reviewer_defect_cases_cover_the_reference_and_cannot_write() -> None:
         fm = _frontmatter(EVALS / case / "prompt.md")
         assert {"Write", "Edit", "Bash"} <= set(fm.get("disallowed_tools", [])), case
         assert not {"Write", "Edit", "Bash"} & set(fm.get("allowed_tools", [])), case
+
+
+def test_reviewer_defect_cases_require_the_text_of_the_reference() -> None:
+    # In the first recording (T029) the reviewer never opened it, 0 of 10 runs.
+    reference = (
+        ROOT / "skills/requesting-code-review/references/silent-failures-and-tests.md"
+    ).read_text(encoding="utf-8")
+    agent = (ROOT / "agents/code-reviewer.md").read_text(encoding="utf-8")
+    for case in REVIEWER_DEFECT_CASES:
+        grader = _frontmatter(EVALS / case / "graders" / "read-the-reference.md")
+        assert (grader["type"], grader["target"]) == ("regex", "trace"), case
+        assert re.search(grader["pattern"], json.dumps(reference)), case
+        prompt = (EVALS / case / "prompt.md").read_text(encoding="utf-8")
+        for other in (agent, prompt):
+            assert not re.search(grader["pattern"], json.dumps(other)), case
 
 
 # --- evals_check.py: the record matches content and minimums (T018) ----------

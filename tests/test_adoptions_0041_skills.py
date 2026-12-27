@@ -426,11 +426,17 @@ def test_story3_s4_default_asked_by_the_spec_is_not_a_silent_failure() -> None:
 
 
 def test_story3_s5_detail_is_conditional_and_off_the_pipeline_path() -> None:
+    # Claude Code replaces ${CLAUDE_PLUGIN_ROOT} in a plugin agent's body. Without
+    # the path the agent searched the project and never found the file (T031).
+    folder = "skills/requesting-code-review"
     assert (
-        "Error handling or tests in the diff: also read its "
-        "`references/silent-failures-and-tests.md`."
+        "In the `requesting-code-review` skill (plugin: "
+        f"`${{CLAUDE_PLUGIN_ROOT}}/{folder}`), read `references/stack.md` if it exists; "
+        "error handling or tests in the diff: also `references/silent-failures-and-tests.md`."
     ) in _flat(CODE_REVIEWER)
+    assert DEFECTS_REF == ROOT / folder / "references/silent-failures-and-tests.md"
     assert _flat(CODE_REVIEWER).count("silent-failures-and-tests") == 1
+    assert "For the orchestrator, not you: `references/review-gate.md`" in _flat(CODE_REVIEWER)
     assert DEFECTS_REF.is_file()
     assert "silent-failures" not in (ROOT / "docs/pipeline-path.yaml").read_text(encoding="utf-8")
     assert math.ceil(len(CODE_REVIEWER.read_text(encoding="utf-8")) / 4) <= 802
@@ -616,8 +622,8 @@ def test_changelog_lists_what_0041_adds() -> None:
         assert needle in added, needle
     assert re.search(r"exits? 0[^.]*\b1\b[^.]*\b3\b", added)
     assert re.search(r"committed[^.]*public repository[^.]*public", added)
-    assert re.search(r"recorded at 4, 5 and 5 of 5", added)
-    assert re.search(r"never opened the silent-failures reference", added)
+    assert re.search(r"recorded at 5 of 5 each", added)
+    assert re.search(r"do not show that the text improves a review", added)
 
 
 def test_changelog_states_what_0041_changes() -> None:

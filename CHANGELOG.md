@@ -31,9 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The plan lists `Uncovered inputs` (up to five) and each task declares `Interfaces`.
 - `systematic-debugging` gets `references/hard-cases.md`: distant origin, flaky wait, leftover state.
 - Eval cases `defect-swallowed-error`, `defect-tautological-test` and `finishing-keeps-uncommitted`.
-  They are recorded at 4, 5 and 5 of 5. In the two defect cases the reviewer never opened the
-  silent-failures reference (as a plugin, the agent does not find it), so they are no evidence for
-  that text. `scripts/evals_record.py` now requires
+  They are recorded at 5 of 5 each, and pass only if the agent read the matching reference. The
+  defects were also caught without that text, so they do not show that the text improves a review.
+  `scripts/evals_record.py` now requires
   Claude Code 2.1.299 or later.
 - `aiadev preflight implement` now compares the files each task declares (spec **0040**). It BLOCKS two
   tasks that `modify` the same file without a `Depends on` between them, direct or transitive, and only
@@ -72,6 +72,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`finishing-a-branch`, Claude Code 2.1.355) the command, a short stub, ran and `SKILL.md` was never
   loaded. The plugin manifest now lists only `lang` and `sync`; the other slash names stay and open the
   skill itself, without the stub's argument hint and pre-approved tools. Projects set up with `aiadev install` keep every command under `aia:`.
+
+- Claude Code plugin: the `code-reviewer` agent looked for the `requesting-code-review` references in
+  the project and never found them. It now gets the plugin path from `${CLAUDE_PLUGIN_ROOT}`.
 
 ### Not shipped
 

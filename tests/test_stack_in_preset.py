@@ -112,8 +112,9 @@ AGENT_STACK_WORDS = re.compile(
 )
 AGENT_READ_LINES = {
     "code-reviewer": (
-        "If `references/stack.md` of the `requesting-code-review` skill exists, "
-        "read it for stack-specific checks."
+        "In the `requesting-code-review` skill (plugin: "
+        "`${CLAUDE_PLUGIN_ROOT}/skills/requesting-code-review`), read "
+        "`references/stack.md` if it exists"
     ),
     "plan-document-reviewer": (
         "If `references/stack.md` of the `plan` skill exists, "

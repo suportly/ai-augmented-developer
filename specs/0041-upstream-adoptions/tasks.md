@@ -582,6 +582,31 @@
   - [ ] Commit: `test(evals): T029 Gravar os nove evals`.
 - **Notes:** **Autorizada pelo mantenedor em 2026-12-27, na conversa, com teto de US$ 15 incluída a sonda.** Estimativa: US$ 6; teto proposto: US$ 15, incluída a sonda. Primeiro a sonda da fase 6 do plano: só o caso do worktree, uma execução, com um avaliador temporário que deve reprovar e sai antes da gravação. Depois, nove casos com cinco execuções cada. Se a Story 3 não atingir o critério ou só aumentar reprovações, propor a retirada dela. Sem autorização, os critérios constam como não medidos. **Incidente (2026-12-27):** a sonda reprovou no avaliador temporário, como devia, mas no plugin o comando `commands/finishing-a-branch.md` encobre a skill de mesmo nome, e o `SKILL.md` nunca é carregado; o caso passava sem exercitar o texto. Com os comandos de nome repetido fora do manifesto, num clone, a skill e a referência foram lidas em 2 de 2 execuções. Gasto até aqui: US$ 0,63. O mantenedor mandou corrigir na 0041 (T030) e então gravar.
 
+### T031 — Revisor do plugin encontra a referência
+
+- **Status:** done
+- **Depends on:** T029
+- **Files:**
+  - modify: `agents/code-reviewer.md`
+  - create: `evals/defect-swallowed-error/graders/read-the-reference.md`
+  - create: `evals/defect-tautological-test/graders/read-the-reference.md`
+  - modify: `evals/coverage.yaml`
+  - modify: `evals/record.json`
+  - modify: `CHANGELOG.md`
+  - modify: `specs/0041-upstream-adoptions/verification.md`
+  - test: `tests/test_adoptions_0041_skills.py`
+  - test: `tests/test_evals_check.py`
+  - test: `tests/test_stack_in_preset.py`
+- **Interfaces:** —
+- **Spec scenarios:** Success criterion #4
+- **Acceptance:**
+  - [ ] Teste escrito e observado falhando pelo motivo declarado.
+  - [ ] Os dois casos de defeito só passam se a referência foi lida.
+  - [ ] Revisor em no máximo 799 tokens e caminho padrão em no máximo 12942.
+  - [ ] Evals gravados de novo, com o gasto registrado.
+  - [ ] Commit: `fix(code-reviewer): T031 Revisor do plugin encontra a referência`.
+- **Notes:** Autorizada pelo mantenedor em 2026-12-27, com a nova gravação, dentro do teto de US$ 15 da T029 (restavam US$ 7,81 antes das sondas desta task). A documentação do Claude Code diz que `${CLAUDE_PLUGIN_ROOT}` é trocado pelo caminho no corpo de um agent de plugin. Fora do plugin a variável fica literal, e o revisor usa a pasta da skill no projeto.
+
 ## Parallelization hints
 
 - Parallel group A: T001, T002, T009 (arquivos disjuntos).
