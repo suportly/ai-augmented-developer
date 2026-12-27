@@ -167,7 +167,7 @@
 
 ### T010 — Comparar o declarado com o entregue
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T009
 - **Files:**
   - create: `src/aiadev/task_scope.py`
