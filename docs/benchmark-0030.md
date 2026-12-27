@@ -239,7 +239,7 @@ execução em `benchmark-0030/runs-0040/`.
 Executada em 2026-12-27 (UTC), no Claude Code 2.1.355, sessão principal em
 `sonnet`, com `claude -p` real: 10 sessões, 5 pares em paralelo, cada um com
 cópia própria do framework. Braço **antes** = `ef90ea0` (0.31.0); braço
-**depois** = `93e4a73` (com o ajuste da T026). Projeto, protocolo e regras,
+**depois** = `546f5ed` (com o ajuste da T026). Projeto, protocolo e regras,
 fixados antes da rodada, em
 [`ledger-0040/`](./benchmark-0030/ledger-0040/README.md). Gasto: US$ 22,63.
 Nenhuma sessão foi interrompida, bateu no teto ou foi refeita.
@@ -320,4 +320,4 @@ por execução em `benchmark-0030/runs-0040-r2/`.
 Em 2026-12-27 o mantenedor decidiu não entregar o fluxo medido. O `implement` volta ao da
 0.31.0; ficam a checagem de conflitos no preflight, a proibição do trailer
 `Co-Authored-By` e este benchmark. O código medido está no histórico do PR #78, nos commits
-`a1342cb` e `93e4a73`. As rodadas mediram o conjunto, não cada mecanismo.
+`a1342cb` e `546f5ed`. As rodadas mediram o conjunto, não cada mecanismo.
