@@ -253,7 +253,7 @@
 
 ### T015 — Gate de revisão usa aiadev review log
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T005
 - **Files:**
   - modify: `skills/requesting-code-review/references/review-gate.md`
