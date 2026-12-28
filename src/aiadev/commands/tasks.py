@@ -17,12 +17,15 @@ Index safety: the command refuses (exit 1, nothing changed) if any path it
 would commit (FILES, ``tasks.md``, review files) already has staged changes, so
 rollback never needs an index snapshot. The commit uses ``--only -- <paths>``, so unrelated staged files
 stay staged and out of the commit. FILES resolve against the cwd; pathspecs
-are literal (no globbing or magic).
+are literal (no globbing or magic). A path removed with ``git rm`` is refused
+with a request to unstage it, after which ``done`` commits the deletion.
 
 ``tasks check`` (spec 0041, ADR-3) takes the same FILES list before ``done``,
 compares it with the task's ``Files`` and ``git status``, and writes nothing.
 Unlike ``done``, it also accepts a path that only HEAD still has (a staged
-deletion, or the old side of a staged rename). Exit codes:
+deletion, or the old side of a staged rename). It warns about a delivered path
+with staged changes, which ``done`` would refuse, and about unreadable ``Files``
+lines of other unfinished tasks. Exit codes:
 
 * 0: no deviation, or warnings only (on stdout);
 * 1: invalid input, with the reason on stderr;
@@ -33,6 +36,7 @@ deletion, or the old side of a staged rename). Exit codes:
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -102,9 +106,18 @@ def _resolve_files(
         if not path.is_relative_to(repo):
             _fail(f"{raw}: outside the repository")
         if not path.exists() and not known(repo, path):
+            if _in_head(repo, path):  # gone from the index too: a staged deletion
+                _fail(
+                    f"{raw}: already has staged changes (deletion); unstage it first with "
+                    f"`git restore --staged -- {shlex.quote(raw)}` (nothing was changed)"
+                )
             _fail(f"{raw}: file does not exist")
         out.append(path.relative_to(repo).as_posix())
     return out
+
+
+def _has_staged(repo: Path, rel: str) -> bool:
+    return _git(repo, "diff", "--cached", "--quiet", "--", rel).returncode != 0
 
 
 def _locate(feature: str) -> tuple[Path, Path, Path]:
@@ -158,8 +171,36 @@ def _changed(repo: Path) -> set[str]:
     return {entry[3:] for entry in out.split("\0") if entry}
 
 
+def _warnings(
+    repo: Path,
+    cwd: Path,
+    tasks_rel: str,
+    others: list[TaskNode],
+    delivered: list[str],
+) -> list[str]:
+    """What `check` could not compare, and what `done` will refuse."""
+    lines = [
+        f"WARNING: {t.id} (not done): unreadable Files line at {tasks_rel}:{n}: {text}; "
+        "conflicts with it could not be checked"
+        for t in others
+        for n, text in t.unreadable
+    ]
+    for p in dict.fromkeys(delivered):
+        if _has_staged(repo, p):
+            shown = shlex.quote(os.path.relpath(repo / p, cwd))
+            lines.append(
+                f"WARNING: {p} already has staged changes; `tasks done` will refuse it "
+                f"until you run `git restore --staged -- {shown}`"
+            )
+    return lines
+
+
 def _scope_lines(
-    task_id: str, tasks: list[TaskNode], report: ScopeReport, tasks_rel: str
+    task_id: str,
+    tasks: list[TaskNode],
+    report: ScopeReport,
+    tasks_rel: str,
+    warnings: list[str],
 ) -> list[str]:
     deps = {t.id: t.depends_on for t in tasks}
     lines = [
@@ -183,6 +224,7 @@ def _scope_lines(
             f"{len(report.ownerless)} changed files have no owner in total; "
             f"first {_OWNERLESS_SHOWN} listed"
         )
+    lines += warnings
     return [f"{task_id}: {line}" for line in lines or ["ok, no deviation from Files"]]
 
 
@@ -214,7 +256,7 @@ def done_command(task_id: str, feature: str, message: str, files: tuple[str, ...
     trail = _review_trail(repo, tasks_md.parent)
     to_add = list(dict.fromkeys([*rel_files, tasks_rel, *trail]))
     for p in to_add:
-        if _git(repo, "diff", "--cached", "--quiet", "--", p).returncode != 0:
+        if _has_staged(repo, p):
             _fail(f"{p} already has staged changes; unstage it first (nothing was changed)")
 
     try:
@@ -290,7 +332,9 @@ def check_command(task_id: str, feature: str, files: tuple[str, ...]) -> None:
         _fail(str(exc))
     done = {r.id for r in rows if r.status == "done"}
     report = compare(task_id, tasks, done, delivered, changed, feature)
-    for line in _scope_lines(task_id, tasks, report, tasks_rel):
+    others = [t for t in tasks if t.id != task_id and t.id not in done]
+    warnings = _warnings(repo, cwd, tasks_rel, others, delivered)
+    for line in _scope_lines(task_id, tasks, report, tasks_rel, warnings):
         click.echo(line)
     if report.conflicts:
         sys.exit(_CONFLICT_EXIT)

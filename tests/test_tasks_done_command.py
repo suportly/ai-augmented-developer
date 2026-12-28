@@ -365,3 +365,28 @@ def test_check_ignore_error_aborts_before_any_change(
     res = _run("T001", "--feature", SLUG, "--commit", "m")
     assert res.exit_code == 1 and "boom" in res.output
     assert _status(repo) == "pending"
+
+
+# --- spec 0041 T034: a path removed with `git rm` ---------------------------
+
+
+def test_git_rm_path_asks_to_unstage_and_then_commits_the_deletion(repo: Path) -> None:
+    _git(repo, "rm", "-q", "keep.txt")
+    res = _run("T001", "--feature", SLUG, "--commit", "m", "keep.txt")
+    assert res.exit_code == 1
+    assert "already has staged changes" in res.output
+    assert "git restore --staged -- keep.txt" in res.output
+    assert "does not exist" not in res.output
+    assert _status(repo) == "pending"
+    assert _git(repo, "diff", "--cached", "--name-only").split() == ["keep.txt"]
+
+    _git(repo, "restore", "--staged", "--", "keep.txt")
+    res = _run("T001", "--feature", SLUG, "--commit", "m", "keep.txt")
+    assert res.exit_code == 0, res.output
+    assert "D\tkeep.txt" in _git(repo, "show", "--name-status", "--format=")
+    assert _git(repo, "status", "--porcelain").strip() == ""
+
+
+def test_path_that_never_existed_still_does_not_exist(repo: Path) -> None:
+    res = _run("T001", "--feature", SLUG, "--commit", "m", "nope.txt")
+    assert res.exit_code == 1 and "file does not exist" in res.output

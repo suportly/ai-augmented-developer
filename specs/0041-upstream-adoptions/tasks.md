@@ -645,7 +645,7 @@
 
 ### T034 — tasks check avisa sobre lista ilegível e arquivo removido do índice
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T031
 - **Files:**
   - modify: `src/aiadev/commands/tasks.py`

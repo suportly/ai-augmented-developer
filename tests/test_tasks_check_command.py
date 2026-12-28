@@ -28,7 +28,7 @@ TASKS = """# Tasks
 
 ### T003 — unreadable
 
-- **Status:** pending
+- **Status:** done
 - **Files:**
   - modify: `keep.txt`
   - create: the new module
@@ -217,7 +217,11 @@ def test_rename_counts_both_paths_and_deletion_counts_as_delivered(repo: Path) -
     _git(repo, "config", "status.renames", "true")
     _git(repo, "mv", "old.txt", "new.txt")
     (repo / "gone.txt").unlink()
-    assert _lines("old.txt", "new.txt", "gone.txt") == ["T001: outside Files: new.txt"]
+    assert _lines("old.txt", "new.txt", "gone.txt") == [
+        "T001: outside Files: new.txt",
+        _staged_warning("old.txt"),
+        _staged_warning("new.txt"),
+    ]
 
 
 def test_ownerless_is_cut_at_twenty_with_the_total(repo: Path) -> None:
@@ -295,3 +299,70 @@ def test_writes_neither_the_index_nor_the_tree(repo: Path) -> None:
 
     assert (repo / ".git" / "index").read_bytes() == index
     assert tree() == before
+
+
+# T034: what `check` cannot verify, or `done` will refuse.
+
+
+def test_unreadable_line_of_another_pending_task_is_a_warning(repo: Path) -> None:
+    line = TASKS.splitlines().index("  - create: the new module") + 1
+    head, _, tail = TASKS.rpartition("**Status:** done")
+    (repo / TASKS_REL).write_text(head + "**Status:** pending" + tail, encoding="utf-8")
+    _write(repo, "keep.txt")
+    out = _lines("keep.txt")
+    assert out == [
+        f"T001: WARNING: T003 (not done): unreadable Files line at {TASKS_REL}:{line}: "
+        "create: the new module; conflicts with it could not be checked"
+    ]
+
+
+def test_unreadable_line_of_a_done_task_is_silent(repo: Path) -> None:
+    _write(repo, "keep.txt")
+    assert _lines("keep.txt") == ["T001: ok, no deviation from Files"]
+
+
+def test_unreadable_warning_keeps_the_conflict_exit_code(repo: Path) -> None:
+    tasks = (
+        _block("T001", "keep.txt")
+        + _block("T002", "shared.txt")
+        + "### T003 — t\n\n- **Status:** pending\n- **Files:**\n  - create: the new module\n"
+    )
+    _commit(repo, tasks, "shared.txt")
+    _write(repo, "keep.txt", "shared.txt")
+    out = _lines("keep.txt", "shared.txt", code=3)
+    assert any("CONFLICT: T002" in x for x in out)
+    assert any("WARNING: T003" in x for x in out)
+
+
+def _staged_warning(path: str) -> str:
+    return (
+        f"T001: WARNING: {path} already has staged changes; `tasks done` will refuse it "
+        f"until you run `git restore --staged -- {path}`"
+    )
+
+
+@pytest.mark.parametrize("change", [("add", "keep.txt"), ("rm", "-q", "-f", "keep.txt")])
+def test_staged_delivered_path_is_a_warning(repo: Path, change: tuple[str, ...]) -> None:
+    _commit(repo, _block("T001", "keep.txt"))
+    _write(repo, "keep.txt")
+    _git(repo, *change)
+    index = (repo / ".git" / "index").read_bytes()
+    assert _lines("keep.txt") == [_staged_warning("keep.txt")]
+    assert (repo / ".git" / "index").read_bytes() == index
+
+
+def test_delivered_directory_with_a_staged_change_is_a_warning(repo: Path) -> None:
+    _commit(repo, _block("T001", "pkg"), "pkg/a.py")
+    _write(repo, "pkg/a.py")
+    _git(repo, "add", "pkg/a.py")
+    assert _lines("pkg") == [_staged_warning("pkg")]
+
+
+def test_suggested_unstage_path_works_from_a_subdirectory(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _commit(repo, _block("T001", "sub"), "sub/a b.txt")
+    _write(repo, "sub/a b.txt")
+    _git(repo, "add", "-A")
+    monkeypatch.chdir(repo / "sub")
+    assert any("`git restore --staged -- 'a b.txt'`" in x for x in _lines("a b.txt"))
