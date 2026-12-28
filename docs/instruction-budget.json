@@ -94,8 +94,8 @@
     "path:total": {
       "origin": 21717,
       "baseline": 12715,
-      "teto": 12657,
-      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; 0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor)"
+      "teto": 12957,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; 0033: linha **UI:** no template da spec; o teto sobe 3 tokens alem da folga anterior de 13 (nao coberto por cl-1, informado ao mantenedor); 0041 (cl-3): o implement confere o escopo com aiadev tasks check antes da revisao (T016); 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017); 0041 (cl-3): o fechamento commita os registros de revisao e leva os achados adiados ao PR (T018); 0041 (cl-3): a limpeza confere o worktree e nao remove nada com arquivo pendente; o detalhe fica em references/pending-files.md, fora do caminho (T019); 0041: a secao do provider de grafo vai para references/graph-provider.md, lida so com provider configurado (T019); 0041: corta a repeticao entre registrar o veredito e tratar o retorno da revisao (ADR-11, T019); 0041 (cl-3): o revisor trata como bloqueante a falha silenciosa e o teste que nao pode falhar e nomeia a mudanca que quebraria cada teste (T020); 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021); 0041 (cl-3): o plano lista ate cinco entradas nao cobertas e a skill tasks as transforma em teste ou devolve ao clarify (T022); 0041 (cl-3): o commit dos registros leva so os registros, e o worktree limpo e removido mesmo com o veredito local nao ignorado (T035)"
     },
     "path:skills/specify/SKILL.md": {
       "baseline": 1180,
@@ -119,8 +119,8 @@
     },
     "path:skills/plan/SKILL.md": {
       "baseline": 772,
-      "teto": 772,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 778,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): o plano lista ate cinco entradas nao cobertas e a skill tasks as transforma em teste ou devolve ao clarify (T022)"
     },
     "path:templates/plan-template.md": {
       "baseline": 611,
@@ -139,18 +139,18 @@
     },
     "path:skills/tasks/SKILL.md": {
       "baseline": 573,
-      "teto": 573,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 588,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021); 0041 (cl-3): o plano lista ate cinco entradas nao cobertas e a skill tasks as transforma em teste ou devolve ao clarify (T022)"
     },
     "path:templates/tasks-template.md": {
       "baseline": 419,
-      "teto": 419,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 434,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021)"
     },
     "path:skills/implement/SKILL.md": {
       "baseline": 1500,
-      "teto": 1354,
-      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013"
+      "teto": 1418,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013; 0041 (cl-3): o implement confere o escopo com aiadev tasks check antes da revisao (T016); 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017); 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021)"
     },
     "path:skills/test-driven-development/SKILL.md": {
       "baseline": 358,
@@ -159,13 +159,13 @@
     },
     "path:agents/code-reviewer.md": {
       "baseline": 789,
-      "teto": 789,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 799,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): o revisor trata como bloqueante a falha silenciosa e o teste que nao pode falhar e nomeia a mudanca que quebraria cada teste (T020)"
     },
     "path:skills/requesting-code-review/SKILL.md": {
       "baseline": 747,
-      "teto": 747,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 653,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017); 0041: a secao do provider de grafo vai para references/graph-provider.md, lida so com provider configurado (T019); 0041: corta a repeticao entre registrar o veredito e tratar o retorno da revisao (ADR-11, T019)"
     },
     "path:skills/requesting-code-review/references/review-gate.md": {
       "baseline": 521,
@@ -173,8 +173,8 @@
     },
     "path:skills/finishing-a-branch/SKILL.md": {
       "baseline": 349,
-      "teto": 349,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 560,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): o fechamento commita os registros de revisao e leva os achados adiados ao PR (T018); 0041 (cl-3): a limpeza confere o worktree e nao remove nada com arquivo pendente; o detalhe fica em references/pending-files.md, fora do caminho (T019); 0041 (cl-3): o commit dos registros leva so os registros, e o worktree limpo e removido mesmo com o veredito local nao ignorado (T035)"
     },
     "skill:analyze": {
       "baseline": 970,
@@ -197,18 +197,18 @@
     },
     "skill:finishing-a-branch": {
       "baseline": 349,
-      "teto": 349,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 560,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): o fechamento commita os registros de revisao e leva os achados adiados ao PR (T018); 0041 (cl-3): a limpeza confere o worktree e nao remove nada com arquivo pendente; o detalhe fica em references/pending-files.md, fora do caminho (T019); 0041 (cl-3): o commit dos registros leva so os registros, e o worktree limpo e removido mesmo com o veredito local nao ignorado (T035)"
     },
     "skill:implement": {
       "baseline": 1500,
-      "teto": 1354,
-      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013"
+      "teto": 1418,
+      "reason": "0040: frase que proibe o trailer de coautoria nos commits do implement; antes T013; 0041 (cl-3): o implement confere o escopo com aiadev tasks check antes da revisao (T016); 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017); 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021)"
     },
     "skill:plan": {
       "baseline": 772,
-      "teto": 772,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 778,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): o plano lista ate cinco entradas nao cobertas e a skill tasks as transforma em teste ou devolve ao clarify (T022)"
     },
     "skill:product": {
       "baseline": 958,
@@ -217,8 +217,8 @@
     },
     "skill:requesting-code-review": {
       "baseline": 747,
-      "teto": 747,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 653,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): contestar um achado com evidencia, uma frase apontando para a referencia (T017); 0041: a secao do provider de grafo vai para references/graph-provider.md, lida so com provider configurado (T019); 0041: corta a repeticao entre registrar o veredito e tratar o retorno da revisao (ADR-11, T019)"
     },
     "skill:specify": {
       "baseline": 1180,
@@ -227,8 +227,8 @@
     },
     "skill:systematic-debugging": {
       "baseline": 562,
-      "teto": 562,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 600,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041: linha condicional que aponta references/hard-cases.md para tres casos dificeis, fora do caminho padrao (T023)"
     },
     "skill:task-context": {
       "baseline": 751,
@@ -236,8 +236,8 @@
     },
     "skill:tasks": {
       "baseline": 573,
-      "teto": 573,
-      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%"
+      "teto": 588,
+      "reason": "T056: baseline rebaixado ap\u00f3s a meta de 40%; 0041 (cl-3): campo Interfaces nas tasks, conferido pela skill tasks e copiado para o prompt do implementer (T021); 0041 (cl-3): o plano lista ate cinco entradas nao cobertas e a skill tasks as transforma em teste ou devolve ao clarify (T022)"
     },
     "skill:test-driven-development": {
       "baseline": 358,

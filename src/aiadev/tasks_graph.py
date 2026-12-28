@@ -13,7 +13,10 @@ from pathlib import Path
 
 _HEADING = re.compile(r"^###\s+(T\d+)\s*[—–-]\s*(.*?)\s*$")
 _FIELD = re.compile(r"^- \*\*([^*]+?):\*\*\s*(.*?)\s*$")
-_FILE_ITEM = re.compile(r"^\s*-\s+(create|modify|test):\s*`?([^`\s]+)`?\s*$")
+_FILE_ITEM = re.compile(r"^\s*-\s+(create|modify|test):\s*(.*)$")
+_BARE_PATH = re.compile(r"`?([^`\s]+)`?")  # the whole value is one path
+_QUOTED = re.compile(r"`([^`]+)`")
+_PATH_SEP = re.compile(r"(?:\s*(?:,|\+|\be\b|\band\b))+\s*")
 _ID = re.compile(r"T\d+")
 _RANGE_SEP = re.compile(r"\s*(?:[—–-]|\.\.\.?)\s*")
 _COMMENT = re.compile(r"<!--.*?-->")
@@ -63,16 +66,38 @@ def parse_tasks(text: str) -> list[TaskNode]:
             continue
         if in_files and line.strip():
             it = _FILE_ITEM.match(line)
-            if it:
-                getattr(current, it.group(1)).append(it.group(2))
-            elif line.startswith((" ", "\t", "- ")):
-                current.unreadable.append((n, line.strip().lstrip("- ").strip()))
-            else:
+            if not it and not line.startswith((" ", "\t", "- ")):
                 in_files = False
+                continue
+            paths, clean = _item_paths(it.group(2).strip()) if it else ([], False)
+            if it:
+                getattr(current, it.group(1)).extend(paths)
+            if not clean:
+                current.unreadable.append((n, line.strip().lstrip("- ").strip()))
     known = [t.id for t in tasks]
     for i, value in raw_deps.items():
         tasks[i].depends_on = _dependency_ids(value, known)
     return tasks
+
+
+def _item_paths(value: str) -> tuple[list[str], bool]:
+    """Paths of a Files item, and whether all of it was understood.
+
+    Reads the backticked paths at the start of ``value``; what follows the last
+    one is a note. A token with whitespace is not taken as a path and marks the
+    line, so that it is reported instead of silently dropped.
+    """
+    bare = _BARE_PATH.fullmatch(value)
+    if bare:
+        return [bare.group(1)], True
+    tokens: list[str] = []
+    m = _QUOTED.match(value)
+    while m:
+        tokens.append(m.group(1))
+        sep = _PATH_SEP.match(value, m.end())
+        m = _QUOTED.match(value, sep.end()) if sep else None
+    paths = [t for t in tokens if not any(c.isspace() for c in t)]
+    return paths, bool(tokens) and len(paths) == len(tokens)
 
 
 def _dependency_ids(value: str, known: list[str]) -> list[str]:
@@ -135,6 +160,16 @@ def _reach_from(by_id: dict[str, TaskNode], start: str) -> set[str]:
     return seen
 
 
+def _ordered(reach: dict[str, set[str]], a: str, b: str) -> bool:
+    return b in reach[a] or a in reach[b]
+
+
+def are_ordered(tasks: list[TaskNode], a: str, b: str) -> bool:
+    """A declared dependency, direct or transitive, orders ``a`` and ``b``."""
+    by_id = {t.id: t for t in tasks}
+    return _ordered({i: _reach_from(by_id, i) for i in (a, b)}, a, b)
+
+
 def _norm(paths: list[str]) -> list[str]:
     return [posixpath.normpath(p) for p in paths]
 
@@ -153,7 +188,7 @@ def shared_file_pairs(tasks: list[TaskNode]) -> list[Pair]:
             shared = list(dict.fromkeys(p for p in pa if p in pb))
             if not shared:
                 continue
-            dependent = tb.id in reach[ta.id] or ta.id in reach[tb.id]
+            dependent = _ordered(reach, ta.id, tb.id)
             best: tuple[str, str] | None = None
             for p in shared:
                 if dependent:

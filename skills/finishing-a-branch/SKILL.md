@@ -3,37 +3,27 @@ name: finishing-a-branch
 description: Use after code review is approved to finalize, push, open PR, and clean up the development branch.
 ---
 
-# Finishing a Development Branch
+- `aiadev preflight finishing-a-branch --feature <slug>` exits 0 (needs `.aiadev/review.yaml` `status: approved`; debug: `AIADEV_PREFLIGHT=warn`).
+- No outstanding CHANGES_REQUESTED (or the person decided: `skills/requesting-code-review/references/contested-findings.md`); tests, types, lint, migrations clean
+- Review records changed? `git add 'specs/<feature>/.review-*.jsonl' && git commit -m 'chore: review records' -- 'specs/<feature>/.review-*.jsonl'`. First, only on the person's word, discard: `aiadev review mark <ID> --feature <slug> --as discarded`. Marks changed after preflight? Rerun it.
+- `git fetch origin && git rebase origin/main`
 
-## Pre-Flight Checklist
+Commits: `feat(<app>): short description`.
 
-- [ ] `aiadev preflight finishing-a-branch --feature <slug>` exits 0. It refuses unless `.aiadev/review.yaml` records `status: approved` (bypass `AIADEV_PREFLIGHT=warn`, debug only).
-- [ ] No outstanding CHANGES_REQUESTED; tests, types, lint clean; migrations (if any) clean
-- [ ] Rebased: `git fetch origin && git rebase origin/main`
+`git push origin <branch-name>`; PR: Summary, Traceability (`Closes #<issue>`, spec, plan), Test Plan (exact commands, Article IV; smoke test).
 
-## Commits
+PR body adds only what preflight printed: open findings (`file:line — text`), discarded count, person's decisions; plus `review.yaml`'s `reason` with `approved`. No empty section.
 
-Squash messy commits into logical units (`git rebase -i HEAD~N`). Format: `feat(<app>): short description`, body bullets, `Closes #<issue>`.
+Spec status: `PR Open — #<n>`; notify reviewers.
 
-## Push and open PR
+## Clean up
 
-`git push origin <branch-name>`, then open the PR with:
+Approved and green: prefer squash.
 
-```markdown
-## Summary
-- [What was built; key decisions]
+Own worktree: first run in it `git status --short --ignored=matching -uall`. Of `??`/`!!` entries only, drop `.aiadev/` and directories named exactly `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `node_modules`; tracked changes always count. Nothing left: no question; delete the dropped `??` entries, then `git worktree remove`, never `--force`. Anything left or any failure: remove nothing, follow `references/pending-files.md`.
 
-## Traceability
-- Closes #<issue>; Spec: `specs/<feature>/spec.md`; Plan: `specs/<feature>/plan.md`
+Main checkout: remove only the branch, no files; run `git switch --no-overwrite-ignore main` (fails: stop, ask, never force).
 
-## Test Plan
-- [ ] Suite, types and lint clean (list the exact commands run, Article IV); manual smoke test
-```
-
-Then set the spec's status to `PR Open — #<PR number>` and notify reviewers.
-
-## Merge and clean up
-
-When approved and CI passes, squash merge (preferred). Then delete the remote (`git push origin --delete <branch>`) and local (`git branch -d <branch>`) branch.
+Delete branches only if one `gh pr view <PR> --json state,headRefOid` shows `MERGED` and `headRefOid` equals both `git rev-parse <branch>` and `git ls-remote origin <branch>` (empty, exit 0: already gone, skip the push): `git push origin --delete <branch>`, `git branch -D <branch>`. Else, or without `gh`, ask.
 
 If `references/stack.md` exists beside this file, read it for stack-specific guidance.

@@ -9,6 +9,10 @@ chamada de rede, nenhuma escrita em arquivo do repo. Reexecutar o
 comando em um commit antigo (via `git checkout`) produz o mesmo
 resultado daquele commit.
 
+O registro de achados adiados (`.review-findings.jsonl`, spec 0041) não
+conta como rodada de revisão nem afeta a taxa de aprovação de primeira: para
+isso, só o `.review-log.jsonl` é lido.
+
 Spec: [`specs/0015-aiadev-metrics/spec.md`](../specs/0015-aiadev-metrics/spec.md).
 
 ## Quick start

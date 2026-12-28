@@ -34,7 +34,7 @@ def test_cli_has_no_withdrawn_commands() -> None:
     from aiadev.cli import main
 
     assert "review-package" not in main.commands
-    assert set(main.commands["tasks"].commands) == {"done"}
+    assert set(main.commands["tasks"].commands) == {"done", "check"}
     assert "preflight" in main.commands
 
 

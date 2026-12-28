@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
-from aiadev import preflight
+from aiadev import preflight, tasks_graph
 from aiadev.cli import main
 
 SLUG = "0099-demo"
@@ -88,7 +89,8 @@ def test_unreadable_files_line_is_warned_with_task_and_line(tmp_path):
     f = _feature(tmp_path, _t("T002", raw_files="  - mexer: algo\n"))
     (i,) = _check(tmp_path, f)
     assert not i.would_abort
-    assert "T002" in i.message and "line" in i.message
+    assert "T002" in i.message and "unreadable Files line (line 8" in i.message
+    assert "what could not be read was not checked for conflicts" in i.message
 
 
 def test_unknown_dependency_is_warned(tmp_path):
@@ -137,3 +139,35 @@ def test_cli_env_warn_keeps_exit_zero(tmp_path, monkeypatch):
         main, ["preflight", "implement", "--feature", SLUG, "--format", "json"]
     )
     assert r.exit_code == 0 and json.loads(r.stdout)["ok"] is True
+
+
+def test_second_path_of_a_files_line_blocks(tmp_path):
+    f = _feature(
+        tmp_path,
+        _t("T002", raw_files="  - modify: `src/a.py`, `src/x.py` (note)\n"),
+        _t("T004", files=[("modify", "src/x.py")]),
+    )
+    (i,) = _check(tmp_path, f)
+    assert i.would_abort and "src/x.py" in i.message
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "",  # old tasks.md without the field (Story 5 scenario 5)
+        "- **Interfaces:** —\n",  # no interface with other tasks (scenario 3)
+        "- **Interfaces:** consumes `src/x.py` `load(p)` from T001; produces `src/y.py`, T099\n",
+    ],
+    ids=["absent", "dash", "filled"],
+)
+def test_interfaces_field_gives_no_issue_and_is_not_read(tmp_path, line):
+    def block(tid, deps, path):
+        return _t(tid, deps=deps, files=[("modify", path)]).rstrip("\n") + f"\n{line}\n"
+
+    f = _feature(tmp_path, block("T001", "—", "a.py"), block("T002", "—", "b.py"))
+    assert _check(tmp_path, f) == []
+    tasks = tasks_graph.read_tasks(f / "tasks.md")
+    assert [(t.depends_on, t.create, t.modify, t.test, t.unreadable) for t in tasks] == [
+        ([], [], ["a.py"], [], []),
+        ([], [], ["b.py"], [], []),
+    ]

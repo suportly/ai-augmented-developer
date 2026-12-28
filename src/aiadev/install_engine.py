@@ -57,10 +57,12 @@ MANIFEST_REL_PATH = Path(".aiadev") / "installed.yaml"
 
 # Story 2 sc1 of specs/0014-bmad-inspired-evolutions: every project
 # install emits an empty `_aiadev/team.toml` (commit-ready, header-only)
-# and ensures `.gitignore` carries the line for `_aiadev/user.toml`.
+# and ensures `.gitignore` carries the lines for `_aiadev/user.toml` and
+# the local review verdict (not all of `.aiadev/`: `installed.yaml` may be
+# committed).
 _AIADEV_DIR = Path("_aiadev")
 _TEAM_TOML_REL = _AIADEV_DIR / "team.toml"
-_USER_TOML_GITIGNORE_LINE = "_aiadev/user.toml"
+_GITIGNORE_LINES = ("_aiadev/user.toml", ".aiadev/review.yaml")
 _TEAM_TOML_TEMPLATE_REL = Path("templates") / "_aiadev" / "team.toml"
 _TEAM_TOML_FALLBACK = (
     "# _aiadev/team.toml — committed, project-level customization\n"
@@ -497,7 +499,7 @@ def install(
         # Customization stubs land at the project root only — they are a
         # consumer-project concern, not a per-user-home one. The helpers
         # are idempotent: re-running install never overwrites a hand-edit
-        # nor duplicates the .gitignore line.
+        # nor duplicates a .gitignore line.
         if scope == "project":
             _ensure_team_toml_stub(project_root, framework_root)
             _ensure_gitignore_entry(project_root)
@@ -672,19 +674,17 @@ def _team_toml_template(framework_root: Path | None) -> str:
 
 
 def _ensure_gitignore_entry(project_root: Path) -> None:
-    """Append ``_aiadev/user.toml`` to ``.gitignore`` exactly once."""
+    """Append each missing local-only path to ``.gitignore``, once."""
     gitignore = project_root / ".gitignore"
-    if gitignore.is_file():
-        existing = gitignore.read_text(encoding="utf-8")
-        if _USER_TOML_GITIGNORE_LINE in existing.splitlines():
-            return
-        suffix = "" if existing.endswith("\n") or not existing else "\n"
-        gitignore.write_text(
-            existing + suffix + _USER_TOML_GITIGNORE_LINE + "\n",
-            encoding="utf-8",
-        )
+    existing = gitignore.read_text(encoding="utf-8") if gitignore.is_file() else ""
+    present = existing.splitlines()
+    missing = [line for line in _GITIGNORE_LINES if line not in present]
+    if not missing:
         return
-    gitignore.write_text(_USER_TOML_GITIGNORE_LINE + "\n", encoding="utf-8")
+    suffix = "" if existing.endswith("\n") or not existing else "\n"
+    # Append only: a rewrite would change the line endings of a CRLF file.
+    with gitignore.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(suffix + "".join(f"{line}\n" for line in missing))
 
 
 def _resolve_artifact_target(

@@ -17,11 +17,12 @@ The command it builds (target first, as the documentation requires, because
 - ``--runs`` below 5 is refused before anything runs (ADR-14).
 - ``--ablation none`` skips the no-plugin arm: half the cost of a recording.
 - ``--allow-tools`` is a fixed list (``ALLOW_TOOLS``): the union of the
-  ``allowed_tools`` of the six cases, applied to every case. The list holds no
-  ``Bash``, ``Write`` or ``Edit``. Whether the agent accepts names that are not
+  ``allowed_tools`` of the cases, applied to every case. The list holds no
+  ``Write`` or ``Edit``. It holds ``Bash`` only for the worktree cleanup case
+  (spec 0041, ADR-12); every other case denies it in ``disallowed_tools``. Whether the agent accepts names that are not
   gated tools (``Read``, ``Glob``, ``Grep`` may be read-only by default) in that
   list is not documented; the first real run (T023, 2026-12-12, Claude Code
-  2.1.346) accepted them.
+  2.1.346) accepted them, without ``Bash``.
 - ``--threshold 0`` keeps the agent's exit code 1 for real failures (a case
   file that does not load, a run that ended on an API error) instead of
   "some case scored below 1.0", which is normal at k < n.
@@ -30,7 +31,8 @@ The command it builds (target first, as the documentation requires, because
   the agent's sandbox): every run starts in an empty directory, so a case that
   reads a fixture file needs it.
 
-Nothing is written unless every precondition holds: the command exists and
+Nothing is written unless every precondition holds: the command exists, its
+version is at least ``MIN_AGENT_VERSION`` (checked before any case runs),
 its ``plugin eval --help`` lists ``--runs`` and ``--max-cost-usd``, ``evals/``
 is writable (checked before the paid run), the result lists no plugin with a
 ``problem`` (a manifest the agent refuses to load makes it exit 0 with every
@@ -77,19 +79,22 @@ AGENT_CMD_ENV = "AIADEV_EVALS_AGENT_CMD"
 DEFAULT_AGENT_CMD = "claude"
 #: Runs per case. ADR-14 asks for at least MIN_N.
 DEFAULT_RUNS = MIN_N
-#: List-price ceiling for one recording, in USD. 6 cases x 5 runs = 30 runs of
-#: at most 10-20 turns each, no baseline arm; a sizing estimate, sized so a
+#: List-price ceiling for one recording (every case x ``--runs``), in USD. No
+#: baseline arm; a sizing estimate, sized so a
 #: normal recording clears it and a runaway one stops. If the agent hits it,
 #: nothing is recorded (exit 2), so too low a value wastes the paid runs: raise
 #: it with ``--max-cost-usd`` and record again.
 DEFAULT_MAX_COST_USD = 15.0
 
 #: Tools granted with ``--allow-tools``: the union of ``allowed_tools`` of the
-#: six cases (Read/Glob/Grep for the files, Skill for the trigger cases, Agent
-#: for the two reviewer cases). All five are in the agent's read-only set, so
-#: the grant adds no power; it pins the list. Never Bash, Write or Edit: the
-#: trigger cases rely on Write/Edit being withheld.
-ALLOW_TOOLS = ("Read", "Glob", "Grep", "Skill", "Agent")
+#: cases (Read/Glob/Grep for the files, Skill for the trigger and cleanup
+#: cases, Agent for the reviewer cases, Bash for the worktree cleanup case).
+#: The first five are in the agent's read-only set. ``Bash`` is not: it runs in
+#: the agent's sandbox, and without it finishing-keeps-uncommitted could not
+#: delete anything and would prove nothing (spec 0041, ADR-12). The grant
+#: applies to every case, so every other case denies it in ``disallowed_tools``
+#: (hence ``MIN_AGENT_VERSION``). Never Write or Edit.
+ALLOW_TOOLS = ("Read", "Glob", "Grep", "Skill", "Agent", "Bash")
 
 # --- Field names of the agent's ``--json`` result (``schemaVersion`` 1). ----
 # The whole dependency on that format lives in this block and in
@@ -210,6 +215,10 @@ def parse_agent_output(data: object) -> AgentOutput:
 HELP_FLAGS = ("--runs", "--max-cost-usd")
 
 
+#: First version that honours a case's ``disallowed_tools`` in ``plugin eval``.
+MIN_AGENT_VERSION = (2, 1, 299)
+
+
 def _version_of(line: str) -> str:
     match = re.match(r"\s*(\d[\w.+-]*)", line)
     return match.group(1) if match else line.strip()
@@ -241,6 +250,14 @@ def _run(cmd: list[str], root: Path, *, capture: bool) -> subprocess.CompletedPr
         raise RecordError(f"cannot run {cmd[0]}: {exc}") from exc
 
 
+def _meets_minimum(version: str) -> bool:
+    """Exactly three numbers, compared as numbers. A suffix (``-beta.1``) is
+    refused: such a build may predate the release it names."""
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        return False
+    return tuple(int(part) for part in version.split(".")) >= MIN_AGENT_VERSION
+
+
 def _find_agent(agent_cmd: str) -> str:
     found = shutil.which(agent_cmd)
     if not found:
@@ -254,13 +271,19 @@ def _find_agent(agent_cmd: str) -> str:
 
 
 def _probe(agent: str, root: Path) -> str:
-    """Return the agent version; refuse a version that has no ``plugin eval``."""
+    """Return the agent version; refuse one that is too old or has no ``plugin eval``."""
     res = _run([agent, "--version"], root, capture=True)
     if res.returncode != 0:
         raise RecordError(f"`{agent} --version` failed (exit {res.returncode}): {res.stdout.strip()}")
     version = _version_of(res.stdout.splitlines()[0] if res.stdout.strip() else "")
     if not version:
         raise RecordError(f"`{agent} --version` printed no version")
+    if not _meets_minimum(version):
+        required = ".".join(str(part) for part in MIN_AGENT_VERSION)
+        raise RecordError(
+            f"agent version {version!r} is not supported: {required} or later is required "
+            "(older versions ignore a case's disallowed_tools). Update Claude Code."
+        )
     helped = _run([agent, "plugin", "eval", "--help"], root, capture=True)
     missing = [flag for flag in HELP_FLAGS if flag not in helped.stdout]
     if helped.returncode != 0 or missing:

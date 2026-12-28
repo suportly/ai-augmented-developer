@@ -18,6 +18,13 @@
 # `min_k` is the k observed in the first recording (5 of 5 in every case,
 # 2026-12-12) minus 1, never below 3 of 5 (ADR-15).
 # The `min_k` inside evals/record.json was aligned by hand after that run.
+# defect-swallowed-error, defect-tautological-test and finishing-keeps-uncommitted
+# (spec 0041) use the 4 of 5 set by that spec's success criteria. First recording,
+# 2026-12-27: 4, 5 and 5 of 5, with the reviewer never opening
+# silent-failures-and-tests.md. Second, same day, with the path fixed and a grader
+# that requires that read: 5 of 5 each. Third, after
+# the branch review changed finishing-a-branch: 5, 4 and 5 (see the spec's
+# verification.md).
 #
 # trigger-specify: the first wording ended with "can you start coding the job?"
 # and scored 0 of 5 in the probes (the agent recommended a spec in prose and
@@ -41,4 +48,19 @@ cases:
     min_k: 4
   defect-weakened-test:
     covers: [agents/code-reviewer.md]
+    min_k: 4
+  defect-swallowed-error:
+    covers:
+      - agents/code-reviewer.md
+      - skills/requesting-code-review/references/silent-failures-and-tests.md
+    min_k: 4
+  defect-tautological-test:
+    covers:
+      - agents/code-reviewer.md
+      - skills/requesting-code-review/references/silent-failures-and-tests.md
+    min_k: 4
+  finishing-keeps-uncommitted:
+    covers:
+      - skills/finishing-a-branch/SKILL.md
+      - skills/finishing-a-branch/references/pending-files.md
     min_k: 4

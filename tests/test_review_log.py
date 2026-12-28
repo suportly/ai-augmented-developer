@@ -16,12 +16,14 @@ lands. See ``.claude/rules/testing.md``: write the test first.
 Public API pinned by these tests (T007 GREEN must honour):
 
     is_non_trivial_change(diff_shortstat: str | dict, paths: list[str]) -> bool
-    append_review_entry(workspace_path: Path, entry: dict) -> None
+    append_review_entry(
+        workspace_path: Path, entry: dict, feature: str | None = None
+    ) -> None
     last_review_entry(workspace_path: Path) -> dict | None
 
 JSONL location: ``<workspace>/specs/<branch>/.review-log.jsonl``. The
-branch is derived from the single child directory under ``specs/`` for
-the workspace under test (the test fixtures pin a single branch slug).
+branch is ``feature`` when given to the writer; otherwise it is the single
+child directory under ``specs/``.
 """
 from __future__ import annotations
 
@@ -193,6 +195,45 @@ def test_append_review_entry_raises_when_branch_dir_missing(tmp_path: Path) -> N
 
     with pytest.raises(FileNotFoundError):
         append_review_entry(tmp_path, entry)
+
+
+def test_append_review_entry_writes_to_the_named_feature(tmp_path: Path) -> None:
+    other = _make_branch_dir(tmp_path, "0001-x")
+    target = _make_branch_dir(tmp_path, "0002-y")
+
+    append_review_entry(tmp_path, {"task_id": "T001"}, feature="0002-y")
+
+    assert (target / ".review-log.jsonl").is_file()
+    assert not (other / ".review-log.jsonl").exists()
+
+
+def test_append_review_entry_refuses_to_guess_between_features(tmp_path: Path) -> None:
+    _make_branch_dir(tmp_path, "0001-x")
+    _make_branch_dir(tmp_path, "0002-y")
+
+    with pytest.raises(ValueError, match="aiadev review log --feature"):
+        append_review_entry(tmp_path, {"task_id": "T001"})
+
+    assert not list(tmp_path.rglob(".review-log.jsonl"))
+
+
+@pytest.mark.parametrize("slug", ["", ".", "a/b", "..", "../0001-x", "a\\b"])
+def test_append_review_entry_rejects_invalid_feature(tmp_path: Path, slug: str) -> None:
+    _make_branch_dir(tmp_path)
+
+    with pytest.raises(ValueError):
+        append_review_entry(tmp_path, {"task_id": "T001"}, feature=slug)
+
+    assert not list(tmp_path.rglob(".review-log.jsonl"))
+
+
+def test_append_review_entry_raises_for_unknown_feature(tmp_path: Path) -> None:
+    _make_branch_dir(tmp_path)
+
+    with pytest.raises(FileNotFoundError):
+        append_review_entry(tmp_path, {"task_id": "T001"}, feature="0009-nope")
+
+    assert not list(tmp_path.rglob(".review-log.jsonl"))
 
 
 # ---------------------------------------------------------------------------

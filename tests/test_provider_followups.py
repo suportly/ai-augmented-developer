@@ -10,6 +10,14 @@ MCPS = ROOT / "presets" / "knowledge-graph" / "mcps.yaml"
 DOC = ROOT / "docs" / "token-economy.md"
 
 
+def _review_text() -> str:
+    """The review skill plus the conditional reference it cites (spec 0041)."""
+    skill = REVIEW.read_text(encoding="utf-8")
+    cited = "references/graph-provider.md"
+    assert cited in skill
+    return (REVIEW.parent / cited).read_text(encoding="utf-8") + skill  # rules first
+
+
 # --- T001: blast-radius in plan --------------------------------------------
 
 
@@ -24,7 +32,7 @@ def test_plan_has_optional_blast_radius() -> None:
 
 
 def test_review_has_optional_impacted_subsystems() -> None:
-    body = REVIEW.read_text(encoding="utf-8")
+    body = _review_text()
     lower = body.lower()
     assert "impacted subsystems" in lower
     assert "`impact`" in body
@@ -93,7 +101,7 @@ def test_token_economy_doc_has_hook_example() -> None:
 
 def test_review_skill_has_no_review_context_artifact() -> None:
     """T034: the reviewer gets paths + base ref in the prompt; no side file."""
-    body = REVIEW.read_text(encoding="utf-8")
+    body = _review_text()
     lower = body.lower()
     assert "review-context" not in lower
     assert "merge-base" in lower
