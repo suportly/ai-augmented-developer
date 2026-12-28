@@ -18,11 +18,11 @@ A finding verified as wrong gets the line below, and the implementer fixes the o
 
 If the person overrules the reviewer, the task closes on that decision, once no other finding is open. The review log stays as the reviewer left it: never write an `APPROVED` the reviewer did not give.
 
-After any decision by the person: in the next reviewer prompt, state the person's decision, and pass no `--withdrawn` or `--kept` for that finding (the CLI refuses it).
+After any decision by the person: in the next reviewer prompt, state the person's decision, and pass no `--withdrawn` or `--kept` for that finding (for the same file, line and text, the CLI refuses it).
 
 ## Recording
 
-- Reviewer's outcome: in the same `aiadev review log` call that logs the answer, add `--withdrawn "file:line — text"` or `--kept "file:line — text"`. Reuse the same file and text if the finding comes back.
+- Reviewer's outcome: in the same `aiadev review log` call that logs the answer, add `--withdrawn "file:line — text"` or `--kept "file:line — text"`. Reuse the same file, line and text if the finding comes back, even if the code moved.
 - Person's decision: `aiadev review mark <ID> --feature <slug> --as withdrawn|kept`. `review log` prints the id.
 
 The record holds the task and whether the reviewer or the person decided, with no name. The review log gets no line that is not a reviewer's answer.

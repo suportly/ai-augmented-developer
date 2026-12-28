@@ -662,7 +662,7 @@
 
 ### T035 — Fechamento commita só os registros e remove o worktree limpo
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T032, T033, T034
 - **Files:**
   - modify: `skills/finishing-a-branch/SKILL.md`

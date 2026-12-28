@@ -5,10 +5,10 @@ description: Use after code review is approved to finalize, push, open PR, and c
 
 - `aiadev preflight finishing-a-branch --feature <slug>` exits 0 (needs `.aiadev/review.yaml` `status: approved`; debug: `AIADEV_PREFLIGHT=warn`).
 - No outstanding CHANGES_REQUESTED (or the person decided: `skills/requesting-code-review/references/contested-findings.md`); tests, types, lint, migrations clean
-- Review records changed? `git add 'specs/<feature>/.review-*.jsonl' && git commit -m 'chore: review records'`. First, only on the person's word, discard: `aiadev review mark <ID> --feature <slug> --as discarded`. Marks changed after preflight? Rerun it.
+- Review records changed? `git add 'specs/<feature>/.review-*.jsonl' && git commit -m 'chore: review records' -- 'specs/<feature>/.review-*.jsonl'`. First, only on the person's word, discard: `aiadev review mark <ID> --feature <slug> --as discarded`. Marks changed after preflight? Rerun it.
 - `git fetch origin && git rebase origin/main`
 
-Commits: `feat(<app>): short description`, body bullets.
+Commits: `feat(<app>): short description`.
 
 `git push origin <branch-name>`; PR: Summary, Traceability (`Closes #<issue>`, spec, plan), Test Plan (exact commands, Article IV; smoke test).
 
@@ -20,7 +20,7 @@ Spec status: `PR Open — #<n>`; notify reviewers.
 
 Approved and green: prefer squash.
 
-Own worktree: first run in it `git status --short --ignored=matching -uall`. Of `??`/`!!` entries only, drop `.aiadev/` and directories named exactly `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `node_modules`; tracked changes always count. Nothing left: no question, `git worktree remove`, never `--force`. Anything left or any failure: remove nothing, follow `references/pending-files.md`.
+Own worktree: first run in it `git status --short --ignored=matching -uall`. Of `??`/`!!` entries only, drop `.aiadev/` and directories named exactly `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `node_modules`; tracked changes always count. Nothing left: no question; delete the dropped `??` entries, then `git worktree remove`, never `--force`. Anything left or any failure: remove nothing, follow `references/pending-files.md`.
 
 Main checkout: remove only the branch, no files; run `git switch --no-overwrite-ignore main` (fails: stop, ask, never force).
 

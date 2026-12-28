@@ -201,9 +201,18 @@ def test_story4_s8_no_contest_adds_no_text_call_or_dispatch() -> None:
     assert "contested" not in (ROOT / "docs/pipeline-path.yaml").read_text(encoding="utf-8")
 
 
+def test_contested_reference_says_the_line_is_part_of_the_identity() -> None:
+    text = _flat(ROOT / CONTESTED_REF)
+    assert "Reuse the same file, line and text if the finding comes back, even if the code moved." in text
+    assert "(for the same file, line and text, the CLI refuses it)" in text
+
+
 # Story 1 (closing) and Story 4: finishing commits the records and fills the PR body.
 FINISHING = ROOT / "skills/finishing-a-branch/SKILL.md"
-RECORDS_COMMIT = "`git add 'specs/<feature>/.review-*.jsonl' && git commit -m 'chore: review records'`"
+RECORDS_COMMIT = (
+    "`git add 'specs/<feature>/.review-*.jsonl' && "
+    "git commit -m 'chore: review records' -- 'specs/<feature>/.review-*.jsonl'`"
+)
 
 
 def _finishing() -> str:
@@ -280,7 +289,7 @@ def test_cleanup_exceptions_cover_only_untracked_and_ignored_entries() -> None:
 
 
 def test_cleanup_removes_the_worktree_without_force_and_without_asking() -> None:
-    assert "Nothing left: no question, `git worktree remove`, never `--force`." in _cleanup()
+    assert "Nothing left: no question; delete the dropped `??` entries, then `git worktree remove`, never `--force`." in _cleanup()
 
 
 def test_cleanup_removes_nothing_by_default_and_points_to_the_reference() -> None:
@@ -320,6 +329,13 @@ def test_pending_asks_one_question_with_the_four_options() -> None:
 
 def test_pending_groups_ignored_files_and_never_offers_to_commit_them() -> None:
     assert "Group ignored files by directory; never offer them for commit." in _pending()
+
+
+def test_pending_deletes_the_untracked_exceptions_before_removing_the_worktree() -> None:
+    assert (
+        "run the status command again. Only when nothing is left after the exceptions, delete the "
+        "exception entries it lists as `??` and remove the worktree."
+    ) in _pending()
 
 
 def test_pending_keep_means_the_worktree_stays() -> None:

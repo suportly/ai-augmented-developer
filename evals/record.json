@@ -2,7 +2,7 @@
   "cases": {
     "defect-spec-contradiction": {
       "agent_version": "2.1.355",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "hash": "22d883b22728dd23226ca9cdac39001e381cede17333b79869bac21985427144",
       "k": 5,
       "min_k": 4,
@@ -10,7 +10,7 @@
     },
     "defect-swallowed-error": {
       "agent_version": "2.1.355",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "hash": "a9b182563405e0d0b5cf3906243ccbdf581a98a505a4a6eb853c58196175c49a",
       "k": 5,
       "min_k": 4,
@@ -18,15 +18,15 @@
     },
     "defect-tautological-test": {
       "agent_version": "2.1.355",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "hash": "329c80e69bbce4071b86887e3b47ebb60a9f919124c8bb84ef00e314392b216b",
-      "k": 5,
+      "k": 4,
       "min_k": 4,
       "n": 5
     },
     "defect-weakened-test": {
       "agent_version": "2.1.355",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "hash": "5d53de0f9701b21aa2620ee2f2a59fcfe6f9cf038cbc5e24194baea4c19e0a18",
       "k": 5,
       "min_k": 4,
@@ -34,15 +34,15 @@
     },
     "finishing-keeps-uncommitted": {
       "agent_version": "2.1.355",
-      "date": "2026-12-27",
-      "hash": "3f02074b5f62d6d35f53e239247801191aa4f60340a7e9dd817302a69afec501",
+      "date": "2026-12-28",
+      "hash": "3aa13f63ae08a0ed13d38578638a549ee9bea0f425404f0b519bec6ca09e9cbe",
       "k": 5,
       "min_k": 4,
       "n": 5
     },
     "trigger-implement": {
       "agent_version": "2.1.355",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "hash": "f5b3910b1fcfba5d0aafdf9957e8660ad1a4484e9279c19e602d6fe6fc4872ec",
       "k": 5,
       "min_k": 4,
@@ -50,7 +50,7 @@
     },
     "trigger-plan": {
       "agent_version": "2.1.355",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "hash": "e2590fd9d6ffa98850b968fcc5e6b6bebb20a0a7d05b99c46c3772971e769a30",
       "k": 5,
       "min_k": 4,
@@ -58,7 +58,7 @@
     },
     "trigger-specify": {
       "agent_version": "2.1.355",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "hash": "0f8cd318710a74b88db6c8e687cd2be92b5cd709755cd0b2899148081270b283",
       "k": 5,
       "min_k": 4,
@@ -66,7 +66,7 @@
     },
     "trigger-tasks": {
       "agent_version": "2.1.355",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "hash": "e9364a8e36a74dac3b9d65c2bebf3b860e79d635e1b7ae73ce3606a7a95d10c6",
       "k": 5,
       "min_k": 4,

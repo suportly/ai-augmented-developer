@@ -15,4 +15,4 @@ After the answer:
 - **delete**: delete only the files listed in the question. For a tracked change, discard only that change.
 - **keep**: the worktree and the local and remote branches stay. Say where the worktree is in the final message.
 
-After commit, move or delete, run the status command again; remove the worktree only when nothing is left.
+After commit, move or delete, run the status command again. Only when nothing is left after the exceptions, delete the exception entries it lists as `??` and remove the worktree.
