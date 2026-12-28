@@ -14,6 +14,7 @@ overwrite hand edits to ``_aiadev/team.toml`` nor duplicate the
 from __future__ import annotations
 
 import pathlib
+import subprocess
 import tomllib
 
 from click.testing import CliRunner
@@ -169,6 +170,68 @@ class TestGitignoreEntry:
         assert body.count("_aiadev/user.toml") == 1
         # Pre-existing content order preserved.
         assert body.splitlines()[:3] == ["node_modules/", "_aiadev/user.toml", "build/"]
+
+
+class TestReviewVerdictIgnored:
+    """Story 1 sc7 of 0041: the local review verdict is never committed."""
+
+    def test_existing_first_line_only_gains_the_second_once(
+        self,
+        isolated_framework: pathlib.Path,
+        tmp_path: pathlib.Path,
+        monkeypatch,
+    ) -> None:
+        gitignore = tmp_path / ".gitignore"
+        # Hand-edited file, no trailing newline.
+        gitignore.write_text(
+            "# mine\n_aiadev/user.toml\nbuild/", encoding="utf-8"
+        )
+        expected = "# mine\n_aiadev/user.toml\nbuild/\n.aiadev/review.yaml\n"
+
+        first = _install_lean(isolated_framework, tmp_path, monkeypatch)
+        assert first.exit_code == 0, first.output
+        assert gitignore.read_text(encoding="utf-8") == expected
+
+        second = _install_lean(isolated_framework, tmp_path, monkeypatch)
+        assert second.exit_code == 0, second.output
+        assert gitignore.read_text(encoding="utf-8") == expected
+
+    def test_existing_line_endings_are_kept(
+        self,
+        isolated_framework: pathlib.Path,
+        tmp_path: pathlib.Path,
+        monkeypatch,
+    ) -> None:
+        gitignore = tmp_path / ".gitignore"
+        gitignore.write_bytes(b"build/\r\n_aiadev/user.toml\r\n")
+
+        result = _install_lean(isolated_framework, tmp_path, monkeypatch)
+
+        assert result.exit_code == 0, result.output
+        assert gitignore.read_bytes() == (
+            b"build/\r\n_aiadev/user.toml\r\n.aiadev/review.yaml\n"
+        )
+
+    def test_git_ignores_the_verdict_but_not_the_manifest(
+        self,
+        isolated_framework: pathlib.Path,
+        tmp_path: pathlib.Path,
+        monkeypatch,
+    ) -> None:
+        result = _install_lean(isolated_framework, tmp_path, monkeypatch)
+        assert result.exit_code == 0, result.output
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+
+        def ignored(path: str) -> int:
+            # Neutralise the developer's global excludes.
+            return subprocess.run(
+                ["git", "-C", str(tmp_path), "-c", "core.excludesFile=/dev/null",
+                 "check-ignore", "-q", path],
+                check=False,
+            ).returncode
+
+        assert ignored(".aiadev/review.yaml") == 0
+        assert ignored(".aiadev/installed.yaml") == 1
 
 
 class TestSyncAssetsManifest:

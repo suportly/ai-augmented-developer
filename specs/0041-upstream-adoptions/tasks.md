@@ -629,7 +629,7 @@
 
 ### T033 — Instalação ignora o veredito local
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T031
 - **Files:**
   - modify: `src/aiadev/install_engine.py`
@@ -667,6 +667,7 @@
 - **Files:**
   - modify: `skills/finishing-a-branch/SKILL.md`
   - modify: `skills/finishing-a-branch/references/pending-files.md`
+  - modify: `skills/requesting-code-review/references/contested-findings.md`
   - modify: `docs/instruction-budget.json`
   - modify: `evals/record.json`
   - test: `tests/test_adoptions_0041_skills.py`
