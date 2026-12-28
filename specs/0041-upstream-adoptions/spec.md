@@ -4,7 +4,7 @@
 
 **Branch:** `feature/0041-upstream-adoptions`
 **Created:** 2026-12-25 · **Revised:** 2026-12-27, depois do merge da 0040 reduzida
-**Status:** Approved <!-- Draft | In review | Approved | Implemented -->
+**Status:** PR Open — #79 <!-- Draft | In review | Approved | Implemented -->
 **Spec ID:** 0041 <!-- auto-incrementing integer -->
 **Language:** pt-BR <!-- BCP-47 tag; downstream artifacts use it. -->
 **UI:** no <!-- yes if the feature adds or changes screens -->
