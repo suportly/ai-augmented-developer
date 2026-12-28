@@ -173,10 +173,11 @@ def plan_events(feature_dir: Path, task_id: str, batch: Batch) -> list[dict]:
         for state, items in (("withdrawn", batch.withdrawn), ("kept", batch.kept))
         for item in items
     ]
-    outcomes: dict[tuple[str, str], str] = {}
-    for state, (file, _, text) in contested:
-        if outcomes.setdefault((file, text), state) != state:
-            raise FindingsError(f"both withdrawn and kept: '{file} — {text}'")
+    outcomes: dict[tuple[str, int | None, str], str] = {}
+    for state, (file, line, text) in contested:
+        if outcomes.setdefault((file, line, text), state) != state:
+            where = file if line is None else f"{file}:{line}"
+            raise FindingsError(f"both withdrawn and kept: '{where} — {text}'")
     fixed = tuple(dict.fromkeys(batch.fixed))
     for finding_id in fixed:
         _require(findings, finding_id, "fixed")
@@ -186,9 +187,10 @@ def plan_events(feature_dir: Path, task_id: str, batch: Batch) -> list[dict]:
         (int(i[1:]) for i in findings if re.fullmatch(r"F[0-9]+", i)), default=0
     )
     events: list[dict] = []
-    # (kind, file, text) -> id of what this task already has on record
+    # (kind, file, line, text) -> id of what this task already has on record;
+    # no line is a value of its own
     known = {
-        (f.kind, f.file, f.text): f.id
+        (f.kind, f.file, f.line, f.text): f.id
         for f in findings.values()
         if f.task_id == task_id
         and (f.kind == "contested" or (f.state == "open" and f.id not in fixed))
@@ -202,7 +204,7 @@ def plan_events(feature_dir: Path, task_id: str, batch: Batch) -> list[dict]:
         if line is not None:
             event["line"] = line
         events.append({**event, "text": text, "timestamp": timestamp})
-        known[kind, file, text] = finding_id
+        known[kind, file, line, text] = finding_id
         return finding_id
 
     def change(finding_id: str, state: str) -> None:
@@ -211,13 +213,13 @@ def plan_events(feature_dir: Path, task_id: str, batch: Batch) -> list[dict]:
         )
 
     for file, line, text in deferred:
-        if ("deferred", file, text) not in known:
+        if ("deferred", file, line, text) not in known:
             opening("deferred", file, line, text)
     for finding_id in fixed:
         change(finding_id, "fixed")
     decided: set[str] = set()
     for state, (file, line, text) in contested:
-        finding_id = known.get(("contested", file, text))
+        finding_id = known.get(("contested", file, line, text))
         if finding_id in findings and findings[finding_id].by == "person":
             raise FindingsError(f"'{finding_id}' was already decided by the person")
         finding_id = finding_id or opening("contested", file, line, text)

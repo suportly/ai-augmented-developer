@@ -199,18 +199,38 @@ def test_malformed_item_writes_nothing(tmp_path: Path, field: str, item: str) ->
 
 
 def test_identical_open_deferred_is_not_duplicated(tmp_path: Path) -> None:
-    _record(tmp_path, deferred=("a.py:1 — x", "a.py:2 — x"))
+    _record(tmp_path, deferred=("a.py:1 — x", "a.py:1 —  x"))
     assert [f.id for f in read_findings(tmp_path)] == ["F001"]
     before = _bytes(tmp_path)
 
-    assert _record(tmp_path, deferred=("a.py — x",)) == []
+    assert _record(tmp_path, deferred=("a.py:1 — x",)) == []
     assert _bytes(tmp_path) == before
 
-    _record(tmp_path, "T003", deferred=("a.py — x",))
+    _record(tmp_path, "T003", deferred=("a.py:1 — x",))
     mark(tmp_path, "F001", "discarded")
-    _record(tmp_path, deferred=("a.py — x",))
+    _record(tmp_path, deferred=("a.py:1 — x",))
 
     assert [f.id for f in read_findings(tmp_path)] == ["F001", "F002", "F003"]
+
+
+def test_the_line_is_part_of_the_identity_of_a_deferred(tmp_path: Path) -> None:
+    _record(tmp_path, deferred=("a.py:10 — m", "a.py:80 — m", "a.py — m"))
+
+    assert [(f.id, f.line) for f in read_findings(tmp_path)] == [
+        ("F001", 10),
+        ("F002", 80),
+        ("F003", None),
+    ]
+    assert _record(tmp_path, deferred=("a.py:80 — m", "a.py — m")) == []
+
+
+def test_contested_on_different_lines_are_decided_apart(tmp_path: Path) -> None:
+    _record(tmp_path, withdrawn=("a.py:10 — m",), kept=("a.py:80 — m",))
+
+    assert [(f.id, f.line, f.state) for f in read_findings(tmp_path)] == [
+        ("F001", 10, "withdrawn"),
+        ("F002", 80, "kept"),
+    ]
 
 
 def test_fixed_closes_open_deferred_by_reviewer(tmp_path: Path) -> None:
@@ -263,7 +283,7 @@ def test_contested_outcomes_open_then_decide_by_reviewer(tmp_path: Path) -> None
 def test_contested_again_reuses_the_id(tmp_path: Path) -> None:
     _record(tmp_path, kept=("a.py — x",))
 
-    [event] = _record(tmp_path, withdrawn=("a.py:3 — x",))
+    [event] = _record(tmp_path, withdrawn=("a.py — x",))
 
     assert (event["id"], event["state"]) == ("F001", "withdrawn")
     assert "kind" not in event
@@ -336,10 +356,10 @@ def test_same_item_withdrawn_and_kept_is_refused(tmp_path: Path) -> None:
     batch = Batch(
         deferred=("ok.py — fine",),
         withdrawn=("a.py:3 — x",),
-        kept=("a.py —  x",),
+        kept=("a.py:3 —  x",),
     )
 
-    with pytest.raises(FindingsError, match=r"a\.py"):
+    with pytest.raises(FindingsError, match=r"a\.py:3 — x"):
         plan_events(tmp_path, "T002", batch)
 
     assert not (tmp_path / FINDINGS_FILE).exists()
@@ -358,7 +378,7 @@ def test_reviewer_cannot_override_a_person(
         plan_events(
             tmp_path,
             "T002",
-            Batch(deferred=("b.py — y",), **{field: ("a.py:9 — x",)}),
+            Batch(deferred=("b.py — y",), **{field: ("a.py — x",)}),
         )
 
     assert _bytes(tmp_path) == before
@@ -369,7 +389,7 @@ def test_reviewer_cannot_override_a_person(
 def test_repeated_contested_item_yields_one_state_event(
     tmp_path: Path, field: str
 ) -> None:
-    events = _record(tmp_path, **{field: ("a.py:1 — x", "a.py:2 —  x")})
+    events = _record(tmp_path, **{field: ("a.py:1 — x", "a.py:1 —  x")})
 
     assert [("kind" in e, e.get("state")) for e in events] == [
         (True, None),

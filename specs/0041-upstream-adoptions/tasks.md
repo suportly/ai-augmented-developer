@@ -611,7 +611,7 @@
 
 ### T032 — Achados em linhas diferentes não se fundem
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T031
 - **Files:**
   - modify: `src/aiadev/review_findings.py`
@@ -666,6 +666,7 @@
 - **Depends on:** T032, T033, T034
 - **Files:**
   - modify: `skills/finishing-a-branch/SKILL.md`
+  - modify: `skills/finishing-a-branch/references/pending-files.md`
   - modify: `docs/instruction-budget.json`
   - modify: `evals/record.json`
   - test: `tests/test_adoptions_0041_skills.py`

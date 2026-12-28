@@ -2,7 +2,8 @@
 
 ``review log`` writes the verdict to ``.review-log.jsonl`` and the findings to
 ``.review-findings.jsonl`` of the named feature. Everything is validated before
-either file is touched.
+either file is touched. A new finding that repeats the file and text of one a
+person already decided is recorded and reported, never blocked.
 
 ``review mark`` records a person's decision about one finding and never touches
 the review log.
@@ -136,6 +137,18 @@ def log_command(
     for item in findings:
         if item.id in touched:
             click.echo(f"{item.id} {item.state} — {_describe(item)}")
+    for event in events:
+        if "kind" not in event:
+            continue
+        earlier = [
+            f for f in findings
+            if f.by == "person" and (f.file, f.text) == (event["file"], event["text"])
+        ]
+        if earlier:
+            click.echo(
+                f"{event['id']} repeats {earlier[-1].id}, "
+                f"which the person already marked {earlier[-1].state}"
+            )
 
 
 @review_command.command("mark")

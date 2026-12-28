@@ -277,3 +277,50 @@ def test_refused_mark_writes_nothing(
     assert message in res.output
     assert isinstance(res.exception, SystemExit)
     assert _snapshot(repo) == before
+
+
+@pytest.mark.parametrize(
+    ("task", "args"),
+    [
+        ("T001", ("--defer", "a.py:80 — first")),
+        ("T001", ("--defer", "a.py:3 — first")),
+        ("branch-review", ("--defer", "a.py — first")),
+        ("T001", ("--kept", "a.py:9 — first")),
+    ],
+)
+def test_log_warns_when_a_new_finding_repeats_a_person_decision(
+    repo: Path, task: str, args: tuple[str, str]
+) -> None:
+    _seed(repo)
+    assert _mark("F001", "discarded").exit_code == 0
+    res = _run(*args, task=task)
+    assert res.exit_code == 0, res.output
+    assert res.output.splitlines()[-1] == (
+        "F004 repeats F001, which the person already marked discarded"
+    )
+    assert res.output.count("repeats") == 1
+    assert len(_log(repo)) == 1
+
+
+def test_log_warns_once_per_new_finding_naming_the_most_recent_match(repo: Path) -> None:
+    _seed(repo)
+    assert _mark("F001", "discarded").exit_code == 0
+    assert _run("--defer", "a.py:80 — first").exit_code == 0
+    assert _mark("F004", "fixed").exit_code == 0
+    res = _run("--defer", "a.py:90 — first", "--defer", "c.py:2 — contested")
+    assert res.exit_code == 0, res.output
+    assert [x for x in res.output.splitlines() if "repeats" in x] == [
+        "F005 repeats F004, which the person already marked fixed"
+    ]
+
+
+def test_log_gives_no_notice_without_a_person_decision(repo: Path) -> None:
+    _seed(repo)  # F003 was kept by the reviewer only
+    res = _run("--defer", "a.py:80 — first", "--defer", "c.py:5 — contested")
+    assert res.exit_code == 0, res.output
+    assert "repeats" not in res.output
+
+    assert _mark("F001", "discarded").exit_code == 0
+    res = _run("--defer", "a.py:80 — first", "--defer", "z.py:3 — first")
+    assert res.exit_code == 0, res.output
+    assert "repeats" not in res.output  # nothing new matches the decided one
