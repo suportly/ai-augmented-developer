@@ -50,7 +50,8 @@ Dois comandos novos no CLI sustentam as stories 1, 2 e 4: `aiadev review`, que g
   *Trade-off:* o arquivo não é agradável de ler à mão; quem lê é o preflight, que imprime a lista pronta. Linha ilegível aborta a leitura com o número dela, em vez de ser pulada como no log, porque pular seria perder um achado.
 
 - **ADR-2 — `aiadev review log` e `aiadev review mark`.**
-  *Decisão:* `aiadev review log --feature <slug> --task <TID|branch-review|doc-review> --verdict APPROVED|CHANGES_REQUESTED [--why-block] [--reviewer <nome>, padrão code-reviewer] [--note <texto>] [--defer "arquivo:linha — texto"]... [--fixed F001]... [--withdrawn "arquivo:linha — texto"]... [--kept "arquivo:linha — texto"]...` substitui a chamada Python que o gate pede hoje; por isso não acrescenta chamada. Tudo é validado antes de escrever qualquer linha, e a saída lista os abertos daquela task com os ids. `aiadev review mark <ID> --feature <slug> --as fixed|discarded|withdrawn|kept` grava uma decisão da pessoa, sem linha no log. Um adiado idêntico (mesma task, arquivo e texto) que já está aberto não é duplicado.
+  *Decisão:* `aiadev review log --feature <slug> --task <TID|branch-review|doc-review> --verdict APPROVED|CHANGES_REQUESTED [--why-block] [--reviewer <nome>, padrão code-reviewer] [--note <texto>] [--defer "arquivo:linha — texto"]... [--fixed F001]... [--withdrawn "arquivo:linha — texto"]... [--kept "arquivo:linha — texto"]...` substitui a chamada Python que o gate pede hoje; por isso não acrescenta chamada. Tudo é validado antes de escrever qualquer linha, e a saída lista os abertos daquela task com os ids. `aiadev review mark <ID> --feature <slug> --as fixed|discarded|withdrawn|kept` grava uma decisão da pessoa, sem linha no log. Um adiado idêntico (mesma task, arquivo, linha e texto) que já está aberto não é duplicado.
+  *Ajuste na revisão da branch (T032):* a identidade ignorava a linha, e o segundo de dois comentários iguais no mesmo arquivo se perdia em silêncio. Um duplicado por linha que mudou aparece e pode ser marcado; um achado perdido, não. Quando a pessoa já decidiu sobre o mesmo arquivo e texto, o comando avisa.
   `doc-review` serve aos revisores de spec e de plano, que usam o mesmo gate e não têm task; exige `--reviewer` explícito, para não contar como task em `aiadev metrics`.
   *Rationale:* a marca de corrigido entra no mesmo comando que registra a aprovação da correção. `--note` cobre o aviso de limite esgotado do gate, com um campo que o log já tem.
   *Trade-off:* um grupo novo no CLI. A alternativa, estender só a função Python, manteria um trecho de código dentro do texto da skill e não daria ids ao orquestrador.
@@ -58,6 +59,7 @@ Dois comandos novos no CLI sustentam as stories 1, 2 e 4: `aiadev review`, que g
 - **ADR-3 — `aiadev tasks check <TID> --feature <slug> FILES...`.**
   *Decisão:* recebe a mesma lista que irá no `tasks done`. A comparação pura fica em `src/aiadev/task_scope.py`; a leitura do git (`git status --porcelain -z -uall --no-renames`) fica em `commands/tasks.py`, com os auxiliares que ele já tem. Códigos de saída: **0** sem desvio ou só com avisos; **1** entrada inválida (task inexistente, lista vazia, task sem nenhum arquivo em `Files`, linha ilegível); **3** conflito novo com task pendente. O 2 já é o erro de uso do `click`.
   *Regras:* diretório declarado cobre o que está dentro, e diretório entregue é expandido para os arquivos alterados nele; renomeado aparece como dois caminhos, o antigo e o novo; apagado conta como entregue; `specs/<slug>/` fica de fora. Arquivo declarado e alterado, mas ausente da lista, tem mensagem própria, para não ser esquecido no commit. Conflito é arquivo a mais que está em `modify` de task não concluída, sem `Depends on` direto ou indireto; a mensagem diz qual linha acrescentar. Alteração sem dono é arquivo alterado que não está na lista entregue, nem em `Files` desta task, nem em `Files` de outra task não concluída. Essa lista é cortada em 20 itens, com o total.
+  *Ajuste na revisão da branch (T034):* linha `Files` ilegível de outra task não concluída e arquivo entregue já preparado no índice também viram aviso.
   *Rationale:* a checagem usa o leitor e o fecho de dependências do preflight, então os dois não divergem.
   *Trade-off:* arquivo solto que a pessoa já tinha na árvore aparece em toda task como "sem dono". É aviso, não bloqueio.
 
@@ -77,6 +79,7 @@ Dois comandos novos no CLI sustentam as stories 1, 2 e 4: `aiadev review`, que g
 - **ADR-7 — Limpeza com comandos do git no texto da skill.**
   *Decisão:* antes de remover um worktree, a skill roda `git status --short --ignored=matching -uall` dentro dele, tira da lista `.aiadev/` e os diretórios de cache da spec, por nome exato, e faz uma única pergunta sobre o resto, com os ignorados agrupados por diretório e quatro opções: commitar, mover, apagar ou manter. Arquivo ignorado nunca é oferecido para commit. Se o comando falha ou não há resposta, worktree, arquivos e branch ficam como estão, e a mensagem final traz a lista. O teste de texto cobre cada uma dessas regras. Para a branch local, uma chamada lê `state` e `headRefOid` do PR com `gh pr view` e compara com `git rev-parse <branch>`; só com `MERGED` e os dois iguais ela usa `git branch -D`. Sem `gh`, pergunta.
   *Ajuste na revisão da T019:* as exceções valem só para entradas `??` e `!!`; mudança em arquivo versionado sempre conta. A branch remota segue a mesma condição da local, comparada também com `git ls-remote`. No checkout principal, a troca usa `git switch --no-overwrite-ignore`, porque o `git switch` comum sobrescreveu um `.env` ignorado e saiu com 0.
+  *Ajuste na revisão da branch (T033, T035):* `.aiadev/review.yaml` não ignorado fazia `git worktree remove` recusar um worktree sem nada pendente. `install` e `sync` passam a ignorá-lo, e a skill apaga as entradas `??` das exceções antes de remover, o que também cobre quem usa só o plugin.
   *Evidência (repositório temporário, 2026-12-27):* `git worktree remove` sem `--force` apagou um `.env` ignorado e saiu com 0. E o `--ignored` simples resume `web/node_modules/` como `web/`, o que quebraria a exceção por nome; com `=matching -uall` o diretório certo aparece.
   *Trade-off:* a regra depende de o agente segui-la; o caso de eval mede isso. Um comando próprio seria mais firme, mas criaria uma operação destrutiva no CLI.
 
@@ -86,7 +89,7 @@ Dois comandos novos no CLI sustentam as stories 1, 2 e 4: `aiadev review`, que g
 
 - **ADR-9 — Critérios do revisor: duas linhas no agent, detalhe sob demanda.**
   *Decisão:* `agents/code-reviewer.md` ganha uma linha por defeito e a exigência de nomear, por arquivo de teste novo ou alterado, a mudança de produção que o faria falhar, no bloco `### Why no issues` ou, em mudança trivial, logo após o veredito. O detalhe vai para `skills/requesting-code-review/references/silent-failures-and-tests.md`, só para diff com tratamento de erro ou teste.
-  *Trade-off:* o agent conta duas vezes no orçamento, e um revisor mais rigoroso já reprovou mais sem melhorar o código. Por isso a story fica num commit próprio, fácil de retirar.
+  *Trade-off:* o agent conta duas vezes no orçamento, e um revisor mais rigoroso já reprovou mais sem melhorar o código. Por isso a story ficou isolada; depois das correções, retirá-la significa desfazer T020, T024 e T031 juntas.
 
 - **ADR-10 — Interfaces e entradas não cobertas.**
   *Decisão:* o template de tasks ganha `- **Interfaces:** —`, com `consumes` e `produces` em nomes e assinaturas exatos; a skill `tasks` confere cada consumido contra os produzidos e o repositório, e o `implement` copia a linha para o prompt. A skill `plan` pede a seção `Uncovered inputs`, com até cinco entradas; a skill `tasks` transforma cada uma em teste de uma task ou a devolve ao `clarify`, se exigir decisão de escopo. O preflight não lê o campo, então `tasks.md` antigo não muda.
@@ -135,12 +138,17 @@ src/aiadev/cli.py                                                    (modified) 
 src/aiadev/review_log.py                                             (modified)  `feature` em `append_review_entry`
 src/aiadev/tasks_graph.py                                            (modified)  vários caminhos e nota na linha
 src/aiadev/commands/tasks.py                                         (modified)  `tasks check`; log e registro no `done`
-src/aiadev/preflight.py                                              (modified)  abertos no preflight do fechamento
+src/aiadev/preflight.py                                              (modified)  abertos no preflight do fechamento; mensagem de linha ilegível
+src/aiadev/manifests.py, src/aiadev/commands/manifests.py            (modified)  comando do plugin não encobre a skill (T030)
+.claude-plugin/plugin.json, docs/agent-skills-interop.md             (modified)  idem (T030)
+src/aiadev/install_engine.py                                         (modified)  ignora o veredito local (T033)
 skills/finishing-a-branch/SKILL.md                                   (modified)
 skills/requesting-code-review/SKILL.md                               (modified)
 skills/requesting-code-review/references/review-gate.md              (modified)
 skills/requesting-code-review/references/contested-findings.md       (new)
 skills/requesting-code-review/references/silent-failures-and-tests.md (new)
+skills/finishing-a-branch/references/pending-files.md                (new)       pergunta e respostas da limpeza (T019)
+skills/requesting-code-review/references/graph-provider.md           (new)       seção opcional movida (T019)
 skills/implement/SKILL.md                                            (modified)
 skills/tasks/SKILL.md                                                (modified)
 skills/plan/SKILL.md                                                 (modified)
@@ -218,6 +226,11 @@ CHANGELOG.md, CREDITS.md                                             (modified)
 - Critério: os dois defeitos plantados com `CHANGES_REQUESTED` em pelo menos 4 de 5; no caso do worktree, os três arquivos no lugar e a pergunta feita.
 - Sem autorização, a task fica `blocked` e os critérios constam como não medidos. O CI `evals record matches covered files` fica vermelho até a gravação, porque os seis casos atuais mudam de hash (ADR-12) e os três novos não têm registro. A `main` não tem proteção de branch, então o merge seria possível, mas a recomendação é gravar antes; a decisão é do mantenedor.
 - O benchmark de cinco pares não faz parte desta entrega. Sem ele, nenhuma redução de custo é afirmada.
+
+### Phase 7 — Correções (T030 a T036)
+
+- T030 e T031 vieram das sondas e da primeira gravação dos evals: o comando do plugin encobria a skill de mesmo nome, e o revisor do plugin não achava a referência.
+- T032 a T036 vieram da revisão da branch, com nova gravação autorizada até US$ 8.
 
 ## Chamadas de ferramenta a mais no caminho sem problema
 

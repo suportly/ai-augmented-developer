@@ -607,10 +607,101 @@
   - [ ] Commit: `fix(code-reviewer): T031 Revisor do plugin encontra a referência`.
 - **Notes:** Autorizada pelo mantenedor em 2026-12-27, com a nova gravação, dentro do teto de US$ 15 da T029 (restavam US$ 7,81 antes das sondas desta task). A documentação do Claude Code diz que `${CLAUDE_PLUGIN_ROOT}` é trocado pelo caminho no corpo de um agent de plugin. Fora do plugin a variável fica literal, e o revisor usa a pasta da skill no projeto.
 
+**Fase 7 — Correções da revisão da branch**
+
+### T032 — Achados em linhas diferentes não se fundem
+
+- **Status:** pending
+- **Depends on:** T031
+- **Files:**
+  - modify: `src/aiadev/review_findings.py`
+  - modify: `src/aiadev/commands/review.py`
+  - test: `tests/test_review_findings.py`
+  - test: `tests/test_review_command.py`
+- **Interfaces:** —
+- **Spec scenarios:** Story 1 scenario 4, scenario 5, scenario 6; Success criterion #2
+- **Acceptance:**
+  - [ ] Teste escrito e observado falhando pelo motivo declarado.
+  - [ ] Implementação mínima faz o teste passar.
+  - [ ] Nenhum outro teste existente regride.
+  - [ ] Commit: `fix(review-findings): T032 Achados em linhas diferentes não se fundem`.
+- **Notes:** Achado bloqueante B1 e não bloqueante N6 da revisão da branch. A linha entra na identidade (tipo, arquivo, linha, texto), para adiados e contestados; sem linha é um valor próprio. A mesma linha com o mesmo texto continua sem duplicar. Quando um achado novo repete arquivo e texto de um que a pessoa já decidiu, `review log` grava e avisa qual, sem bloquear. A recusa atual, para o mesmo contestado já decidido pela pessoa, continua.
+
+### T033 — Instalação ignora o veredito local
+
+- **Status:** pending
+- **Depends on:** T031
+- **Files:**
+  - modify: `src/aiadev/install_engine.py`
+  - test: `tests/test_install_aiadev_stubs.py`
+- **Interfaces:** —
+- **Spec scenarios:** Story 1 scenario 7
+- **Acceptance:**
+  - [ ] Teste escrito e observado falhando pelo motivo declarado.
+  - [ ] Implementação mínima faz o teste passar.
+  - [ ] Nenhum outro teste existente regride.
+  - [ ] Commit: `fix(install): T033 Instalação ignora o veredito local`.
+- **Notes:** Achado bloqueante B2. `install` e `sync` de projeto acrescentam `.aiadev/review.yaml` ao `.gitignore`, uma vez só, sem tocar as outras linhas. Não ignorar `.aiadev/` inteiro: `installed.yaml` pode ser versionado.
+
+### T034 — tasks check avisa sobre lista ilegível e arquivo removido do índice
+
+- **Status:** pending
+- **Depends on:** T031
+- **Files:**
+  - modify: `src/aiadev/commands/tasks.py`
+  - test: `tests/test_tasks_check_command.py`
+  - test: `tests/test_tasks_done_command.py`
+- **Interfaces:** —
+- **Spec scenarios:** Story 2 scenario 4, scenario 7, scenario 8
+- **Acceptance:**
+  - [ ] Teste escrito e observado falhando pelo motivo declarado.
+  - [ ] Implementação mínima faz o teste passar.
+  - [ ] Nenhum outro teste existente regride.
+  - [ ] Commit: `fix(tasks): T034 tasks check avisa sobre lista ilegível e arquivo removido do índice`.
+- **Notes:** Achados N2 e N3. Linha `Files` ilegível em outra task não concluída vira aviso, com código 0, porque o conflito com ela não pôde ser conferido. Arquivo entregue que já tem mudança preparada, inclusive o apagado com `git rm`, vira aviso de que `tasks done` vai recusá-lo até sair do índice. `tasks done`, diante do apagado e preparado, diz isso em vez de `file does not exist`.
+
+### T035 — Fechamento commita só os registros e remove o worktree limpo
+
+- **Status:** pending
+- **Depends on:** T032, T033, T034
+- **Files:**
+  - modify: `skills/finishing-a-branch/SKILL.md`
+  - modify: `docs/instruction-budget.json`
+  - modify: `evals/record.json`
+  - test: `tests/test_adoptions_0041_skills.py`
+- **Interfaces:** —
+- **Spec scenarios:** Story 1 scenario 7, scenario 8; Success criterion #1, Success criterion #5
+- **Acceptance:**
+  - [ ] Teste escrito e observado falhando pelo motivo declarado.
+  - [ ] Implementação mínima faz o teste passar.
+  - [ ] Nenhum outro teste existente regride.
+  - [ ] Caminho padrão em no máximo 12957 tokens.
+  - [ ] Evals gravados de novo, com o gasto registrado.
+  - [ ] Commit: `fix(finishing): T035 Fechamento commita só os registros e remove o worktree limpo`.
+- **Notes:** Achado N1 e a parte do B2 que o `.gitignore` não cobre (quem usa só o plugin). O commit dos registros usa pathspec, para não levar arquivo já preparado. Sem nada pendente, a skill apaga as entradas `??` que as exceções tiraram da lista antes de `git worktree remove`, que as recusaria. Gravação autorizada pelo mantenedor em 2026-12-27, com teto novo de US$ 8.
+
+### T036 — Documentação das correções da revisão
+
+- **Status:** pending
+- **Depends on:** T035
+- **Files:**
+  - modify: `CHANGELOG.md`
+  - modify: `evals/coverage.yaml`
+  - modify: `specs/0041-upstream-adoptions/verification.md`
+- **Interfaces:** —
+- **Spec scenarios:** Success criterion #6
+- **Acceptance:**
+  - [ ] `CHANGELOG.md` diz que as skills novas exigem a versão do `aiadev` que traz os comandos novos (N5).
+  - [ ] `verification.md` traz a nova gravação, as checagens finais e o limite do `skip-worktree` (N4).
+  - [ ] markdownlint da versão do CI passa.
+  - [ ] Commit: `docs(0041): T036 Documentação das correções da revisão`.
+- **Notes:** Só prosa. Nenhuma redução de custo afirmada.
+
 ## Parallelization hints
 
 - Parallel group A: T001, T002, T009 (arquivos disjuntos).
 - Parallel group B: T006, T007, T010, cada uma depois das próprias dependências.
+- Parallel group C: T032, T033, T034 (arquivos disjuntos).
 - O resto é serial: as fases 3 e 4 dividem o arquivo de orçamento e o de testes de texto.
 
 ## Post-task checklist
