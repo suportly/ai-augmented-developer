@@ -12,11 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Spec **0041 — upstream adoptions**, adapted from ECC and superpowers (see `CREDITS.md`).
 - `aiadev review log` records a reviewer answer and its findings for a named feature;
   `aiadev review mark` records a person's decision about one finding.
+- The 0041 skill texts call `aiadev review` and `aiadev tasks check`, which older releases do not have.
+  Upgrade the `aiadev` CLI together with the plugin or the synced skills; "No such command" means the CLI is older.
 - `aiadev tasks check` compares a task's `Files` with the files it is about to deliver. It exits 0
   when clean or with warnings only, 1 on invalid input and 3 on a new conflict with a pending task.
+  It also warns about unreadable `Files` lines of other unfinished tasks and about staged paths that
+  `aiadev tasks done` would refuse.
 - Deferred and contested findings go to `specs/<slug>/.review-findings.jsonl`. It is committed
   with the feature (`aiadev tasks done` takes it, with the review log, unless git ignores it), so
-  in a public repository the findings are public once pushed.
+  in a public repository the findings are public once pushed. The same text at two lines of a file
+  counts as two findings.
 - `aiadev preflight finishing-a-branch` lists open deferred findings, the discarded count and the
   contested ones a person decided; the skill adds them to the PR body. An unreadable
   `.review-findings.jsonl` aborts it.
@@ -31,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The plan lists `Uncovered inputs` (up to five) and each task declares `Interfaces`.
 - `systematic-debugging` gets `references/hard-cases.md`: distant origin, flaky wait, leftover state.
 - Eval cases `defect-swallowed-error`, `defect-tautological-test` and `finishing-keeps-uncommitted`.
-  They are recorded at 5 of 5 each, and pass only if the agent read the matching reference. The
+  They are recorded at 5, 4 and 5 of 5, and pass only if the agent read the matching reference. The
   defects were also caught without that text, so they do not show that the text improves a review.
   `scripts/evals_record.py` now requires
   Claude Code 2.1.299 or later.
@@ -49,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `aiadev install` and `aiadev sync` add `.aiadev/review.yaml`, the local review verdict, to the project's
+  `.gitignore`. Without it, `git worktree remove` refused a clean worktree.
 - `implement` no longer adds a `Co-Authored-By` trailer to commits unless the project's rules ask for it.
   The always-loaded pipeline text grows from 12640 to 12657 tokens for this sentence.
 - **API behaviour change:** `append_review_entry` takes `feature`. Without it, and with more than
@@ -62,7 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a warning.
 - The optional graph-provider section of `requesting-code-review` moved to
   `references/graph-provider.md`.
-- With the 0041 text, the default pipeline path grows from 12657 to 12942 tokens (limit 12957),
+- With the 0041 text, the default pipeline path grows from 12657 to 12957 tokens, the limit set by the spec,
   measured by `scripts/instruction_budget.py`. The benefits were not measured.
 - The six earlier eval cases changed (they now deny `Bash`) and were recorded again: 5 of 5 each.
 

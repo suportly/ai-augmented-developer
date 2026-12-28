@@ -111,6 +111,8 @@ Dois comandos novos no CLI sustentam as stories 1, 2 e 4: `aiadev review`, que g
 
   *Ajuste em 2026-12-27 (T019):* as regras de limpeza não couberam em 90 tokens. `finishing-a-branch` pode crescer até 196, e o detalhe da pergunta vai para `references/pending-files.md`, condicional. Para compensar, a seção opcional de grafo de `requesting-code-review` vai para `references/graph-provider.md`, também condicional, e a repetição entre "Recording" e "Handling" sai. O total de 300 não muda.
 
+  *Ajuste na revisão da branch (T035):* o commit só dos registros e a remoção do worktree limpo levam `finishing-a-branch` a 211 tokens acima do medido na base. O caminho padrão fica em 12957, exatamente no limite de cl-3, sem folga.
+
   Cada teto sobe com `reason` citando cl-3, no commit que traz o texto, para a suíte ficar verde a cada task. `skills/systematic-debugging/SKILL.md` está fora do caminho padrão e hoje mede o próprio teto (562); a linha condicional dele sobe esse teto em até 40, sem contar nos 300. Os testes que fixam o total (12657 e 12670) passam a aceitar o limite de cl-3. `rules/testing.md` não muda, porque é carregada sempre.
 
 - **ADR-12 — `Bash` só no eval do worktree.**

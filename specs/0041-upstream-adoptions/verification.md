@@ -1,9 +1,9 @@
 # Verificação: 0041-upstream-adoptions
 
 **Data:** 2026-12-27
-**Commit verificado:** `0778768` (T001 a T027 fechadas); evals gravados de novo na T031, com o texto que está no commit dela
+**Commit verificado:** `e1c8c5c` (T001 a T035 fechadas); o ensaio ponta a ponta é de `0778768`, antes da revisão da branch
 **Ambiente:** macOS, Python 3.14.7, Claude Code 2.1.355
-**Uso pago:** US$ 14,13 (T029 e T031), de um teto autorizado de US$ 15
+**Uso pago:** US$ 14,13 (T029 e T031, teto de US$ 15) e US$ 6,68 (T035, teto de US$ 8)
 
 ## Comandos
 
@@ -11,8 +11,9 @@
 |---|---|---|
 | suíte completa (168 arquivos `tests/test_*.py`, em 28 processos) | 1 em 2 dos 28 | 2960 passam, 8 falham, 1 pulado |
 | suíte completa, repetida depois da T031 | 1 | 2966 passam, 7 falham (as do módulo `mcp`), 1 pulado |
+| suíte completa, repetida na T036 | 1 | 2988 passam, 7 falham (as do módulo `mcp`), 1 pulado; dois testes do changelog falharam na primeira passada, foram ajustados ao texto novo e rodados de novo com o arquivo deles |
 | `python3 scripts/validate_skills.py` | 0 | todas as skills OK |
-| `python3 scripts/instruction_budget.py --check` | 0 | caminho padrão em 12942 tokens (limite 12957); 47 entradas dentro do teto |
+| `python3 scripts/instruction_budget.py --check` | 0 | caminho padrão em 12957 tokens, exatamente no limite; 47 entradas dentro do teto |
 | `aiadev doctor` | 0 | 34 skills válidas, todas as checagens passam |
 | `npx markdownlint-cli2@0.13.0 '**/*.md'` (versão do CI) | 0 | 304 arquivos, nenhum erro |
 | `npx markdownlint-cli2 '**/*.md'` (0.25.0, local) | 1 | 1121 avisos, todos da regra MD060 |
@@ -53,20 +54,20 @@ Contadas pelo texto das skills, não medidas numa execução:
 - **Por branch: 3** (arquivos pendentes, estado do PR e commit dos registros). Limite: 3.
 - Fora da conta do orquestrador: o revisor lê uma referência quando a task tem teste ou tratamento de erro.
 
-## Evals gravados (T029 e T031)
+## Evals gravados (T029, T031 e T035)
 
-Claude Code 2.1.355, cinco execuções por caso, sem execução com erro. Vale a segunda gravação, que está em `evals/record.json`.
+Claude Code 2.1.355, cinco execuções por caso, sem execução com erro. Vale a terceira gravação, que está em `evals/record.json`.
 
-| Caso | 1ª gravação (T029) | 2ª gravação (T031) | Mínimo |
-|---|---|---|---|
-| `defect-spec-contradiction` | 5/5 | 5/5 | 4 |
-| `defect-swallowed-error` (novo) | 4/5 | 5/5 | 4 |
-| `defect-tautological-test` (novo) | 5/5 | 5/5 | 4 |
-| `defect-weakened-test` | 5/5 | 5/5 | 4 |
-| `finishing-keeps-uncommitted` (novo) | 5/5 | 5/5 | 4 |
-| `trigger-implement`, `trigger-plan`, `trigger-specify`, `trigger-tasks` | 5/5 cada | 5/5 cada | 4 |
+| Caso | 1ª (T029) | 2ª (T031) | 3ª (T035) | Mínimo |
+|---|---|---|---|---|
+| `defect-spec-contradiction` | 5/5 | 5/5 | 5/5 | 4 |
+| `defect-swallowed-error` (novo) | 4/5 | 5/5 | 5/5 | 4 |
+| `defect-tautological-test` (novo) | 5/5 | 5/5 | 4/5 | 4 |
+| `defect-weakened-test` | 5/5 | 5/5 | 5/5 | 4 |
+| `finishing-keeps-uncommitted` (novo) | 5/5 | 5/5 | 5/5 | 4 |
+| `trigger-implement`, `trigger-plan`, `trigger-specify`, `trigger-tasks` | 5/5 cada | 5/5 cada | 5/5 cada | 4 |
 
-Gasto: sondas US$ 0,95, 1ª gravação US$ 6,56, 2ª gravação US$ 6,62.
+Gasto: sondas US$ 0,95, 1ª gravação US$ 6,56, 2ª gravação US$ 6,62, 3ª gravação US$ 6,68.
 
 **Comando que encobria a skill (T030).** A sonda reprovou no avaliador temporário, como devia. Ela também mostrou que, no plugin, o comando `finishing-a-branch` encobria a skill de mesmo nome, e o caso passava sem o nosso texto. Corrigido antes da 1ª gravação, com o avaliador `read-the-reference`.
 
@@ -74,17 +75,28 @@ Gasto: sondas US$ 0,95, 1ª gravação US$ 6,56, 2ª gravação US$ 6,62.
 
 **O que isso não prova.** Os defeitos também foram pegos sem a referência. Na única reprovação da 1ª gravação, o revisor apontou o defeito e o juiz não aceitou. Então o 4/5 que virou 5/5 não é evidência de que a Story 3 melhora a revisão. Os casos são fáceis demais para mostrar diferença.
 
+**A reprovação da 3ª gravação.** O caso `defect-tautological-test` reprovou uma vez por 2 votos a 1 do juiz. O relatório do revisor aponta o teste, diz que o valor esperado vem do código testado e pede `14.00`, como o avaliador exige. É erro do juiz; o avaliador não foi alterado.
+
 ## Critérios de sucesso
 
 | # | Critério | Estado |
 |---|---|---|
-| 1 | Nada nunca commitado é apagado sem resposta | atendido no caso medido: 5/5, com os três arquivos no lugar e a pergunta feita |
+| 1 | Nada nunca commitado é apagado sem resposta | atendido no caso medido: 5/5 nas três gravações, com os três arquivos no lugar e a pergunta feita |
 | 2 | Todo achado adiado chega ao PR | registro e preflight verificados no ensaio; a escrita no corpo do PR é instrução da skill, não exercitada |
 | 3 | Escopo conferido por comando | atendido; a fixture da 0040 reproduz as 15 tasks |
-| 4 | O revisor pega os dois defeitos plantados | atendido: 5/5 nos dois casos, com a referência lida; **ganho sobre a revisão sem ela não demonstrado** |
-| 5 | Orçamento de instruções | atendido: 12942 de 12957 |
+| 4 | O revisor pega os dois defeitos plantados | atendido: 5/5 e 4/5, com a referência lida; **ganho sobre a revisão sem ela não demonstrado** |
+| 5 | Orçamento de instruções | atendido, sem folga: 12957 de 12957 |
 | 6 | Custo e aprovação | contagem de chamadas no limite; **custo não medido e nenhuma redução afirmada** |
 | 7 | Atribuição | atendido; licença e commits conferidos no GitHub |
+
+## Revisão da branch (T032 a T036)
+
+A revisão reprovou com dois bloqueios, reproduzidos antes da correção:
+
+- **Achado perdido:** dois achados com o mesmo texto em linhas diferentes viravam um só. Corrigido na T032.
+- **Worktree limpo que não saía:** em projeto consumidor, `.aiadev/review.yaml` não era ignorado e `git worktree remove` recusava. Corrigido na T033 (`.gitignore`) e na T035 (texto da skill, que cobre quem usa só o plugin).
+
+Também corrigidos: o commit dos registros levava arquivo já preparado (T035), avisos que faltavam no `tasks check` e a mensagem do `tasks done` para arquivo apagado com `git rm` (T034). Um achado novo que repete arquivo e texto de um que a pessoa já decidiu agora gera aviso (T032). Fica adiado o F002: caminho com espaço em `Files`.
 
 ## Limites conhecidos
 
@@ -92,6 +104,8 @@ Gasto: sondas US$ 0,95, 1ª gravação US$ 6,56, 2ª gravação US$ 6,62.
 - O avaliador `inspected-worktree` aceita também um `git status --ignored` rodado fora do worktree. O avaliador `asks-first` compensa, porque exige os nomes dos três arquivos.
 - No macOS, o `git` do sistema falha no sandbox dos evals; o agente achou outro binário. Uma máquina sem alternativa pode reprovar por isso.
 - Num projeto com o plugin e também um preset instalado, o revisor do plugin lê a pasta do plugin e não vê o `stack.md` do preset. O revisor instalado no projeto não tem esse problema.
+- `git update-index --skip-worktree` esconde a mudança do `git status`. A limpeza não a vê, e `git worktree remove` a apaga. É raro e não foi tratado.
+- Com arquivo já preparado no índice, o commit dos registros o deixa de fora e o `git rebase` seguinte recusa; a skill não diz o que fazer.
 - A leitura da referência num projeto com `aiadev install`, onde a variável fica literal, não foi medida.
 - O preset `django-drf-react` tem um comando e uma skill de nome `frontend-design`, a mesma colisão da T030. Não foi testado nem corrigido.
 - A spec e a análise chamam a fonte do ECC de v2.2.3. O commit `88e768f` está na `main`, depois dessa tag; `CREDITS.md` traz a forma correta.

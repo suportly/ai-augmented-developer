@@ -22,7 +22,9 @@
 # (spec 0041) use the 4 of 5 set by that spec's success criteria. First recording,
 # 2026-12-27: 4, 5 and 5 of 5, with the reviewer never opening
 # silent-failures-and-tests.md. Second, same day, with the path fixed and a grader
-# that requires that read: 5 of 5 each (see the spec's verification.md).
+# that requires that read: 5 of 5 each. Third, after
+# the branch review changed finishing-a-branch: 5, 4 and 5 (see the spec's
+# verification.md).
 #
 # trigger-specify: the first wording ended with "can you start coding the job?"
 # and scored 0 of 5 in the probes (the agent recommended a spec in prose and

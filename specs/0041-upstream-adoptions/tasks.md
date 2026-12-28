@@ -684,12 +684,13 @@
 
 ### T036 — Documentação das correções da revisão
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T035
 - **Files:**
   - modify: `CHANGELOG.md`
   - modify: `evals/coverage.yaml`
   - modify: `specs/0041-upstream-adoptions/verification.md`
+  - test: `tests/test_adoptions_0041_skills.py`
 - **Interfaces:** —
 - **Spec scenarios:** Success criterion #6
 - **Acceptance:**

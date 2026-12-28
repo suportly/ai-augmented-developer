@@ -634,20 +634,22 @@ def test_changelog_lists_what_0041_adds() -> None:
         "`defect-tautological-test`",
         "`finishing-keeps-uncommitted`",
         "2.1.299",
+        "Upgrade the `aiadev` CLI together with",
     ):
         assert needle in added, needle
     assert re.search(r"exits? 0[^.]*\b1\b[^.]*\b3\b", added)
     assert re.search(r"committed[^.]*public repository[^.]*public", added)
-    assert re.search(r"recorded at 5 of 5 each", added)
+    assert re.search(r"recorded at 5, 4 and 5 of 5", added)
     assert re.search(r"do not show that the text improves a review", added)
 
 
 def test_changelog_states_what_0041_changes() -> None:
     changed = _unreleased_shipped().split("### Changed")[1]
     assert "`append_review_entry`" in changed
+    assert "`.aiadev/review.yaml`" in changed
     assert "165" in changed and "18" in changed
     assert re.search(r"after a note[^.]*ignored without a warning", changed)
-    assert re.search(r"grows from 12657 to 12942[^.]*12957", changed)
+    assert re.search(r"grows from 12657 to 12957 tokens, the limit", changed)
     assert "scripts/instruction_budget.py" in changed
     assert "benefits were not measured" in changed
 
