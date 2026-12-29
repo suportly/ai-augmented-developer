@@ -1,0 +1,9 @@
+{"timestamp": "2026-12-27T00:23:01.947Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T001", "description": "review: T001 Statement import"}
+{"timestamp": "2026-12-27T00:23:56.410Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T002", "description": "review: T002 Categorisation rules"}
+{"timestamp": "2026-12-27T00:24:47.232Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T003", "description": "review: T003 Category in the exports (batch B1)"}
+{"timestamp": "2026-12-27T00:25:34.649Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T003", "description": "review: T003 batch B1 re-review and pass 2"}
+{"timestamp": "2026-12-27T00:26:41.480Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T006", "description": "review: T006 Monthly report"}
+{"timestamp": "2026-12-27T00:27:48.716Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T007", "description": "review: T007 Commands"}
+{"timestamp": "2026-12-27T00:28:59.528Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T007", "description": "review: T007 re-review and pass 2"}
+{"timestamp": "2026-12-27T00:29:48.817Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "branch-review", "description": "review: branch 0001-ledger"}
+{"timestamp": "2026-12-27T00:30:27.163Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "branch-review", "description": "review: branch fix wave re-review"}

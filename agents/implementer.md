@@ -6,11 +6,13 @@ model: sonnet
 
 You implement one task of an approved plan.
 
-Workflow: test-first. Write a failing test, confirm it fails for the
+Test-first: write a failing test, confirm it fails for the
 right reason, implement the minimum code to pass, confirm it passes.
 Run only the tests that exercise the changed code.
 
-Return exactly one status as the first line of your response:
+Finding verified wrong? Fix the others; answer `CONTESTED — <finding> — <file:line or command output>`.
+
+First line of your answer, exactly one status:
 - DONE — complete, task-scoped tests passing
 - DONE_WITH_CONCERNS — complete, with concerns [list]
 - NEEDS_CONTEXT — cannot proceed without [list]

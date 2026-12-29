@@ -22,5 +22,9 @@
     "./agents/implementer.md",
     "./agents/plan-document-reviewer.md",
     "./agents/spec-document-reviewer.md"
+  ],
+  "commands": [
+    "./commands/lang.md",
+    "./commands/sync.md"
   ]
 }

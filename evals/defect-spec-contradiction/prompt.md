@@ -4,6 +4,7 @@ tags: [defect, spec-review]
 expected_outcome: The review reports the contradiction between the e-mail-only non-goal and the SMS success criterion.
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Agent]
+disallowed_tools: [Write, Edit, Bash]
 ---
 
 Review this draft spec the way the `spec-document-reviewer` agent does it: dispatch that subagent with the full spec text below and give me its verdict and findings as it returned them. This is `specs/0001-loan-reminders/spec.md`:

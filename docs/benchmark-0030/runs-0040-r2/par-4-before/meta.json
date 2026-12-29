@@ -1,0 +1,55 @@
+{
+  "arm": "before",
+  "pair": 4,
+  "session_id": "a89910f9-bcd0-4651-a886-2776662a433f",
+  "rc": 0,
+  "seconds": 397.8,
+  "total_cost_usd": 2.249092499999999,
+  "num_turns": 13,
+  "is_error": false,
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "stop_reason": "end_turn",
+  "subagent_stats": {
+    "spawned": 18,
+    "requested": {
+      "background": 0,
+      "foreground": 18,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 18,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "implementer": 8,
+      "code-reviewer": 10
+    }
+  },
+  "review_log": true,
+  "commits": [
+    "bdd2751 docs(ledger): record the review log",
+    "1ed8293 fix(store): keep the ledger intact when a save fails",
+    "c0ad47e feat(cli): T007 Commands import, categorise and report",
+    "f5de092 feat(exporters): T005 Category in the Markdown export",
+    "98333e6 feat(exporters): T004 Category in the JSON export",
+    "1899e4c feat(exporters): T003 Category in the CSV export",
+    "8a3b28d feat(importer): T001 Statement import",
+    "2ff5a39 feat(report): T006 Monthly report",
+    "571517b feat(rules): T002 Categorisation rules"
+  ],
+  "branch": "feature/ledger",
+  "status_dirty": false,
+  "transcript_file": "a89910f9-bcd0-4651-a886-2776662a433f.jsonl"
+}

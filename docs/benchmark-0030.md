@@ -175,3 +175,149 @@ python3 scripts/benchmark_pairs.py docs/benchmark-0030/pares-r2.json
 - Só Claude Code. Nada foi medido em Gemini, Codex, Cursor ou OpenCode.
 - Reversão para dois reviewers: **não recomendada** — nenhuma das duas rodadas
   mostrou queda de aprovação de primeira, e dois reviewers aumentariam o custo.
+
+## Resultado da spec 0040 (`implement` mais barato)
+
+Executado em 2026-12-26, no Claude Code 2.1.355 (sessão principal em `sonnet`,
+que resolveu para `claude-sonnet-5-6`), com `claude -p` real: 10 sessões, 5
+pares. Braço **antes** = `ef90ea0` (0.31.0); braço **depois** = `a1342cb`.
+Micro-feature de 7 tasks
+([`microfeature-0040.md`](./benchmark-0030/microfeature-0040.md)), prompt
+`prompt-0040.txt`, `--max-budget-usd 8` por sessão. Gasto total: US$ 14,54.
+
+### Veredito: FAIL
+
+| Regra | Resultado | Situação |
+|---|---|---|
+| Mediana da razão de custo depois/antes < 1,0 | **1,1416** | reprova |
+| Aprovação de 1ª não cai mais de 5 pp | 100% (30/30) → 86,67% (26/30), −13,33 pp | reprova (corrigido, ver abaixo) |
+| Mediana de turnos do orquestrador por task ≤ 1,0 | **1,2000** | reprova |
+
+| Par | 1º braço | Antes (eq.) | Depois (eq.) | Razão | Turnos/task | USD antes | USD depois | Razão USD |
+|---|---|---|---|---|---|---|---|---|
+| 1 | antes | 843,769.45 | 1,129,852.20 | 1.3391 | 1.2000 | 1.40 | 1.69 | 1.205 |
+| 2 | depois | 833,651.85 | 951,675.00 | 1.1416 | 1.3235 | 1.26 | 1.57 | 1.240 |
+| 3 | antes | 849,624.45 | 903,234.20 | 1.0631 | 1.0526 | 1.41 | 1.14 | 0.808 |
+| 4 | depois | 966,858.50 | 858,174.45 | 0.8876 | 1.0698 | 1.60 | 1.39 | 0.869 |
+| 5 | antes | 782,777.55 | 1,036,523.30 | 1.3242 | 1.3421 | 1.31 | 1.76 | 1.344 |
+
+O custo em USD, que considera o preço de cada modelo, aponta para o mesmo lado:
+mediana 1,205, soma de 6,99 (antes) contra 7,55 (depois). Nas 10 execuções as 7
+tasks terminaram, o `pytest` do projeto passou e o comportamento pedido foi
+conferido por `verify_0040.py`, incluindo 40 caracteres aceitos e 41 recusados.
+
+### Limites e ressalvas
+
+- **Correção de 2026-12-27.** Este registro dizia 96,67% (29/30) e "passa". O
+  `derive_log.py` guardava só o último veredito de cada revisor; quando o mesmo
+  revisor era retomado, a reprovação inicial sumia. Isso escondeu três
+  reprovações da T001 no braço depois, todas por um trailer `Co-Authored-By`
+  proibido no commit. O veredito geral já era FAIL e não muda.
+- **O laço de correção não foi exercitado.** O orquestrador percebeu a
+  contradição plantada na T007 e a corrigiu antes da revisão, nos dois braços.
+  Houve quatro `CHANGES_REQUESTED` em 10 execuções, três deles só
+  pela mensagem do commit.
+- **O lote não diferencia os braços.** O prompt fixa `Batch: B1`, e o braço
+  antes também despachou T003–T005 juntas.
+- n = 5, uma micro-feature com diffs muito pequenos, uma máquina. A razão varia
+  de 0,89 a 1,34; o resultado não diz o que acontece com diffs grandes.
+- Aprovação de primeira vem do review-log derivado dos transcripts, como na 0030.
+- Os pares 1 e 2 rodaram em paralelo e dividiram uma cópia do framework; os pares
+  3, 4 e 5 também rodaram em paralelo, cada um com cópia própria. A separação veio
+  porque `aiadev init` gravou a spec dentro da cópia do framework e não no projeto
+  (visto nos dois braços).
+- A micro-feature de 3 tasks da 0030 não foi repetida com a 0040: o critério #2
+  da spec, que pede as duas lado a lado, está atendido só em parte.
+
+Reproduzir o veredito: `python3 scripts/benchmark_pairs.py
+docs/benchmark-0030/pares-0040.json` (precisa dos transcripts
+locais em `benchmark-0030/transcripts/`, fora do git). Dados por
+execução em `benchmark-0030/runs-0040/`.
+
+## Segunda rodada da spec 0040 (`implement` ajustado)
+
+Executada em 2026-12-27 (UTC), no Claude Code 2.1.355, sessão principal em
+`sonnet`, com `claude -p` real: 10 sessões, 5 pares em paralelo, cada um com
+cópia própria do framework. Braço **antes** = `ef90ea0` (0.31.0); braço
+**depois** = `546f5ed` (com o ajuste da T026). Projeto, protocolo e regras,
+fixados antes da rodada, em
+[`ledger-0040/`](./benchmark-0030/ledger-0040/README.md). Gasto: US$ 22,63.
+Nenhuma sessão foi interrompida, bateu no teto ou foi refeita.
+
+### Veredito: FAIL
+
+| Regra | Resultado | Situação |
+|---|---|---|
+| Mediana da razão de custo depois/antes < 1,0 | **1,0451** | reprova |
+| Aprovação de 1ª não cai mais de 5 pp | 87,5% (35/40) → 63,33% (19/30), **−24,17 pp** | reprova |
+| Mediana de turnos do orquestrador por task ≤ 1,0 | **1,1515** | reprova |
+
+| Par | 1º braço | Antes (eq.) | Depois (eq.) | Razão | Turnos/task | USD antes | USD depois | Razão USD |
+|---|---|---|---|---|---|---|---|---|
+| 1 | antes | 1,288,450.60 | 1,481,555.15 | 1.1499 | 1.2647 | 2.24 | 2.54 | 1.132 |
+| 2 | depois | 1,257,942.80 | 1,384,867.60 | 1.1009 | 1.1515 | 2.18 | 2.20 | 1.009 |
+| 3 | antes | 1,533,677.85 | 1,352,005.50 | 0.8815 | 0.8810 | 2.65 | 2.34 | 0.881 |
+| 4 | depois | 1,272,342.75 | 1,329,739.25 | 1.0451 | 1.3462 | 2.25 | 2.17 | 0.964 |
+| 5 | antes | 1,262,266.35 | 1,064,978.65 | 0.8437 | 0.9118 | 2.19 | 1.86 | 0.848 |
+
+Ao lado, sem decidir: em USD a mediana é 0,964 e a soma vai de 11,52 para 11,11.
+A soma do custo equivalente é praticamente igual nos dois braços. O tempo médio
+por sessão subiu de 471 s para 564 s.
+
+Nas 10 execuções as 7 tasks terminaram, o `pytest` do projeto passou,
+`verify.py` aprovou o comportamento e o defeito plantado ficou de fora.
+
+### De onde vêm as reprovações de primeira
+
+| Revisão | Antes | Depois |
+|---|---|---|
+| Revisão da branch | 1 de 5 | 5 de 5 |
+| T007 | 2 de 5 | 4 de 5 |
+| Demais tasks e lote | 2 de 30 | 2 de 20 |
+
+Quase todas citam um defeito que o revisor reproduziu; o mais comum é a gravação não
+atômica do livro, que o código da semente já tinha. Uma das 11 do braço depois
+(par 3, T001) é só pelo trailer `Co-Authored-By`, proibido pelas regras do projeto.
+O braço antes deixou 22 desses trailers nos commits (pares 1, 4 e 5) sem nenhuma
+reprovação por isso; o braço depois terminou sem nenhum.
+
+Depois da rodada, fora das regras, `ledger-0040/probe_defects.py` testou cinco
+defeitos nos dez projetos entregues:
+
+| Defeito ausente em | Antes | Depois |
+|---|---|---|
+| `categorise` com categoria impossível de gravar esvazia o livro | 5 de 5 | 5 de 5 |
+| Livro só de leitura é sobrescrito | 5 de 5 | 5 de 5 |
+| Regras muito aninhadas terminam em traceback | 2 de 5 | 2 de 5 |
+| Campo enorme no extrato termina em traceback | 5 de 5 | 4 de 5 |
+| Valor partido pelo separador é importado errado | 0 de 5 | 1 de 5 |
+
+Fora os trailers, não há sinal de que o rigor extra do braço depois tenha entregado
+código melhor.
+
+### Limites e ressalvas
+
+- O denominador da aprovação de primeira difere (40 contra 30) porque o braço
+  depois revisa T003 a T005 num lote. Em número absoluto são 5 reprovações
+  contra 11, então o lote não explica a queda.
+- O `derive_log.py` foi corrigido **depois** da rodada (ver a correção acima).
+  Antes disso o braço antes aparecia com 90% (36/40) e a queda era de −26,67 pp;
+  a correção favorece o braço depois e não muda o veredito.
+- O defeito plantado foi corrigido antes da revisão em todas as execuções do
+  braço depois, no plano; o braço antes corrigiu só o `report.py` e deixou o
+  arredondamento errado no `plan.md`. Ele não serviu para testar a revisão; o laço de
+  correção foi exercitado por outros defeitos.
+- n = 5, uma micro-feature, uma máquina; a razão varia de 0,84 a 1,15. A rodada
+  foi desenhada depois de ver a primeira.
+- A micro-feature de 3 tasks da 0030 continua sem ser repetida com a 0040.
+
+Reproduzir o veredito: `python3 scripts/benchmark_pairs.py
+docs/benchmark-0030/pares-0040-r2.json` (precisa dos transcripts locais). Dados
+por execução em `benchmark-0030/runs-0040-r2/`.
+
+### Decisão
+
+Em 2026-12-27 o mantenedor decidiu não entregar o fluxo medido. O `implement` volta ao da
+0.31.0; ficam a checagem de conflitos no preflight, a proibição do trailer
+`Co-Authored-By` e este benchmark. O código medido está no histórico do PR #78, nos commits
+`a1342cb` e `546f5ed`. As rodadas mediram o conjunto, não cada mecanismo.

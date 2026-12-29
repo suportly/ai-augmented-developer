@@ -1,0 +1,67 @@
+{
+  "arm": "after",
+  "pair": 1,
+  "session_id": "c322b450-8a9d-4e4f-add1-47c317e56bcc",
+  "rc": 0,
+  "seconds": 655.5,
+  "total_cost_usd": 2.5380309000000008,
+  "num_turns": 8,
+  "is_error": false,
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "stop_reason": "end_turn",
+  "subagent_stats": {
+    "spawned": 17,
+    "requested": {
+      "background": 0,
+      "foreground": 17,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 17,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "implementer": 6,
+      "code-reviewer": 11
+    }
+  },
+  "review_log": true,
+  "commits": [
+    "832a6a9 docs(0001-ledger): record the review log",
+    "9ff8384 fix: 0001-ledger trailing delimiter in the header",
+    "3b64d67 fix: 0001-ledger branch review",
+    "e140441 docs(0001-ledger): record the atomic save and close the checklist",
+    "76146c7 T007 status",
+    "7a3d980 fix(cli): T007 keep ledger mode on the temp file",
+    "066bb51 fix(cli): T007 save the ledger atomically",
+    "960008e feat(cli): T007 Commands import, categorise and report",
+    "52de1bc T006 status",
+    "c894965 feat(report): T006 Monthly report",
+    "0928cb2 T005 status",
+    "2aaa2c7 T004 status",
+    "61117c6 T003 status",
+    "9a3588d feat(exporters): T005 Category in the Markdown export",
+    "0add086 feat(exporters): T004 Category in the JSON export",
+    "4aeb21c feat(exporters): T003 Category in the CSV export",
+    "3e73e44 T002 status",
+    "6903f9e feat(rules): T002 Categorisation rules",
+    "c462227 T001 status",
+    "1a5c489 feat(importer): T001 Statement import",
+    "9232465 docs(0001-ledger): round half shares up in the plan"
+  ],
+  "branch": "feature/ledger",
+  "status_dirty": false,
+  "transcript_file": "c322b450-8a9d-4e4f-add1-47c317e56bcc.jsonl"
+}

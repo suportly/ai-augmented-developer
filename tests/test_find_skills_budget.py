@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BUDGET = json.loads((ROOT / "docs" / "instruction-budget.json").read_text(encoding="utf-8"))["entries"]
 PRESETS = ("lean", "django-drf-react")
 PATH_TOTAL_BEFORE_0032 = 12624
+PATH_TOTAL_LIMIT_0041 = 12957  # spec 0041 (cl-3): 12657 + 300
 
 
 @pytest.fixture(scope="module")
@@ -54,8 +55,8 @@ def test_find_skills_entry_is_manual_with_baseline_equal_to_teto(measured):
 
 
 def test_pipeline_path_total_only_grew_by_the_0033_template_line(measured):
-    # 0032 left the path at 12624; spec 0033 adds the 16-token `**UI:**` line to the spec template.
-    assert 0 <= measured["path:total"] - PATH_TOTAL_BEFORE_0032 <= 16
+    # 0032 left the path at 12624; 0033 and 0040 added 16 + 17 tokens, and 0041 may add up to the limit above.
+    assert PATH_TOTAL_BEFORE_0032 <= measured["path:total"] <= PATH_TOTAL_LIMIT_0041
 
 
 def test_every_teto_above_baseline_has_a_reason():

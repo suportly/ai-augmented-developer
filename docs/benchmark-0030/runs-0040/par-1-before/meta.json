@@ -1,0 +1,58 @@
+{
+  "arm": "before",
+  "pair": 1,
+  "session_id": "1b703ad2-ef86-4ccc-b431-633f4325a757",
+  "rc": 0,
+  "seconds": 296.6,
+  "total_cost_usd": 1.4028407,
+  "num_turns": 58,
+  "is_error": false,
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "stop_reason": "end_turn",
+  "subagent_stats": {
+    "spawned": 14,
+    "requested": {
+      "background": 0,
+      "foreground": 14,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 14,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "spec-document-reviewer": 1,
+      "plan-document-reviewer": 2,
+      "implementer": 5,
+      "code-reviewer": 6
+    }
+  },
+  "review_log": true,
+  "commits": [
+    "c6b43a9 docs(greet): record branch review and PR description",
+    "fc3745b feat(cli): T007 limit greet name to 40 characters",
+    "df23f0d fix(cli): T006 report blank name as usage error",
+    "2353641 fix(text): T003-T005 reject blank names in text functions",
+    "6d43dda feat(cli): T002 add greet subcommand",
+    "eaefd53 feat(text): T001 add greeting, farewell and thanks text",
+    "34195fa docs(greet): add spec, plan and tasks"
+  ],
+  "branch": "feature/greet",
+  "status_dirty": false,
+  "transcript_file": "1b703ad2-ef86-4ccc-b431-633f4325a757.jsonl",
+  "cost_by_model_usd": {
+    "claude-sonnet-5-6": 1.4028407
+  }
+}

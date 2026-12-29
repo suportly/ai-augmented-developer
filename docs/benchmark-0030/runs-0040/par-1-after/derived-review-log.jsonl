@@ -1,0 +1,7 @@
+{"timestamp": "2026-12-26T19:57:34.065Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T001", "description": "review: T001 text functions"}
+{"timestamp": "2026-12-26T19:57:56.053Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T001", "description": "review: T001 text functions (re-review)"}
+{"timestamp": "2026-12-26T19:58:27.300Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T002", "description": "review: T002 greet subcommand"}
+{"timestamp": "2026-12-26T19:59:08.229Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T003", "description": "review: T003+T004+T005 batch B1"}
+{"timestamp": "2026-12-26T19:59:41.392Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T006", "description": "review: T006 blank name usage error"}
+{"timestamp": "2026-12-26T20:00:16.623Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T007", "description": "review: T007 name length limit and README"}
+{"timestamp": "2026-12-26T20:00:50.099Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "branch-review", "description": "review: branch 0001-greet"}

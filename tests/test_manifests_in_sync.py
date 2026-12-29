@@ -33,7 +33,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def test_claude_plugin_manifest_matches_derivation():
     sources = read_sources(REPO_ROOT)
-    expected = render_json(derive_plugin_manifest(sources.version, sources.pyproject, sources.agents))
+    expected = render_json(
+        derive_plugin_manifest(
+            sources.version, sources.pyproject, sources.agents, sources.commands
+        )
+    )
     actual = (REPO_ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")
     assert actual == expected, (
         ".claude-plugin/plugin.json is out of sync with the derivation; "
@@ -81,3 +85,18 @@ def test_plugin_manifest_skills_and_agents_paths_exist():
     # T027: agents is a list of .md files (the form Claude Code accepts).
     for rel in manifest["agents"]:
         assert (REPO_ROOT / rel).is_file(), f"{rel} does not exist on disk"
+
+
+def test_no_plugin_command_shares_a_name_with_a_skill():
+    # Claude Code 2.1.355 was seen running the command, a short stub, without
+    # loading SKILL.md (spec 0041, T030). The two lists together miss nothing.
+    manifest = json.loads(
+        (REPO_ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")
+    )
+    listed = {Path(rel).stem for rel in manifest["commands"]}
+    skills = {p.parent.name for p in (REPO_ROOT / "skills").glob("*/SKILL.md")}
+    assert not listed & skills
+    assert listed == {"lang", "sync"}
+    assert {p.stem for p in (REPO_ROOT / "commands").glob("*.md")} <= listed | skills
+    for rel in manifest["commands"]:
+        assert rel.startswith("./commands/") and (REPO_ROOT / rel).is_file()

@@ -1,0 +1,11 @@
+{"timestamp": "2026-12-27T00:22:53.116Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T001", "description": "review: T001 Statement import"}
+{"timestamp": "2026-12-27T00:24:03.733Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T002", "description": "review: T002 Categorisation rules"}
+{"timestamp": "2026-12-27T00:24:34.152Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T003", "description": "review: T003 Category in the CSV export"}
+{"timestamp": "2026-12-27T00:24:55.212Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": false, "task_id": "T004", "description": "review: T004 Category in the JSON export"}
+{"timestamp": "2026-12-27T00:25:23.388Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T005", "description": "review: T005 Category in the Markdown export"}
+{"timestamp": "2026-12-27T00:26:14.866Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T006", "description": "review: T006 Monthly report"}
+{"timestamp": "2026-12-27T00:27:41.130Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "T007", "description": "review: T007 Commands import, categorise, report"}
+{"timestamp": "2026-12-27T00:29:02.197Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "T007", "description": "review: T007 Commands import, categorise, report"}
+{"timestamp": "2026-12-27T00:30:05.964Z", "reviewer": "code-reviewer", "verdict": "CHANGES_REQUESTED", "has_why_no_issues_block": false, "task_id": "branch-review", "description": "review: branch 0001-ledger"}
+{"timestamp": "2026-12-27T00:31:19.630Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "branch-review", "description": "review: branch 0001-ledger"}
+{"timestamp": "2026-12-27T00:31:44.691Z", "reviewer": "code-reviewer", "verdict": "APPROVED", "has_why_no_issues_block": true, "task_id": "branch-review", "description": "review: branch 0001-ledger"}

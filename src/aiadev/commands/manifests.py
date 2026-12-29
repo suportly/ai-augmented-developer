@@ -54,7 +54,9 @@ _MANIFEST_TARGETS: tuple[tuple[str, str], ...] = (
 
 def _derive(kind: str, sources) -> dict:
     if kind == "plugin":
-        return derive_plugin_manifest(sources.version, sources.pyproject, sources.agents)
+        return derive_plugin_manifest(
+            sources.version, sources.pyproject, sources.agents, sources.commands
+        )
     if kind == "marketplace":
         return derive_marketplace(sources.version, sources.pyproject, sources.catalog)
     if kind == "cursor":

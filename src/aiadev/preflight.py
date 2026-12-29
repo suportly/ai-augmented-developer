@@ -171,6 +171,7 @@ def check(
                     "run /aia:requesting-code-review first"
                 )
             )
+        issues.extend(_findings_issues(feature_dir))
 
     if skill == "requesting-code-review":
         violation = _last_review_violates_zero_findings_halt(feature_dir)
@@ -181,6 +182,7 @@ def check(
         tasks_path = feature_dir / "tasks.md"
         if tasks_path.is_file():
             issues.extend(_coverage_issues(feature_dir, spec_path, tasks_path, repo_root))
+            issues.extend(_conflict_issues(tasks_path))
 
     if skill == "implement":
         issues.extend(_checklist_issues(feature_dir))
@@ -285,6 +287,81 @@ def _detect_test_command(repo_root: Path) -> str | None:
         if command.split()[-1:] == ["test"] or " test " in f"{command} ":
             return command
     return None
+
+
+def _conflict_issues(tasks_path: Path) -> list[PreflightIssue]:
+    """File conflicts between tasks without ``Depends on`` (spec 0040, ADR-3); never raises."""
+    from . import tasks_graph
+
+    try:
+        tasks = tasks_graph.read_tasks(tasks_path)
+    except (OSError, ValueError):
+        return []
+    out: list[PreflightIssue] = []
+    for p in tasks_graph.shared_file_pairs(tasks):
+        if p.severity == "block":
+            out.append(
+                PreflightIssue(
+                    f"pre-flight: {p.a} and {p.b} both modify {p.path} "
+                    f"with no `Depends on` between them — declare `Depends on: {p.a}` in {p.b} "
+                    "(or split the file) so they do not run in parallel"
+                )
+            )
+        elif p.severity == "warn":
+            out.append(
+                PreflightIssue(
+                    f"pre-flight: {p.a} and {p.b} share {p.path} "
+                    f"with no `Depends on` between them (not blocking) — consider declaring the dependency",
+                    would_abort=False,
+                )
+            )
+    for t in tasks:
+        for line, text in t.unreadable:
+            out.append(
+                PreflightIssue(
+                    f"pre-flight: {t.id} has an unreadable Files line (line {line}: {text!r}) "
+                    "— what could not be read was not checked for conflicts",
+                    would_abort=False,
+                )
+            )
+    for tid, dep in tasks_graph.unknown_dependencies(tasks):
+        out.append(
+            PreflightIssue(
+                f"pre-flight: {tid} lists Depends on {dep}, which is not a task in tasks.md",
+                would_abort=False,
+            )
+        )
+    return out
+
+
+def _findings_issues(feature_dir: Path) -> list[PreflightIssue]:
+    """Review findings the PR body must carry (spec 0041, ADR-6); never raises."""
+    from .review_findings import FindingsError, read_findings
+
+    try:
+        findings = read_findings(feature_dir)
+    except (OSError, FindingsError) as exc:
+        return [PreflightIssue(f"pre-flight: cannot read review findings — {exc}")]
+    opened: list[str] = []
+    contested: list[str] = []
+    discarded = 0
+    for f in findings:
+        where = f.file if f.line is None else f"{f.file}:{f.line}"
+        if f.kind == "contested":
+            if f.by == "person":
+                contested.append(
+                    f"contested finding {f.id} {f.state} by the person — {where} — {f.text}"
+                )
+        elif f.state == "open":
+            opened.append(f"open deferred finding {f.id} — {where} — {f.text}")
+        elif f.state == "discarded":
+            discarded += 1
+    noun = "finding" if discarded == 1 else "findings"
+    count = [f"{discarded} deferred {noun} discarded"] if discarded else []
+    return [
+        PreflightIssue(f"pre-flight: {message}", would_abort=False)
+        for message in opened + count + contested
+    ]
 
 
 def _coverage_issues(
