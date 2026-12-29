@@ -1,3 +1,4 @@
 {"id": "F001", "kind": "deferred", "task_id": "T018", "file": "skills/finishing-a-branch/SKILL.md", "line": 9, "text": "contested-findings.md citado sem o caminho completo", "timestamp": "2026-12-27T06:28:16Z"}
 {"id": "F001", "state": "fixed", "by": "reviewer", "timestamp": "2026-12-27T06:39:57Z"}
 {"id": "F002", "kind": "deferred", "task_id": "T034", "file": "src/aiadev/tasks_graph.py", "line": 17, "text": "caminho com espa\u00e7o em Files \u00e9 lido como linha ileg\u00edvel, mesmo entre crases; tasks check sai com 1", "timestamp": "2026-12-28T00:53:52Z"}
+{"id": "F002", "state": "fixed", "by": "reviewer", "timestamp": "2026-12-29T05:12:32Z"}
