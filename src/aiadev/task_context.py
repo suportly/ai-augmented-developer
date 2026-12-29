@@ -243,7 +243,10 @@ def _read_excerpt(path: Path, cap: int) -> str:
     """Return up to ``cap`` lines from ``path`` indented for a code fence."""
     if not path.is_file():
         return "  (file not found)"
-    text = path.read_text(encoding="utf-8")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return "  (not UTF-8 text)"
     lines = text.splitlines()[:cap]
     return "\n".join(f"  {line}" for line in lines)
 

@@ -384,8 +384,11 @@ def test_declared_path_with_spaces_is_compared(repo: Path) -> None:
 HINT = 'quote a path with spaces inside the backticks: `"docs/my file.md"`'
 
 
-def test_unreadable_line_with_a_spaced_token_says_how_to_write_the_path(repo: Path) -> None:
-    tasks = TASKS.replace("`keep.txt`", "`Release Notes.md`", 1)
+@pytest.mark.parametrize("value", ["`Release Notes.md`", '"Release Notes.md"'])
+def test_unreadable_line_with_a_spaced_token_says_how_to_write_the_path(
+    repo: Path, value: str
+) -> None:
+    tasks = TASKS.replace("`keep.txt`", value, 1)
     (repo / TASKS_REL).write_text(tasks, encoding="utf-8")
     _fails(HINT, "T001", "keep.txt")
 

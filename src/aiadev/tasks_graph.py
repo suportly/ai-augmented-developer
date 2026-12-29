@@ -120,8 +120,8 @@ def _has_space(token: str) -> bool:
 
 
 def has_spaced_token(line: str) -> bool:
-    """Whether a Files line has something with whitespace between backticks."""
-    return any(_has_space(t) for t in _QUOTED.findall(line))
+    """Whether a Files line has something with whitespace in backticks or double quotes."""
+    return any(_has_space(t) for t in re.findall(r"[`\"]([^`\"]+)[`\"]", line))
 
 
 def _dependency_ids(value: str, known: list[str]) -> list[str]:

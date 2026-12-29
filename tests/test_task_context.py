@@ -365,3 +365,22 @@ def test_compose_includes_quoted_paths_with_spaces_and_several_paths(workspace: 
 
     is_stale(result, newest_modification=newest)
     assert spaced.resolve() in [p.resolve() for p in seen]
+
+
+def test_compose_marks_a_binary_file_and_keeps_paths_of_a_partly_unreadable_line(
+    workspace: Path,
+) -> None:
+    tasks = workspace / "specs" / "0001-x" / "tasks.md"
+    text = tasks.read_text(encoding="utf-8")
+    line = "  - modify: `src/foo.py`\n"
+    assert line in text
+    tasks.write_text(
+        text.replace(line, "  - modify: `logo.png`, `npm run build`, `src/foo.py`\n", 1),
+        encoding="utf-8",
+    )
+    (workspace / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n\xff\xfe")
+
+    body = compose(workspace, "T002").read_text(encoding="utf-8")
+
+    assert "- modify: `logo.png`\n\n  ```\n  (not UTF-8 text)\n  ```" in body
+    assert "- modify: `src/foo.py`" in body and "npm run build" not in body
