@@ -255,8 +255,8 @@ describe("orca-plugin CHANGELOG", () => {
     expect(entry, "first list item under 0.2.0").to.match(/tasks/i);
   });
 
-  it("keeps the entries under the release block and drops the pre-release wording", () => {
-    const block = changelog.slice(changelog.indexOf(`## [${manifest.version}]`));
+  it("keeps the first release's entries under 0.1.0 and drops the pre-release wording", () => {
+    const block = blockOf("0.1.0");
     expect(block).to.match(/^### Added/m);
     expect(block).to.include("**Specs** panel");
     expect(flatLog).to.not.match(/nothing released yet/i);

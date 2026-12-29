@@ -4,8 +4,8 @@ import * as path from "node:path";
 import { spawnSync } from "node:child_process";
 
 // The catalog is how this repository distributes the plugin: Orca reads orca-catalog.json at the
-// repository root and installs only the directory named by source.path. The release entry
-// (full commit + contentHash) was added after the plugin commit landed on main (it needs a published
+// repository root and installs only the directory named by source.path. Each release entry
+// (full commit + contentHash) is added after the plugin commit landed on main (it needs a published
 // commit); the first release, 0.1.0, is recorded in d154a6f, so the catalog is valid as a whole.
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
 const catalogPath = path.join(repoRoot, "orca-catalog.json");
@@ -98,6 +98,13 @@ describe("orca-catalog.json", () => {
       expect(compare(versions[i - 1], versions[i]), `${versions[i - 1]} before ${versions[i]}`).to.be.greaterThan(0);
     }
     expect(versions[versions.length - 1], "a published release stays in the list").to.equal("0.1.0");
+  });
+
+  it("pins each release to its own commit and content (no entry reuses an older one)", () => {
+    for (const field of ["commit", "contentHash"] as const) {
+      const values = releases().map((r) => r[field]);
+      expect(new Set(values).size, `${field} repeated: ${values.join(", ")}`).to.equal(values.length);
+    }
   });
 
   it("pins no release newer than the manifest (the entry comes after the version bump)", () => {

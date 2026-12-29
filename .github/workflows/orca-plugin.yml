@@ -121,7 +121,7 @@ jobs:
         working-directory: orca
         run: pnpm run validate:plugin "$GITHUB_WORKSPACE/repo/orca-plugin"
 
-      # Blocking gate: orca-catalog.json has its pinned release entry (0.1.0, recorded in d154a6f), so the
+      # Blocking gate: orca-catalog.json has pinned release entries (the first, 0.1.0, in d154a6f), so the
       # validator exits 0 on the repository root and a PR that leaves the catalog invalid fails here.
       # It gates the catalog FORMAT only: it does not check that the entry is up to date with the content
       # of orca-plugin/ (plan ADR-9). Adding or updating the entry stays a manual step after the merge

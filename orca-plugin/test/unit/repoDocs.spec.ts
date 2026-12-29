@@ -89,9 +89,10 @@ describe("repository docs for the Orca plugin (T033, Art. VII)", () => {
   });
 
   // RELEASE STEP (done for 0.1.0, the first release): the "no release yet" anchors became "0.1.0 is the
-  // first version" (now only in the CHANGELOG; the README names the current version) plus "catalog install not yet exercised". The framework CHANGELOG recorded spec 0037
-  // under [Unreleased] until the framework release 0.31.0 moved the entry to its own section, so the
-  // entry is found by content: the one "## [...]" section that cites spec 0037, whatever its heading.
+  // first version" (now only in the CHANGELOG; the README names the current version) plus "catalog
+  // install not yet exercised". The framework CHANGELOG recorded spec 0037 under [Unreleased] until the
+  // framework release 0.31.0 moved the entry to its own section, so the entry is found by content: the
+  // one "## [...]" section that cites spec 0037, whatever its heading.
   describe("CHANGELOG.md", () => {
     const sections = (): string[] =>
       read("CHANGELOG.md")

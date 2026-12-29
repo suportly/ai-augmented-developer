@@ -264,7 +264,8 @@ entry in that file, not a package.
 - `orca plugin validate .` at the repository root exits 0 with no complaints
   since the first release entry landed, and
   `orca-plugin/test/unit/catalog.spec.ts` asserts it (plus the shape and the
-  newest-first order of the pinned releases). Before it, the command exited 2 with exactly one complaint,
+  newest-first order of the pinned releases). Before it, the command exited 2
+  with exactly one complaint,
   `plugins[0]: releases: is required` (Orca 1.4.305, spec 0037 task T030).
   Orca requires at least one pinned release per plugin.
 - `orca plugin release-entry <dir>` (read from its `--help`) validates the
@@ -302,7 +303,9 @@ entry in that file, not a package.
 ### Routine release
 
 1. On a feature branch, bump `version` in `orca-plugin/orca-plugin.json`
-   (keep `orca-plugin/package.json` and its lock file equal) and move the
+   (keep `orca-plugin/package.json` and its lock file equal), update the
+   version named in `orca-plugin/README.md` and in the root `README.md` (the
+   tests compare them with the manifest), and move the
    `orca-plugin/CHANGELOG.md` `[Unreleased]` entries to a `## [X.Y.Z]`
    block. For the first release, also replace the "no release yet" notes in
    `orca-plugin/README.md` and `orca-plugin/CHANGELOG.md` with the version,
@@ -325,7 +328,8 @@ entry in that file, not a package.
    ```
 
 4. Paste the printed entry at the **top** of `plugins[0].releases` in
-   `orca-catalog.json`, keep the older entries below it, and commit it on its own, as the later commit that
+   `orca-catalog.json`, keep the older entries below it, and commit it on its
+   own, as the later commit that
    updates the catalog entry. The commit changes only `orca-catalog.json`,
    outside `source.path`. Open a PR.
 5. On the branch of that PR, **before merging**, check the result at the
