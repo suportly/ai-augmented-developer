@@ -40,11 +40,11 @@ The task list needs the plugin updated on both sides: the panel asks for tasks a
 
 ## Install
 
-This is the first release: the manifest version is `0.1.0`.
+The manifest version is `0.2.0`; what changed in each version is in the [CHANGELOG](./CHANGELOG.md).
 
 The route exercised in Orca is local development loading: from a clone of the repository, run `orca plugin dev load orca-plugin`. Orca shows the requested capabilities and the fingerprint of the plugin, and you approve them (see Access below). This is the route the panel was verified with (together with `orca plugin validate`, `check`, `test` and `shot`).
 
-Installing from the catalog: the catalog entry for 0.1.0 is on main; installing from the catalog was not exercised end to end. The route is Settings > Plugins > Add plugin > Catalog sources, with Git URL `https://github.com/suportly/ai-augmented-developer` and Git ref `main` (per the Orca UI strings). The release entry was added by hand after the merge (`docs/RELEASING.md`, "Releasing the Orca plugin").
+Installing from the catalog: the catalog on `main` lists the published releases; installing from the catalog was not exercised end to end. The route is Settings > Plugins > Add plugin > Catalog sources, with Git URL `https://github.com/suportly/ai-augmented-developer` and Git ref `main` (per the Orca UI strings). Each release entry is added by hand after the merge (`docs/RELEASING.md`, "Releasing the Orca plugin").
 
 The plugin lives in the `orca-plugin` folder of that repository. It needs Orca 1.4.259 or newer.
 
