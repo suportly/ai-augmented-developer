@@ -129,7 +129,7 @@
   - [ ] Minimum implementation makes the test pass: os casos passam e `panelModel*.spec.ts` existentes seguem verdes (a folha só aparece quando a linha traz `tasks`).
   - [ ] No other existing test regresses.
   - [ ] Commit message: `feat(orca-plugin): T007 Nós de task: ícones, rótulo, descrição, chaves e alvo de clique`.
-- **Notes:** Quote (ADR-4): "`pending` → `more`, `in_progress` → `play`, `blocked` → `error`, `done` → `check`, `unknown` → `info`". A tabela é provisória até o `shot` do T015.
+- **Notes:** Quote (ADR-4): "`pending` → `more`, `in_progress` → `play`, `blocked` → `error`, `done` → `check`, `unknown` → `info`". A tabela era provisória até o `shot` do T015; com a captura dispensada (nota do T015), fica como está, sem conferência visual no Orca real.
 
 ### T008 — Desenho com `taskCap`: custo, base sem corte, busca binária e folha de aviso
 
@@ -250,11 +250,11 @@
 
 ### T015 — Evidência no Orca real: `plugin validate`, `check`, `test` e `shot` com tasks abertas
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T014
 - **Files:**
   - modify: `specs/0039-orca-task-list/evidence/commands.txt`
-  - create: `specs/0039-orca-task-list/evidence/panel-tasks.png`
+  - create: `specs/0039-orca-task-list/evidence/panel-live.png` (no lugar de `panel-tasks.png`, dispensado)
   - test: `orca plugin validate|check|test orca-plugin` e `orca plugin shot local.aiadev-spec-explorer`
 - **Spec scenarios:** Success criterion #1; Success criterion #2
 - **Acceptance:**
@@ -262,7 +262,7 @@
   - [ ] Minimum implementation makes the test pass: `commands.txt` tem as saídas e o PNG está em `evidence/`; o plugin `dev` volta ao estado em que o usuário o deixou.
   - [ ] No other existing test regresses.
   - [ ] Commit message: `docs(orca-plugin): T015 Evidência no Orca real: `plugin validate`, `check`, `test` e `shot` com tasks abertas`.
-- **Notes:** A captura depende do foco do Orca no projeto certo (o painel segue o foco): confirmar com o usuário antes de trocar de projeto.
+- **Notes:** A captura depende do foco do Orca no projeto certo (o painel segue o foco): confirmar com o usuário antes de trocar de projeto. **Dispensa (2026-12-29):** o mantenedor dispensou, na conversa, o PNG com uma spec aberta; os cinco estados reconhecíveis na tela não foram conferidos no Orca real. `validate`, `check` e `test` saíram com 0 e `panel-live.png` mostra o painel ao vivo com as specs recolhidas. Detalhes em `evidence/commands.txt` e na *Complexity tracking* do `plan.md`.
 
 ### T016 — Verificação final: suítes, validadores e conferência com a spec
 

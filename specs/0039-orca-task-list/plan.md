@@ -5,7 +5,7 @@
 **Branch:** `feature/0039-orca-task-list`
 **Date:** 2026-12-18
 **Spec:** [spec.md](./spec.md)
-**Plan version:** 2
+**Plan version:** 3
 **Language:** pt-BR <!-- mirrors spec.md; write plan prose in this language. -->
 
 ---
@@ -36,7 +36,7 @@ O worker passa a guardar, por spec, a lista de tasks que o parser já produz (`i
 | I. Spec-first | Yes | PASS | `spec.md` aprovada em 2026-12-18 pelo `spec-document-reviewer` na 4ª rodada (veredito `APPROVED` com `### Why no issues` de 5 bullets; o `.review-log.jsonl` é dos reviewers de código por task, então os vereditos de revisão de documentos não vão para ele: a spec foi aprovada na 4ª rodada e este plano na 3ª, pelos reviewers de documento, com as rodadas anteriores `CHANGES_REQUESTED` corrigidas; o `Status` da spec passa a `Approved`), zero marcadores; o pedido do usuário é de 2026-12-18. Esta feature reabre uma decisão da 0037 (DTO sem tasks); a 0037 recebe uma nota (T-docs) em vez de ser reescrita |
 | II. Test-first | Yes | PASS | Cada task do `tasks.md` começa por teste falhando e registra o comando e a saída vermelha na própria task (a 0037 não registrou o vermelho: lição aplicada aqui). Mutação: os reviewers por task rodam as sondas de mutação que a 0037 usou |
 | III. Simplicity | Yes | PASS | Sem pacote novo, sem request novo, sem estado novo de sincronização: o parâmetro `open` reaproveita `specs.list` e o `createSync` (uma resposta, um `rev`). O corte reaproveita o padrão da busca binária de `buildTree`. Alternativa mais simples rejeitada: mandar todas as tasks sempre (ADR-1) |
-| IV. Evidence over claims | Yes | PASS | O plano exige: bytes por task medidos (T-medição), `orca plugin shot` com tasks expandidas no Orca real, `orca plugin validate/check/test` com saída de 0, e declara o que **não** é medido (post e redesenho) |
+| IV. Evidence over claims | Yes | PASS | O plano exige: bytes por task medidos (T-medição), `orca plugin shot` com tasks expandidas no Orca real, `orca plugin validate/check/test` com saída de 0, e declara o que **não** é medido (post e redesenho). O `shot` com tasks expandidas foi dispensado; ver a nota em *Complexity tracking* |
 | V. Provider pattern | No | N/A | Nenhum provider de terceiro adicionado (`orca-plugin/` só lê arquivos locais) |
 | VI. Privacy by design | Yes | PASS | Nenhum log novo carrega título, id de task ou caminho; `logSafe` continua sendo a única via (`orca-plugin/src/log.ts`); o DTO leva o título (cortado) porque a tela o mostra, nunca um caminho; `test/unit/workerLogs.spec.ts` (que já cobre vazamento de título com um segredo, linhas 332-389) ganha casos com id e título de task hostis |
 | VII. Attribution | No | N/A | Nenhum código nem texto de terceiros novo; o parser vendorizado e o `CREDITS.md` da 0037 não mudam |
@@ -73,6 +73,7 @@ O worker passa a guardar, por spec, a lista de tasks que o parser já produz (`i
 - **Decisão:** `pending` → `more`, `in_progress` → `play`, `blocked` → `error`, `done` → `check`, `unknown` → `info`. A descrição de cada task é o estado em texto (`pending`, `in progress`, `blocked`, `done`, `unknown`). `TreeNode.icon` passa a ser um subconjunto literal desses cinco nomes (`TaskIcon`), e `scripts/orca-types.check.ts` continua atribuindo `buildTree(...).items` a `readonly TreeItem[]`, o que prova no compilador que cada nome é um `IconName`.
 - **Razão:** `IconName` é fechado e o `Tree` não tem cor nem animação; os cinco nomes existem em `.orca/types/orca/index.d.ts` e são distintos entre si. O texto é a rede de segurança dos ícones que, sem cor, podem não se distinguir de relance.
 - **Trade-offs:** a tabela é uma escolha de semântica sem cor; o `orca plugin shot` (T-evidência) é o que a valida na tela. Se um par se confundir no PNG, a troca é só da tabela (um arquivo e seus testes), sem mudar o protocolo.
+- **Nota (T015, 2026-12-29):** o mantenedor dispensou o `shot` com uma spec aberta. A tabela fica como está, sem conferência visual no Orca real; ver *Complexity tracking*.
 
 ### ADR-5 — Abrir pela task reaproveita `artifact.open`
 
@@ -186,6 +187,8 @@ Não mudam: `orca-plugin.json` (capabilities), `.github/workflows/orca-plugin.ym
 | Article waived | Reason | Alternatives considered | Reviewer |
 |---|---|---|---|
 | none | Nenhuma linha `FAIL` | n/a | n/a |
+
+**Exigência do plano dispensada (não é waiver do Artigo IV, que não admite).** Este plano pedia, além do que o artigo exige, um `shot` com tasks expandidas. O mantenedor a dispensou em 2026-12-29: a expansão por comando exige a janela do Orca escondida e as tentativas não a encontraram assim. A captura de tela que o artigo pede é `evidence/panel-live.png` (painel ao vivo, specs recolhidas); as folhas de task são provadas no modelo e no kit do Orca. Fica declarado como **não observado** no Orca real: as folhas na tela e se os cinco ícones se distinguem de relance.
 
 ## Hand-off to `tasks`
 

@@ -127,7 +127,7 @@ Nenhum marcador em aberto. As escolhas de ícone e de como as tasks chegam ao pa
 - **Repositório não confiável.** `tasks.md` de qualquer repositório aberto passa a ter títulos que saem do worker em volume maior; os tetos de linha (`MAX_INTERPRETED_LINE`) e de arquivo (512 KiB) da 0037 continuam valendo, e o título é encurtado no worker.
 - **Corte pode esconder a task que importa.** O corte tira o fim da lista da spec, e a task `in_progress` ou `blocked` pode estar nesse fim; sem filtro por estado (non-goal), é uma limitação conhecida desta versão, visível na linha `… N more tasks not shown`.
 - **Teto de specs com tasks.** O painel pede tasks de no máximo 100 specs abertas por vez (decisão do plano, ADR-6); a partir da 101ª, a spec abre só com os artefatos. É um limite do worker para não copiar listas sem fim, não um corte das specs.
-- **Observação não feita no Orca real.** Como a 0037 mostrou com o "Loading specs…" intermitente, comportamento no Orca vivo pode divergir dos testes do kit `orca/testing`; a evidência desta spec precisa de `orca plugin shot` com tasks expandidas.
+- **Observação não feita no Orca real.** Como a 0037 mostrou com o "Loading specs…" intermitente, comportamento no Orca vivo pode divergir dos testes do kit `orca/testing`; a evidência desta spec precisa de `orca plugin shot` com tasks expandidas. **Atualização (2026-12-29):** o mantenedor dispensou essa captura; o risco segue aberto para as folhas de task e a leitura dos ícones (o painel ao vivo só foi capturado com as specs recolhidas).
 
 ## Assumptions
 
