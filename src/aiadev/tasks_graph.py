@@ -16,6 +16,11 @@ _FIELD = re.compile(r"^- \*\*([^*]+?):\*\*\s*(.*?)\s*$")
 _FILE_ITEM = re.compile(r"^\s*-\s+(create|modify|test):\s*(.*)$")
 _BARE_PATH = re.compile(r"`?([^`\s]+)`?")  # the whole value is one path
 _QUOTED = re.compile(r"`([^`]+)`")
+# A path with spaces: a directory in its first word, an extension at the end. A
+# first word that is already a file, or an option such as ``-c``, means a command.
+_SPACED_PATH = re.compile(
+    r"(?!\S*\.[A-Za-z]\w* )[^\s/]*/\S*(?: +(?!-\w|--)\S+)*(?<=\S)\.[A-Za-z]\w*"
+)
 _PATH_SEP = re.compile(r"(?:\s*(?:,|\+|\be\b|\band\b))+\s*")
 _ID = re.compile(r"T\d+")
 _RANGE_SEP = re.compile(r"\s*(?:[—–-]|\.\.\.?)\s*")
@@ -84,8 +89,9 @@ def _item_paths(value: str) -> tuple[list[str], bool]:
     """Paths of a Files item, and whether all of it was understood.
 
     Reads the backticked paths at the start of ``value``; what follows the last
-    one is a note. A token with whitespace is not taken as a path and marks the
-    line, so that it is reported instead of silently dropped.
+    one is a note. A token with spaces is a path only when it looks like one
+    (``_SPACED_PATH``); any other may be a command and marks the line, so that it is
+    reported instead of silently dropped.
     """
     bare = _BARE_PATH.fullmatch(value)
     if bare:
@@ -96,8 +102,17 @@ def _item_paths(value: str) -> tuple[list[str], bool]:
         tokens.append(m.group(1))
         sep = _PATH_SEP.match(value, m.end())
         m = _QUOTED.match(value, sep.end()) if sep else None
-    paths = [t for t in tokens if not any(c.isspace() for c in t)]
+    paths = [t for t in tokens if not _has_space(t) or _SPACED_PATH.fullmatch(t)]
     return paths, bool(tokens) and len(paths) == len(tokens)
+
+
+def _has_space(token: str) -> bool:
+    return any(c.isspace() for c in token)
+
+
+def has_spaced_token(line: str) -> bool:
+    """Whether a Files line quotes something with whitespace in it."""
+    return any(_has_space(t) for t in _QUOTED.findall(line))
 
 
 def _dependency_ids(value: str, known: list[str]) -> list[str]:

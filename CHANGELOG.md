@@ -67,6 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `Files` reader accepts several backticked paths and a trailing note on one line. Unreadable lines in this
   repository's specs drop from 165 to 18. Paths written after a note on the line are ignored without
   a warning.
+- The `Files` reader also accepts a backticked path with spaces, such as `docs/my file.md`, when it starts
+  with a directory and ends with an extension; at the repository root, write `./My file.md`. Anything else
+  with a space may be a command and is still reported as unreadable.
 - The optional graph-provider section of `requesting-code-review` moved to
   `references/graph-provider.md`.
 - With the 0041 text, the default pipeline path grows from 12657 to 12957 tokens, the limit set by the spec,

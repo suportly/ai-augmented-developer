@@ -47,7 +47,7 @@ import click
 from ..review_findings import FINDINGS_FILE
 from ..session_context import context_lines
 from ..task_scope import ScopeReport, compare
-from ..tasks_graph import TaskNode, read_tasks
+from ..tasks_graph import TaskNode, has_spaced_token, read_tasks
 from ..tasks_status import TasksMdError, mark_done, parse, restore_status, validate
 
 
@@ -318,11 +318,13 @@ def check_command(task_id: str, feature: str, files: tuple[str, ...]) -> None:
     if task is None:
         _fail(f"task {task_id} not found in {tasks_rel}")
     if task.unreadable:
-        _fail(
-            "; ".join(
-                f"{tasks_rel}:{n}: unreadable Files line: {text}" for n, text in task.unreadable
+        reasons = [f"{tasks_rel}:{n}: unreadable Files line: {text}" for n, text in task.unreadable]
+        if any(has_spaced_token(text) for _, text in task.unreadable):
+            reasons.append(
+                "write a path with spaces from its directory, such as `./My file.md`; "
+                "commands do not belong in Files"
             )
-        )
+        _fail("; ".join(reasons))
     if not (task.create or task.modify or task.test):
         _fail(f"task {task_id} declares no file in Files ({tasks_rel})")
 
