@@ -613,3 +613,20 @@ Mesmo worktree sintético de 300 specs x 40 tasks, leitura com `buildWorktreeSna
 - branch: 54,3 ms e 53,5 ms (duas rodadas)
 
 Leitura: a branch não acrescenta custo à leitura além do ruído das rodadas.
+
+===== T016: verificação final, 2026-12-29, sobre 4a0c19c (branch com origin/main 48c8d3f junto) =====
+
+macOS 27.3; Node 20.20.2; Python 3.14 e 3.11 (Homebrew)
+
+$ (cd orca-plugin && npx mocha --timeout 70000)                    945 passing, 1 pending; exit 0
+$ npm --prefix orca-plugin run typecheck                           exit 0
+$ (cd orca-plugin && npx tsc -p tsconfig.orca.json)                exit 0
+$ node orca-plugin/scripts/sync-vendor.mjs --check                 exit 0
+$ npm --prefix vscode-extension run test:unit                      296 passing; exit 0
+$ python3 scripts/validate_skills.py                               exit 0
+$ aiadev preflight finishing-a-branch --feature 0039-orca-task-list   exit 0
+$ python3.14 -m pytest -n 4                                        2989 passed, 7 failed, 1 skipped
+  As 7 falhas são todas de tests/test_mcp_server.py: "There is no current event loop in thread 'MainThread'" (comportamento do Python 3.14, sem relação com esta feature).
+$ python3.11 -m pytest tests/test_mcp_server.py   (extras dev,mcp, como no CI)   11 passed
+
+O código de orca-plugin/ não mudou desde o analyze e a revisão do branch (`git diff 011b4ee 4a0c19c -- orca-plugin` vazio); a conferência dos critérios da spec feita lá continua valendo. Fora da conferência, por dispensa: a leitura visual dos cinco ícones no Orca real (T015).

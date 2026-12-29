@@ -266,17 +266,17 @@
 
 ### T016 — Verificação final: suítes, validadores e conferência com a spec
 
-- **Status:** pending
+- **Status:** done
 - **Depends on:** T015
 - **Files:**
   - modify: `specs/0039-orca-task-list/tasks.md` (caixas marcadas só com evidência)
   - test: `npm --prefix orca-plugin test`, `npm --prefix orca-plugin run typecheck`, `npx tsc -p tsconfig.orca.json`, `node orca-plugin/scripts/sync-vendor.mjs --check`, `npm --prefix vscode-extension run test:unit`, `python3 scripts/validate_skills.py`
 - **Spec scenarios:** Success criterion #1; Success criterion #2; Success criterion #3; Success criterion #4; Success criterion #5; Success criterion #6; Success criterion #7; Success criterion #8; Story 2 scenario 3
 - **Acceptance:**
-  - [ ] Failing test written and observed failing for the stated reason: O "teste" é a suíte inteira no estado final, mais `aiadev preflight finishing-a-branch` e a conferência de cada critério da spec contra o código (`analyze`).
-  - [ ] Minimum implementation makes the test pass: todos os comandos saem com 0 e o resultado vai para a descrição da PR.
-  - [ ] No other existing test regresses.
-  - [ ] Commit message: `chore(orca-plugin): T016 Verificação final: suítes, validadores e conferência com a spec`.
+  - [x] Failing test written and observed failing for the stated reason: O "teste" é a suíte inteira no estado final, mais `aiadev preflight finishing-a-branch` e a conferência de cada critério da spec contra o código (`analyze`).
+  - [x] Minimum implementation makes the test pass: todos os comandos saem com 0 e o resultado vai para a descrição da PR.
+  - [x] No other existing test regresses.
+  - [x] Commit message: `chore(orca-plugin): T016 Verificação final: suítes, validadores e conferência com a spec`.
 - **Notes:** A release do plugin (0.2.0, tag, entrada de catálogo) fica fora e só acontece se o usuário pedir.
 
 ### T017 — Fechar as lacunas do `analyze`: limites no README e conferência do ADR-2
