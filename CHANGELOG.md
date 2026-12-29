@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Spec **0039 — orca-task-list**. The Orca plugin lists the tasks of each open spec with a status icon
+  and the status as text. It ships in plugin version `0.2.0`; details in `orca-plugin/CHANGELOG.md`.
 - Spec **0041 — upstream adoptions**, adapted from ECC and superpowers (see `CREDITS.md`).
 - `aiadev review log` records a reviewer answer and its findings for a named feature;
   `aiadev review mark` records a person's decision about one finding.

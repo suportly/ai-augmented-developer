@@ -263,8 +263,9 @@ entry in that file, not a package.
 
 - `orca plugin validate .` at the repository root exits 0 with no complaints
   since the first release entry landed, and
-  `orca-plugin/test/unit/catalog.spec.ts` asserts it (plus the single pinned
-  0.1.0 release). Before it, the command exited 2 with exactly one complaint,
+  `orca-plugin/test/unit/catalog.spec.ts` asserts it (plus the shape and the
+  newest-first order of the pinned releases). Before it, the command exited 2
+  with exactly one complaint,
   `plugins[0]: releases: is required` (Orca 1.4.305, spec 0037 task T030).
   Orca requires at least one pinned release per plugin.
 - `orca plugin release-entry <dir>` (read from its `--help`) validates the
@@ -276,7 +277,7 @@ entry in that file, not a package.
   when the folder is not committed in a Git repository or `HEAD` has no
   installable release. Uncommitted changes are left out, with a note.
 - `release-entry` was run for real on f638604 (tag `orca-plugin-v0.1.0`) and
-  produced the 0.1.0 entry now in `orca-catalog.json`.
+  produced the 0.1.0 entry in `orca-catalog.json`.
 - Not exercised yet: installing from the catalog in Orca, and whether CI
   notices an entry that is out of date with the content of `orca-plugin/`.
   The CI catalog check only validates the format.
@@ -302,7 +303,9 @@ entry in that file, not a package.
 ### Routine release
 
 1. On a feature branch, bump `version` in `orca-plugin/orca-plugin.json`
-   (keep `orca-plugin/package.json` equal) and move the
+   (keep `orca-plugin/package.json` and its lock file equal), update the
+   version named in `orca-plugin/README.md` and in the root `README.md` (the
+   tests compare them with the manifest), and move the
    `orca-plugin/CHANGELOG.md` `[Unreleased]` entries to a `## [X.Y.Z]`
    block. For the first release, also replace the "no release yet" notes in
    `orca-plugin/README.md` and `orca-plugin/CHANGELOG.md` with the version,
@@ -324,8 +327,9 @@ entry in that file, not a package.
    orca plugin release-entry orca-plugin
    ```
 
-4. Paste the printed entry into `plugins[0].releases` of
-   `orca-catalog.json` and commit it on its own, as the later commit that
+4. Paste the printed entry at the **top** of `plugins[0].releases` in
+   `orca-catalog.json`, keep the older entries below it, and commit it on its
+   own, as the later commit that
    updates the catalog entry. The commit changes only `orca-catalog.json`,
    outside `source.path`. Open a PR.
 5. On the branch of that PR, **before merging**, check the result at the
@@ -343,8 +347,8 @@ new version, a new tag and a new entry: the pinned release does not follow
 `main`. Edits to tests or CI that are not meant to reach users (the checklist
 below) do not need a release, because the pinned commit stays what it is.
 Likewise, edits to `orca-plugin/README.md` or `orca-plugin/CHANGELOG.md`
-after a release do not change what users install: the 0.1.0 entry pins
-f638604, whose README is the one users get until the next release.
+after a release do not change what users install: the 0.1.0 entry, for
+example, pins f638604, and whoever installs it gets the README of that commit.
 
 ### First release only: switch the catalog gate on
 

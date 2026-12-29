@@ -4,8 +4,8 @@ import * as path from "node:path";
 import { spawnSync } from "node:child_process";
 
 // The catalog is how this repository distributes the plugin: Orca reads orca-catalog.json at the
-// repository root and installs only the directory named by source.path. The release entry
-// (full commit + contentHash) was added after the plugin commit landed on main (it needs a published
+// repository root and installs only the directory named by source.path. Each release entry
+// (full commit + contentHash) is added after the plugin commit landed on main (it needs a published
 // commit); the first release, 0.1.0, is recorded in d154a6f, so the catalog is valid as a whole.
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
 const catalogPath = path.join(repoRoot, "orca-catalog.json");
@@ -34,6 +34,24 @@ function entry(): CatalogPlugin {
   const plugins = readCatalog().plugins ?? [];
   expect(plugins, "catalog lists exactly one plugin").to.have.length(1);
   return plugins[0];
+}
+
+interface Release {
+  version?: string;
+  commit?: string;
+  contentHash?: string;
+}
+
+function releases(): Release[] {
+  const { releases: list } = entry();
+  expect(list, "releases is a list").to.be.an("array").and.to.not.have.length(0);
+  return list as Release[];
+}
+
+// Positive when a is newer than b. Plain x.y.z only.
+function compare(a: string, b: string): number {
+  const [x, y] = [a, b].map((v) => v.split(".").map(Number));
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }
 
 describe("orca-catalog.json", () => {
@@ -66,14 +84,34 @@ describe("orca-catalog.json", () => {
     expect(id?.slice(id.indexOf(".") + 1)).to.equal(manifest.id);
   });
 
-  it("pins exactly one release, 0.1.0, to a full 40-character commit with a contentHash", () => {
-    const { releases } = entry();
-    expect(releases, "releases is a list").to.be.an("array");
-    const list = releases as Array<{ version?: string; commit?: string; contentHash?: string }>;
-    expect(list, "exactly one release").to.have.length(1);
-    expect(list[0].version).to.equal("0.1.0");
-    expect(list[0].commit, "commit is a full SHA, never a tag or branch").to.match(/^[0-9a-f]{40}$/);
-    expect(list[0].contentHash, "contentHash is present").to.be.a("string").and.to.match(/^[0-9a-f]{64}$/);
+  it("pins every release to a full 40-character commit with a contentHash", () => {
+    for (const r of releases()) {
+      expect(r.version, "version").to.match(/^\d+\.\d+\.\d+$/);
+      expect(r.commit, `${r.version}: commit is a full SHA, never a tag or branch`).to.match(/^[0-9a-f]{40}$/);
+      expect(r.contentHash, `${r.version}: contentHash is present`).to.be.a("string").and.to.match(/^[0-9a-f]{64}$/);
+    }
+  });
+
+  it("lists the releases newest first, without repeats, down to the first one (0.1.0)", () => {
+    const versions = releases().map((r) => r.version ?? "");
+    for (let i = 1; i < versions.length; i++) {
+      expect(compare(versions[i - 1], versions[i]), `${versions[i - 1]} before ${versions[i]}`).to.be.greaterThan(0);
+    }
+    expect(versions[versions.length - 1], "a published release stays in the list").to.equal("0.1.0");
+  });
+
+  it("pins each release to its own commit and content (no entry reuses an older one)", () => {
+    for (const field of ["commit", "contentHash"] as const) {
+      const values = releases().map((r) => r[field]);
+      expect(new Set(values).size, `${field} repeated: ${values.join(", ")}`).to.equal(values.length);
+    }
+  });
+
+  it("pins no release newer than the manifest (the entry comes after the version bump)", () => {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, "orca-plugin", "orca-plugin.json"), "utf8"),
+    ) as { version: string };
+    expect(compare(releases()[0].version ?? "", manifest.version)).to.be.at.most(0);
   });
 
   it("is valid as a whole: orca plugin validate . exits 0 with no complaints", function () {

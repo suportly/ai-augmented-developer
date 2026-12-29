@@ -53,10 +53,16 @@ describe("orca-plugin README", () => {
     expect(flat).to.match(/approve/i);
   });
 
-  it("names the first release by the manifest version and no longer says there is no release", () => {
-    expect(manifest.version).to.equal("0.1.0");
+  it("names the version of the manifest, equal in package.json and with its own CHANGELOG section", () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(pluginRoot, "package.json"), "utf8")) as { version: string };
+    const lock = JSON.parse(fs.readFileSync(path.join(pluginRoot, "package-lock.json"), "utf8")) as {
+      version: string;
+      packages: Record<string, { version: string }>;
+    };
+    expect([pkg.version, lock.version, lock.packages[""].version]).to.deep.equal(Array(3).fill(manifest.version));
+    expect(fs.readFileSync(path.join(pluginRoot, "CHANGELOG.md"), "utf8")).to.include(`\n## [${manifest.version}] - `);
     expect(flat).to.include(`manifest version is \`${manifest.version}\``);
-    expect(flat).to.match(/first release/i);
+    expect(flat).to.not.match(/first release/i);
     expect(flat).to.not.match(/no release yet/i);
     expect(flat).to.not.match(/once the first release is published/i);
     expect(flat).to.not.include("0.0.0");
@@ -64,8 +70,9 @@ describe("orca-plugin README", () => {
     expect(install).to.not.match(/Unreleased/);
   });
 
-  it("says the 0.1.0 catalog entry is on main and that installing from the catalog was not exercised end to end", () => {
-    expect(flat).to.match(/the catalog entry for 0\.1\.0 is on main/i);
+  it("says the catalog on main pins the releases and that installing from the catalog was not exercised end to end", () => {
+    // No version here: this README ships in the release commit, before the entry of that release exists.
+    expect(flat).to.match(/the catalog on `main` lists the published releases/i);
     expect(flat).to.match(/installing from the catalog was not exercised end to end/i);
     expect(flat).to.not.match(/available once the catalog entry/i);
     expect(flat).to.not.match(/not yet exercised end to end/i);
@@ -146,9 +153,9 @@ describe("orca-plugin README", () => {
     expect(explanationFor("workspace:write")).to.match(/does not rename or hide anything/i);
   });
 
-  it("says the catalog install was not exercised and that the release entry was added by hand after the merge", () => {
+  it("says the catalog install was not exercised and that each release entry is added by hand after the merge", () => {
     expect(flat).to.match(/installing from the catalog[\s\S]{0,80}was not exercised end to end/i);
-    expect(flat).to.match(/was added by hand after the merge/i);
+    expect(flat).to.match(/is added by hand after the merge/i);
     expect(flat).to.include("docs/RELEASING.md");
     expect(flat).to.match(/orca plugin dev load orca-plugin/);
   });
@@ -222,28 +229,34 @@ describe("orca-plugin README", () => {
 });
 
 describe("orca-plugin CHANGELOG", () => {
-  it("keeps the heading order: Unreleased above the manifest version's dated release block", () => {
+  // Dated release headings, in file order.
+  const headings = [...changelog.matchAll(/^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$/gm)];
+  // The text of one release: from its heading to the next H2 (or the end of the file).
+  const blockOf = (version: string): string => {
+    const from = headings.find((h) => h[1] === version);
+    expect(from, `dated heading for ${version}`).to.not.equal(undefined);
+    const rest = changelog.slice((from?.index ?? 0) + (from?.[0].length ?? 0));
+    const next = rest.search(/^## \[/m);
+    return next === -1 ? rest : rest.slice(0, next);
+  };
+
+  it("keeps the heading order: Unreleased, then the manifest version, down to 0.1.0", () => {
     const unreleased = changelog.indexOf("## [Unreleased]");
-    const released = changelog.indexOf(`## [${manifest.version}] - 2026-12-12`);
     expect(unreleased, "[Unreleased] heading").to.be.greaterThan(-1);
-    expect(released, "release heading for the manifest version").to.be.greaterThan(unreleased);
+    expect(headings[0]?.index ?? -1, "newest release below Unreleased").to.be.greaterThan(unreleased);
+    expect(headings[0]?.[1], "the newest release is the manifest version").to.equal(manifest.version);
+    expect(headings[headings.length - 1]?.[1]).to.equal("0.1.0");
   });
 
-  it("has a non-empty first entry under Unreleased that mentions the tasks", () => {
-    const unreleased = changelog.indexOf("## [Unreleased]");
-    const released = changelog.indexOf(`## [${manifest.version}] - 2026-12-12`);
-    const block = changelog.slice(unreleased + "## [Unreleased]".length, released);
-    expect(block.trim(), "Unreleased is not empty").to.not.equal("");
+  it("records the task list under 0.2.0", () => {
+    const block = blockOf("0.2.0");
     expect(block).to.match(/^### Added/m);
     const entry = block.split("\n").find((l) => l.startsWith("- ")) ?? "";
-    expect(entry, "first list item under Unreleased").to.not.equal("");
-    expect(entry).to.match(/tasks/i);
-    // The release is out of scope: no version bump rides along with the entry.
-    expect(block).to.not.match(/^## \[/m);
+    expect(entry, "first list item under 0.2.0").to.match(/tasks/i);
   });
 
-  it("keeps the entries under the release block and drops the pre-release wording", () => {
-    const block = changelog.slice(changelog.indexOf(`## [${manifest.version}]`));
+  it("keeps the first release's entries under 0.1.0 and drops the pre-release wording", () => {
+    const block = blockOf("0.1.0");
     expect(block).to.match(/^### Added/m);
     expect(block).to.include("**Specs** panel");
     expect(flatLog).to.not.match(/nothing released yet/i);
