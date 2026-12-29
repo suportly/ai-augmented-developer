@@ -321,7 +321,7 @@ def check_command(task_id: str, feature: str, files: tuple[str, ...]) -> None:
         reasons = [f"{tasks_rel}:{n}: unreadable Files line: {text}" for n, text in task.unreadable]
         if any(has_spaced_token(text) for _, text in task.unreadable):
             reasons.append(
-                "write a path with spaces from its directory, such as `./My file.md`; "
+                'quote a path with spaces inside the backticks: `"docs/my file.md"`; '
                 "commands do not belong in Files"
             )
         _fail("; ".join(reasons))

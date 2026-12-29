@@ -336,3 +336,32 @@ def test_spec_slice_keeps_legacy_notation() -> None:
     result = _slice("Story 1 sc2")
     assert "alpha-two" in result
     assert "alpha-one" not in result
+
+
+def test_compose_includes_quoted_paths_with_spaces_and_several_paths(workspace: Path) -> None:
+    """Finding F002 of spec 0041: same Files reader as ``tasks check``."""
+    tasks = workspace / "specs" / "0001-x" / "tasks.md"
+    text = tasks.read_text(encoding="utf-8")
+    line = "  - modify: `src/foo.py`\n"
+    assert line in text
+    tasks.write_text(
+        text.replace(line, '  - modify: `"docs/my file.md"`, `src/foo.py` (note)\n', 1),
+        encoding="utf-8",
+    )
+    (workspace / "docs").mkdir()
+    spaced = workspace / "docs" / "my file.md"
+    spaced.write_text("spaced content\n", encoding="utf-8")
+
+    result = compose(workspace, "T002")
+
+    body = result.read_text(encoding="utf-8")
+    assert "- modify: `docs/my file.md`" in body and "spaced content" in body
+    assert "- modify: `src/foo.py`" in body
+    seen: list[Path] = []
+
+    def newest(path: Path) -> float:
+        seen.append(path)
+        return 0.0
+
+    is_stale(result, newest_modification=newest)
+    assert spaced.resolve() in [p.resolve() for p in seen]

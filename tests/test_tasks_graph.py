@@ -296,51 +296,50 @@ def test_backticked_token_with_whitespace_is_reported_and_the_paths_are_kept():
 @pytest.mark.parametrize("kind", ["create", "modify", "test"])
 @pytest.mark.parametrize(
     "path",
-    [
-        "docs/my file.md",
-        "src/My App/main view.py",
-        "docs/v1.0 release notes.md",
-        "docs/a - b.md",
-        "./Release Notes.md",
-    ],
+    ["docs/my file.md", "Release Notes.md", "docs/Node.js guide.md", "My Docs/a -b, c.7z", "my folder"],
 )
-def test_backticked_path_with_spaces_is_read(kind, path):
-    t = _files(f"{kind}: `{path}` (note)")
+def test_quoted_path_with_spaces_is_read(kind, path):
+    t = _files(f'{kind}: `"{path}"` (note)')
     assert getattr(t, kind) == [path] and t.unreadable == []
 
 
-def test_path_with_spaces_is_read_among_others():
-    t = _files("modify: `a.py`, `docs/my file.md` e `b.py`")
+def test_quoted_path_is_read_among_others():
+    t = _files('modify: `a.py`, `"docs/my file.md"` e `b.py`')
     assert t.modify == ["a.py", "docs/my file.md", "b.py"] and t.unreadable == []
+
+
+@pytest.mark.parametrize("line", ['modify: `"a.py"`', 'modify: "a.py"', 'modify: `"a.py"` (note)'])
+def test_quotes_are_not_part_of_the_path(line):
+    t = _files(line)
+    assert t.modify == ["a.py"] and t.unreadable == []
 
 
 @pytest.mark.parametrize(
     "token",
     [
+        "docs/my file.md",
+        "src/a.py, src/b.py",
         "npm run build",
-        "pytest tests/test_a.py",
-        "python3 scripts/validate_skills.py",
-        "npx tsc -p tsconfig.orca.json",
-        "npm --prefix orca-plugin test",
+        "bin/pytest tests/a.py",
         "./run.sh docs/a.md",
-        "scripts/check.py tests/a.py",
-        "bin/lint -c conf.toml",
-        "Release Notes.md",
-        "docs/my folder",
-        " docs/my file.md",
-        "docs/my file.md ",
-        "docs/my\tfile.md",
+        '"src/a.py" "src/b.py"',
+        'echo "docs/my file.md"',
+        '"docs/my file.md',
+        '" docs/my file.md"',
+        '"docs/my file.md "',
+        '" "',
+        '""',
     ],
 )
-def test_token_that_may_be_a_command_stays_reported(token):
+def test_token_with_whitespace_not_quoted_as_one_path_stays_reported(token):
     line = f"test: `{token}`"
     t = _files(line)
     assert t.test == [] and t.unreadable == [(3, line)]
 
 
-def test_dot_slash_and_plain_path_with_spaces_are_the_same_file():
+def test_quoted_path_joins_the_conflict_check():
     (p,) = _pairs(
-        _t("T001", files=[("modify", "./docs/my file.md")]),
-        _t("T002", files=[("modify", "docs/my file.md")]),
+        _t("T001", files=[("modify", '"./docs/my file.md"')]),
+        _t("T002", files=[("modify", '"docs/my file.md"')]),
     )
-    assert p.severity == "block"
+    assert (p.path, p.severity) == ("docs/my file.md", "block")

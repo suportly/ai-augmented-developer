@@ -370,7 +370,7 @@ def test_suggested_unstage_path_works_from_a_subdirectory(
 
 def test_declared_path_with_spaces_is_compared(repo: Path) -> None:
     """Finding F002 of spec 0041."""
-    tasks = TASKS.replace("  - modify: `keep.txt`", "  - create: `docs/my file.md`", 1)
+    tasks = TASKS.replace("  - modify: `keep.txt`", '  - create: `"docs/my file.md"`', 1)
     (repo / TASKS_REL).write_text(tasks, encoding="utf-8")
     (repo / "docs").mkdir()
     (repo / "docs" / "my file.md").write_text("x\n")
@@ -381,7 +381,15 @@ def test_declared_path_with_spaces_is_compared(repo: Path) -> None:
     assert "my file.md" not in result.output
 
 
+HINT = 'quote a path with spaces inside the backticks: `"docs/my file.md"`'
+
+
 def test_unreadable_line_with_a_spaced_token_says_how_to_write_the_path(repo: Path) -> None:
     tasks = TASKS.replace("`keep.txt`", "`Release Notes.md`", 1)
     (repo / TASKS_REL).write_text(tasks, encoding="utf-8")
-    _fails("write a path with spaces from its directory, such as `./My file.md`", "T001", "keep.txt")
+    _fails(HINT, "T001", "keep.txt")
+
+
+def test_other_unreadable_lines_do_not_get_the_hint(repo: Path) -> None:
+    result = _run("T003", "--feature", SLUG, "keep.txt")
+    assert result.exit_code == 1 and HINT not in result.stderr
