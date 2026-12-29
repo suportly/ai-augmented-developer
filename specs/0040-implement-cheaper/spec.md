@@ -4,7 +4,7 @@
 
 **Branch:** `feature/0040-implement-cheaper`
 **Created:** 2026-12-18
-**Status:** PR Open — #78 <!-- Draft | In review | Approved | Implemented -->
+**Status:** Implemented <!-- Draft | In review | Approved | Implemented -->
 **Spec ID:** 0040 <!-- auto-incrementing integer -->
 **Language:** pt-BR <!-- BCP-47 tag; downstream artifacts use it. -->
 **UI:** no <!-- yes if the feature adds or changes screens -->
