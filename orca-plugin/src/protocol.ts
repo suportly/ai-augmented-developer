@@ -1,7 +1,7 @@
 // Worker <-> panel contract. Plain types only: no runtime imports, and no
 // dependency on the generated `orca` typings (the binding to Orca's
 // PluginRequests lives in the worker and the panel).
-import type { PipelineState, SpecStatus } from "./vendor/parser/types";
+import type { PipelineState, SpecStatus, TaskStatus } from "./vendor/parser/types";
 
 /** Request and event names shared by worker and panel. */
 export const SPECS_LIST = "specs.list";
@@ -9,8 +9,31 @@ export const ARTIFACT_OPEN = "artifact.open";
 export const SPECS_CHANGED = "specs.changed";
 
 /**
- * Lightweight spec summary. Orca caps responses at 1 MiB, so this carries
- * counts and flags only: no task list and no file paths.
+ * One task of a spec: its id, a cut title and the status. No line number, no path and no body
+ * (Art. VI). `id` is cut to 32 UTF-16 units and `title` to 200, so a hostile `tasks.md` cannot
+ * inflate a response.
+ */
+export interface TaskRow {
+  id: string;
+  title: string;
+  status: TaskStatus;
+}
+
+/** A spec the panel has open (expanded): the pair that names one row of the last list. */
+export interface OpenSpec {
+  workspaceId: string;
+  specDirName: string;
+}
+
+/** Optional parameters of `specs.list`: the specs whose tasks the panel wants. */
+export interface SpecsListRequest {
+  open?: OpenSpec[];
+}
+
+/**
+ * Lightweight spec summary. Orca caps responses at 1 MiB, so this carries counts and flags
+ * and no file paths. The task list (`tasks`) is present only on the rows the panel asked for
+ * through `open`: it is filled by `list(open)`, never by the snapshot.
  */
 export interface SpecRow {
   specDirName: string;
@@ -23,6 +46,8 @@ export interface SpecRow {
   openClarifications: number;
   hasPlan: boolean;
   hasTasks: boolean;
+  /** Tasks in file order; only on rows requested through `open`. Absent otherwise. */
+  tasks?: TaskRow[];
   /** Branch name from `**Branch:**` (not a path); used to highlight the current feature. */
   branch?: string;
   /** Parse failure reason; the row keeps `status: 'unknown'`. */

@@ -1,6 +1,6 @@
 // Synthetic snapshots shared by `panel.check.ts` (orca plugin check / shot) and `panel.test.tsx`
 // (orca plugin test). Neither is loaded by Orca itself; no real paths, titles or spec text.
-import type { SpecRow, SpecsListResponse, WorktreeGroup } from './protocol'
+import type { SpecRow, SpecsListResponse, TaskRow, WorktreeGroup } from './protocol'
 
 function row(overrides: Partial<SpecRow> = {}): SpecRow {
   return {
@@ -113,3 +113,69 @@ export const hugeLongTitles: SpecsListResponse = {
 
 /** The first answer of a worker that was just (re)started: its `rev` is back at 0 under a new epoch. */
 export const restarted: SpecsListResponse = { ...list, epoch: 'fixture-run-2', rev: 0 }
+
+/**
+ * One worktree, two specs: `0004-gizmo` was asked for through `open` (it carries `tasks`: the five
+ * statuses, `done` twice, plus one `unknown`, counters 2/6) and `0005-cog` has no `tasks.md`.
+ */
+export const withTasks: SpecsListResponse = {
+  epoch: 'fixture-run',
+  rev: 1,
+  truncated: false,
+  groups: [
+    group({
+      workspaceId: 'ws-tasks',
+      name: 'demo-tasks',
+      branch: 'main',
+      current: true,
+      specs: [
+        row({
+          specDirName: '0004-gizmo',
+          specId: '0004',
+          title: 'Gizmo',
+          pipelineState: 'implementing',
+          tasksDone: 2,
+          tasksTotal: 6,
+          tasks: [
+            { id: 'T001', title: 'First step', status: 'done' },
+            { id: 'T002', title: 'Second step', status: 'done' },
+            { id: 'T003', title: 'Third step', status: 'in_progress' },
+            { id: 'T004', title: 'Fourth step', status: 'blocked' },
+            { id: 'T005', title: 'Fifth step', status: 'pending' },
+            { id: 'T006', title: 'Sixth step', status: 'unknown' }
+          ]
+        }),
+        row({ specDirName: '0005-cog', specId: '0005', title: 'Cog', status: 'draft', pipelineState: 'spec', hasPlan: false, hasTasks: false })
+      ]
+    })
+  ]
+}
+
+/** A spec whose `tasks.md` has 300 tasks of which the worker sent 200: the panel says 100 are not shown. */
+export const tasksClipped: SpecsListResponse = {
+  epoch: 'fixture-run',
+  rev: 1,
+  truncated: false,
+  groups: [
+    group({
+      workspaceId: 'ws-tasks',
+      name: 'demo-tasks',
+      branch: 'main',
+      current: true,
+      specs: [
+        row({
+          specDirName: '0006-long',
+          specId: '0006',
+          title: 'Long',
+          pipelineState: 'implementing',
+          tasksDone: 50,
+          tasksTotal: 300,
+          tasks: Array.from(
+            { length: 200 },
+            (_, i): TaskRow => ({ id: `T${String(i + 1).padStart(3, '0')}`, title: `Step ${i + 1}`, status: i < 50 ? 'done' : 'pending' })
+          )
+        })
+      ]
+    })
+  ]
+}

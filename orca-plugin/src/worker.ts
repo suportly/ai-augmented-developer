@@ -90,6 +90,15 @@ function logOpenFailure(
   log("open", { reason, specDirName: isKnown ? specDirName : undefined, artifact });
 }
 
+/** The `open` of a `specs.list` request. Total: a hostile input (getter, Proxy, non-object) yields `undefined`. */
+function readOpen(input: unknown): unknown {
+  try {
+    return typeof input === "object" && input !== null ? (input as { open?: unknown }).open : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function createWorker(orca: OrcaLike, deps: WorkerDeps = {}): Promise<Worker> {
   const fs = deps.fs ?? new NodeFileSystem();
   const clock = deps.clock ?? realClock;
@@ -122,7 +131,7 @@ export async function createWorker(orca: OrcaLike, deps: WorkerDeps = {}): Promi
   // is open" and turns on the watchers' scan fallback (it only runs while subscribed).
   let subscribed = false;
   handles.push(
-    orca.panels.handle(SPECS_LIST, async () => {
+    orca.panels.handle(SPECS_LIST, async (input) => {
       if (!subscribed) {
         subscribed = true;
         service.setSubscribed(true);
@@ -130,7 +139,8 @@ export async function createWorker(orca: OrcaLike, deps: WorkerDeps = {}): Promi
       // Every call waits briefly for the reads in flight (`start()` resolves before the first
       // ones): only latency, it always answers, with what it has when the limit is reached.
       await service.whenReady(LIST_WAIT_MS);
-      return service.list();
+      // `open` comes from the panel (not trusted): read once, never throws; the service validates it.
+      return service.list(readOpen(input));
     }),
   );
 

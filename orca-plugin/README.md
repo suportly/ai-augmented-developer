@@ -7,7 +7,36 @@ A panel for [Orca](https://github.com/stablyai/orca) that shows the state of the
 - Groups the specs by worktree of the focused project, with the worktree name and branch.
 - Lists each `specs/*/spec.md` with its title, status, pipeline state, tasks done over total, and open clarifications, newest id first.
 - Opens `spec.md`, `plan.md` or `tasks.md` in an Orca editor tab when you click it.
+- Lists the tasks of each open spec, with an icon and the status as text (see Task list below).
 - Updates when files are saved, with a periodic rescan as a fallback when file watching is not available. It does not promise a fixed latency.
+
+## Task list
+
+The panel lists the tasks of an open spec under it, after the artifacts, in the order of `tasks.md`. Each task shows its id and title, an icon, and its status as text in the description:
+
+| Status | Icon (Orca name) |
+|---|---|
+| `pending` | `more` |
+| `in progress` | `play` |
+| `blocked` | `error` |
+| `done` | `check` |
+| `unknown` | `info` |
+
+`unknown` is the status of a task whose status the parser could not read (it is not shown as `pending`). The icons carry no color, so the text is the safety net when two icons look alike at a glance.
+
+Pressing a task opens the `tasks.md` of its spec in an editor tab, like pressing `tasks.md` itself. It does not jump to a line (Orca's editor API takes only a path). The panel stays read-only: the task list adds no capability to the manifest and changes nothing in your repository.
+
+Limits, so the tree stays inside Orca's:
+
+- Tasks are read for at most 100 specs open at a time, and each spec lists at most 200 tasks per spec. Specs opened beyond the hundredth show their artifacts but no tasks.
+- When the tree would not fit Orca's limits, tasks are cut before specs, and a spec may show fewer than 200. A spec with tasks that were cut ends its list in a note, `… N more tasks not shown`, and the panel adds the notice `Some tasks are not shown`. When even the specs barely fit, no tasks are drawn at all and only the notice appears.
+- A spec you have not opened shows only its counter (`3/5 tasks`), as before.
+- Every cut keeps the first tasks of `tasks.md`, in file order, with no filter by status. So the cut can hide the task that is `in progress` or `blocked` when it sits after the last task shown. The note and the notice are the only sign.
+- The worker sends tasks within a byte budget per response, shared by all the open specs, and trims them equally, keeping the head of each spec. A spec with 40 tasks can show fewer when many specs are open (the panel can also cut further to keep the tree inside Orca's limits).
+- A remote worktree out of focus shows no tasks: it is listed with the note `remote workspace, not read`, and its specs are not read.
+- When you open a spec, its tasks appear a moment after the artifacts, because they come in one extra request to the worker.
+
+The task list needs the plugin updated on both sides: the panel asks for tasks and the worker answers. An old panel or an old worker (for example, one of the two reloaded and the other not yet) falls back to the previous behavior: the specs and their artifacts with no tasks and no error.
 
 ## Install
 

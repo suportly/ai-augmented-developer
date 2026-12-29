@@ -13,7 +13,9 @@ import {
   INITIAL_UI,
   UNAVAILABLE_MESSAGE,
   buildActions,
+  openSpecsOf,
   pressNode,
+  sameSpecKeys,
   screenOf,
   settle,
   shownExpanded,
@@ -26,12 +28,20 @@ import { HEARTBEAT_MS, REQUEST_TIMEOUT_MS, createSync, latest } from './panelSyn
 import { timers } from './panelTimers'
 import type { Latest, Sync } from './panelSync'
 import { ARTIFACT_OPEN, SPECS_CHANGED, SPECS_LIST } from './protocol'
-import type { ArtifactOpenRequest, ArtifactOpenResponse, SpecsChangedEvent, SpecsListResponse } from './protocol'
+import type {
+  ArtifactOpenRequest,
+  ArtifactOpenResponse,
+  SpecsChangedEvent,
+  SpecsListRequest,
+  SpecsListResponse
+} from './protocol'
 
 // The worker contract, typed for `plugin.request` (types only: erased when Orca transpiles).
 declare module 'orca' {
   interface PluginRequests {
-    'specs.list': { output: SpecsListResponse }
+    // `input` is the specs whose tasks the panel wants (0039); `undefined` when none is open, as it always was.
+    // Not `input?:` — Orca's `PluginRequestInput` only reads a key that is present; `| undefined` keeps the argument optional.
+    'specs.list': { input: SpecsListRequest | undefined; output: SpecsListResponse }
     'artifact.open': { input: ArtifactOpenRequest; output: ArtifactOpenResponse }
   }
   // What the worker posts (`orca.panels.post`): a hint that the list may have changed.
@@ -61,7 +71,9 @@ function newRun(): Run {
     opens: latest(),
     sync: createSync({
       // The time limit is explicit and well above what the worker may take (see `REQUEST_TIMEOUT_MS`).
-      fetch: () => plugin.request(SPECS_LIST, undefined, { timeoutMs: REQUEST_TIMEOUT_MS }),
+      // `open` is read when the request STARTS (a queued refresh asks for what is open by then), from
+      // the snapshot on screen, and goes only when a spec is open: the first request (`mount`) has none.
+      fetch: () => plugin.request(SPECS_LIST, specsListInput(), { timeoutMs: REQUEST_TIMEOUT_MS }),
       apply: (response) => {
         set(snapshot, response)
         set(loadFailed, false)
@@ -91,24 +103,46 @@ function targetsOf(): ReadonlyMap<string, NodeTarget> {
   }
 }
 
+/** What `specs.list` is sent with: the open specs as ids, or nothing at all when none is open. */
+function specsListInput(): SpecsListRequest | undefined {
+  const open = openSpecsOf(read(ui), targetsOf())
+  return open.length > 0 ? { open } : undefined
+}
+
 /**
  * Stores `next` after `settle` dropped what the cap left no room to open (a no-op when unchanged).
  * `against` is the snapshot to settle with when it was just set (a `set` is batched: not yet read back).
+ * Returns what is stored (a `set` is not read back at once either).
  */
-function commit(next: PanelUi, against: SpecsListResponse | null = read(snapshot)): void {
+function commit(next: PanelUi, against: SpecsListResponse | null = read(snapshot)): PanelUi {
   const current = against
   const settled = current ? settle(current, next) : next
   if (settled !== read(ui)) set(ui, settled)
+  return settled
+}
+
+/**
+ * Stores what a toggle or a press made of the state and, when the set of open specs changed, asks the
+ * worker again: the tasks travel only for the specs that are open, so opening or closing one is a new
+ * question. A group toggle, a press on a spec that is already open, on a group or on a leaf, and an
+ * open the cap refused leave the set alone and ask nothing; a burst is coalesced by the sync (one in
+ * flight, one queued).
+ */
+function commitAndAsk(mine: Run, before: PanelUi, next: PanelUi): void {
+  const after = commit(next)
+  if (!sameSpecKeys(before, after)) void mine.sync.refresh('changed')
 }
 
 function onToggle(change: { key: string; expanded: boolean }): void {
-  commit(toggleNode(read(ui), targetsOf(), change))
+  const before = read(ui)
+  commitAndAsk(run, before, toggleNode(before, targetsOf(), change))
 }
 
 async function onAction({ key }: { key: string }): Promise<void> {
   const mine = run
-  const pressed = pressNode(read(ui), targetsOf(), key)
-  commit(pressed.ui)
+  const before = read(ui)
+  const pressed = pressNode(before, targetsOf(), key)
+  commitAndAsk(mine, before, pressed.ui)
   if (!pressed.open) return
   const token = mine.opens.begin()
   set(openError, null)

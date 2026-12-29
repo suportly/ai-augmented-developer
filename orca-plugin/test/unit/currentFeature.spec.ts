@@ -303,7 +303,7 @@ describe("buildWorktreeSnapshot: robustez herdada da T011", () => {
         return false;
       },
     };
-    const rows = await buildWorktreeSnapshot(fake, WT);
+    const { rows } = await buildWorktreeSnapshot(fake, WT);
     expect(rows.map((r) => r.specDirName)).to.deep.equal(["0012-x"]);
     expect(probed).to.not.include("specs/_product/spec.md");
   });
@@ -323,7 +323,7 @@ describe("buildWorktreeSnapshot: robustez herdada da T011", () => {
         return false;
       },
     };
-    const rows = await buildWorktreeSnapshot(fake, WT);
+    const { rows } = await buildWorktreeSnapshot(fake, WT);
     expect(rows.map((r) => r.specDirName)).to.deep.equal(["0099-foo_bar"]);
   });
 
@@ -345,7 +345,7 @@ describe("buildWorktreeSnapshot: robustez herdada da T011", () => {
         throw hostile;
       },
     };
-    const rows = await buildWorktreeSnapshot(fake, WT);
+    const { rows } = await buildWorktreeSnapshot(fake, WT);
     expect(rows).to.have.length(1);
     expect(rows[0].status).to.equal("unknown");
     expect(rows[0].parseError).to.equal("Could not read spec.md");
@@ -371,7 +371,7 @@ describe("buildWorktreeSnapshot: robustez herdada da T011", () => {
         return false;
       },
     };
-    expect(await buildWorktreeSnapshot(fake, WT)).to.deep.equal([]);
+    expect((await buildWorktreeSnapshot(fake, WT)).rows).to.deep.equal([]);
   });
 
   (process.platform === "win32" ? it.skip : it)(
@@ -397,7 +397,7 @@ describe("buildWorktreeSnapshot: robustez herdada da T011", () => {
           return false;
         },
       };
-      const rows = await buildWorktreeSnapshot(fake, WT);
+      const { rows } = await buildWorktreeSnapshot(fake, WT);
       expect(rows.map((r) => r.specDirName).sort()).to.deep.equal(["x\\..\\y", "y"]);
       expect(rows.filter((r) => r.specDirName === "y")).to.have.length(1);
     },
