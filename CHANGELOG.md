@@ -69,6 +69,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `Files` reader accepts several backticked paths and a trailing note on one line. Unreadable lines in this
   repository's specs drop from 165 to 18. Paths written after a note on the line are ignored without
   a warning.
+- The `Files` reader accepts a path with spaces when it is in double quotes inside the backticks:
+  `` `"docs/my file.md"` ``. Without the quotes the line is still reported as unreadable, because it may
+  be a command or two paths, and `aiadev tasks check` now says how to write it. The task context
+  uses the same reader, so it also includes lines with several paths or a note.
 - The optional graph-provider section of `requesting-code-review` moved to
   `references/graph-provider.md`.
 - With the 0041 text, the default pipeline path grows from 12657 to 12957 tokens, the limit set by the spec,

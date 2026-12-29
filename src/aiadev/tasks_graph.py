@@ -16,6 +16,7 @@ _FIELD = re.compile(r"^- \*\*([^*]+?):\*\*\s*(.*?)\s*$")
 _FILE_ITEM = re.compile(r"^\s*-\s+(create|modify|test):\s*(.*)$")
 _BARE_PATH = re.compile(r"`?([^`\s]+)`?")  # the whole value is one path
 _QUOTED = re.compile(r"`([^`]+)`")
+_PATH_WITH_SPACES = re.compile(r'"([^"\s](?:[^"]*[^"\s])?)"')  # quoted, as in a shell
 _PATH_SEP = re.compile(r"(?:\s*(?:,|\+|\be\b|\band\b))+\s*")
 _ID = re.compile(r"T\d+")
 _RANGE_SEP = re.compile(r"\s*(?:[—–-]|\.\.\.?)\s*")
@@ -65,13 +66,13 @@ def parse_tasks(text: str) -> list[TaskNode]:
                 raw_deps[len(tasks) - 1] = "" if value in _DASHES else value
             continue
         if in_files and line.strip():
-            it = _FILE_ITEM.match(line)
+            it = file_item(line)
             if not it and not line.startswith((" ", "\t", "- ")):
                 in_files = False
                 continue
-            paths, clean = _item_paths(it.group(2).strip()) if it else ([], False)
+            kind, paths, clean = it or ("", [], False)
             if it:
-                getattr(current, it.group(1)).extend(paths)
+                getattr(current, kind).extend(paths)
             if not clean:
                 current.unreadable.append((n, line.strip().lstrip("- ").strip()))
     known = [t.id for t in tasks]
@@ -80,24 +81,47 @@ def parse_tasks(text: str) -> list[TaskNode]:
     return tasks
 
 
+def file_item(line: str) -> tuple[str, list[str], bool] | None:
+    """Kind, paths and whether all was understood, for a ``- modify: `a.py``` line."""
+    it = _FILE_ITEM.match(line)
+    return (it.group(1), *_item_paths(it.group(2).strip())) if it else None
+
+
 def _item_paths(value: str) -> tuple[list[str], bool]:
     """Paths of a Files item, and whether all of it was understood.
 
     Reads the backticked paths at the start of ``value``; what follows the last
-    one is a note. A token with whitespace is not taken as a path and marks the
-    line, so that it is reported instead of silently dropped.
+    one is a note. A token with whitespace may be a command or two paths, so it
+    marks the line as not understood unless it is one path in double quotes.
     """
     bare = _BARE_PATH.fullmatch(value)
     if bare:
-        return [bare.group(1)], True
+        path = _token_path(bare.group(1))
+        return ([path], True) if path else ([], False)
     tokens: list[str] = []
     m = _QUOTED.match(value)
     while m:
         tokens.append(m.group(1))
         sep = _PATH_SEP.match(value, m.end())
         m = _QUOTED.match(value, sep.end()) if sep else None
-    paths = [t for t in tokens if not any(c.isspace() for c in t)]
+    paths = [p for p in map(_token_path, tokens) if p]
     return paths, bool(tokens) and len(paths) == len(tokens)
+
+
+def _token_path(token: str) -> str | None:
+    quoted = _PATH_WITH_SPACES.fullmatch(token)
+    if quoted:
+        return quoted.group(1)
+    return None if '"' in token or _has_space(token) else token
+
+
+def _has_space(token: str) -> bool:
+    return any(c.isspace() for c in token)
+
+
+def has_spaced_token(line: str) -> bool:
+    """Whether a Files line has something with whitespace in backticks or double quotes."""
+    return any(_has_space(t) for t in re.findall(r"[`\"]([^`\"]+)[`\"]", line))
 
 
 def _dependency_ids(value: str, known: list[str]) -> list[str]:

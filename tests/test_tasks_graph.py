@@ -288,3 +288,58 @@ def test_backticked_token_with_whitespace_is_reported_and_the_paths_are_kept():
     line = "modify: `a.py`, `npm run build`, `b.py`"
     t = _files(line)
     assert t.modify == ["a.py", "b.py"] and t.unreadable == [(3, line)]
+
+
+# --- Paths with spaces (finding F002 of spec 0041) ---
+
+
+@pytest.mark.parametrize("kind", ["create", "modify", "test"])
+@pytest.mark.parametrize(
+    "path",
+    ["docs/my file.md", "Release Notes.md", "docs/Node.js guide.md", "My Docs/a -b, c.7z", "my folder"],
+)
+def test_quoted_path_with_spaces_is_read(kind, path):
+    t = _files(f'{kind}: `"{path}"` (note)')
+    assert getattr(t, kind) == [path] and t.unreadable == []
+
+
+def test_quoted_path_is_read_among_others():
+    t = _files('modify: `a.py`, `"docs/my file.md"` e `b.py`')
+    assert t.modify == ["a.py", "docs/my file.md", "b.py"] and t.unreadable == []
+
+
+@pytest.mark.parametrize("line", ['modify: `"a.py"`', 'modify: "a.py"', 'modify: `"a.py"` (note)'])
+def test_quotes_are_not_part_of_the_path(line):
+    t = _files(line)
+    assert t.modify == ["a.py"] and t.unreadable == []
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "docs/my file.md",
+        "src/a.py, src/b.py",
+        "npm run build",
+        "bin/pytest tests/a.py",
+        "./run.sh docs/a.md",
+        '"src/a.py" "src/b.py"',
+        'echo "docs/my file.md"',
+        '"docs/my file.md',
+        '" docs/my file.md"',
+        '"docs/my file.md "',
+        '" "',
+        '""',
+    ],
+)
+def test_token_with_whitespace_not_quoted_as_one_path_stays_reported(token):
+    line = f"test: `{token}`"
+    t = _files(line)
+    assert t.test == [] and t.unreadable == [(3, line)]
+
+
+def test_quoted_path_joins_the_conflict_check():
+    (p,) = _pairs(
+        _t("T001", files=[("modify", '"./docs/my file.md"')]),
+        _t("T002", files=[("modify", '"docs/my file.md"')]),
+    )
+    assert (p.path, p.severity) == ("docs/my file.md", "block")

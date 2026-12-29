@@ -21,6 +21,7 @@ from typing import Callable, Iterable
 
 from aiadev.review_log import branch_dir_for_workspace
 from aiadev.spec_coverage import parse_scenario_refs
+from aiadev.tasks_graph import file_item
 
 _TEMPLATE_RELATIVE = Path("templates") / "task-context-template.md"
 
@@ -35,10 +36,6 @@ _TDD_CHECKLIST_FALLBACK = (
 )
 
 _TASK_HEADING_RE = re.compile(r"^### (T\d+)\s+[—-]\s+(.+?)\s*$")
-
-_FILE_BULLET_RE = re.compile(
-    r"^\s*-\s*(create|modify|test):\s*`?([^`\s]+)`?\s*$"
-)
 
 _SPEC_SCENARIOS_RE = re.compile(
     r"^\s*-\s*\*\*Spec scenarios:\*\*\s*(.+?)\s*$"
@@ -155,9 +152,10 @@ def _extract_task_block(
     files: list[tuple[str, str]] = []
     scenarios_line = ""
     for line in block:
-        file_match = _FILE_BULLET_RE.match(line)
-        if file_match:
-            files.append((file_match.group(1), file_match.group(2)))
+        item = file_item(line)
+        if item:
+            kind, paths, _ = item
+            files.extend((kind, path) for path in paths)
             continue
         scenarios_match = _SPEC_SCENARIOS_RE.match(line)
         if scenarios_match:
@@ -245,7 +243,10 @@ def _read_excerpt(path: Path, cap: int) -> str:
     """Return up to ``cap`` lines from ``path`` indented for a code fence."""
     if not path.is_file():
         return "  (file not found)"
-    text = path.read_text(encoding="utf-8")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return "  (not UTF-8 text)"
     lines = text.splitlines()[:cap]
     return "\n".join(f"  {line}" for line in lines)
 
